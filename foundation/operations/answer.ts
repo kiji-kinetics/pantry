@@ -4,6 +4,7 @@ import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { definePort } from "@kiji-kinetics/kernel/port";
 import { assertNever, errorMessage } from "@kiji-kinetics/std";
+import { roleReaches } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { settleActivity } from "./activity";
 import {
@@ -15,14 +16,16 @@ import { wakeWatches } from "./event-watch";
 import {
   allowOperation,
   hasOperationGrant,
-  roleReaches,
   type AllowAnswer,
   type FlowAnswer,
 } from "./gate";
 import type { Operation, OperationMember } from "./operation";
 import type { OperationRegistry } from "./registry";
+import { decidingMember } from "./shared-screen";
 
 export type OperationEnd = "done" | "refused" | "unknown" | "denied";
+
+export type OperationNews = OperationEnd | "undone";
 
 export type OperationDecider<Bindings> = Readonly<{
   registry: OperationRegistry<Bindings>;
@@ -42,7 +45,7 @@ export type OperationDecider<Bindings> = Readonly<{
     told: Readonly<{
       operation: Operation<Bindings>;
       decision: OperationDecision;
-      end: OperationEnd | "values_changed";
+      end: OperationNews | "values_changed";
     }>,
   ) => Promise<void>;
 }>;
@@ -61,6 +64,7 @@ type AnsweredOperation =
   | Readonly<{
       kind: "answered";
       operation: Operation<Env>;
+      member: OperationMember;
       answer: AllowAnswer;
     }>;
 
@@ -99,17 +103,19 @@ export async function answerOperation(
   }>,
 ): Promise<AnsweredOperation> {
   const { registry, flow, phraseHeard } = operationDecider.use();
-  const { scope, member, card, factor, now } = given;
+  const { scope, card, factor, now } = given;
   const decision = await readOperationDecision(
     scope.database,
     given.organisationId,
     card.decisionId,
     now,
   );
-  if (decision === null || !mayDecide(decision, member))
+  const operation =
+    decision === null ? null : registry.find(decision.operation);
+  if (decision === null || operation === null) return { kind: "not_found" };
+  const member = decidingMember(operation, decision, given.member);
+  if (member === null || !mayDecide(decision, member))
     return { kind: "not_found" };
-  const operation = registry.find(decision.operation);
-  if (operation === null) return { kind: "not_found" };
   if (!roleReaches(member.role, operation.authority.role))
     return { kind: "role", operation };
   if (
@@ -128,19 +134,25 @@ export async function answerOperation(
       decision.state === "waiting"
         ? await answerOperationDecision(scope, decision, "denied", {
             userId: member.userId,
+            screenId: member.screen?.screenId ?? null,
             factor,
             now,
           })
         : null;
     if (refused === null)
-      return { kind: "answered", operation, answer: { kind: "not_waiting" } };
+      return {
+        kind: "answered",
+        operation,
+        member,
+        answer: { kind: "not_waiting" },
+      };
     await settleActivity(
       scope,
       decision.activityId,
       { status: "failed", reference: null },
       now,
     );
-    await tell(env, scope, operation, decision, "denied");
+    await tellDecisionEnd(env, scope, operation, decision, "denied");
     return { kind: "denied", operation };
   }
   const answer = await allowOperation(operation, decision, {
@@ -157,7 +169,7 @@ export async function answerOperation(
   });
   const end = endOf(answer);
   if (end !== null)
-    await tell(
+    await tellDecisionEnd(
       env,
       scope,
       operation,
@@ -166,7 +178,7 @@ export async function answerOperation(
         : decision,
       end,
     );
-  return { kind: "answered", operation, answer };
+  return { kind: "answered", operation, member, answer };
 }
 
 function endOf(answer: AllowAnswer): OperationEnd | "values_changed" | null {
@@ -189,12 +201,12 @@ function endOf(answer: AllowAnswer): OperationEnd | "values_changed" | null {
   }
 }
 
-async function tell(
+export async function tellDecisionEnd(
   env: Env,
   scope: OrganisationExecutionScope,
   operation: Operation<Env>,
   decision: OperationDecision,
-  end: OperationEnd | "values_changed",
+  end: OperationNews | "values_changed",
 ): Promise<void> {
   try {
     await operationDecider.use().tell(env, scope, { operation, decision, end });
@@ -206,7 +218,7 @@ async function tell(
       error: errorMessage(error).slice(0, 500),
     });
   }
-  if (end === "values_changed") return;
+  if (end === "values_changed" || end === "undone") return;
   const { decisionId } = decision;
   await wakeWatches(env, scope, [
     {

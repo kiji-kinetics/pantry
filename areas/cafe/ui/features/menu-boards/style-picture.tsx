@@ -6,7 +6,7 @@ import {
   type MenuBoardLayout,
   type MenuBoardStart,
 } from "@kiji-kinetics/menu-board-crdt/board";
-import { templateElements } from "@kiji-kinetics/menu-board-crdt/templates";
+import { boardTemplate } from "@kiji-kinetics/menu-board-crdt/templates";
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import { SAMPLE_PICKUP, ScaledBoard, draftBoardContent } from "./board-view";
 
@@ -19,12 +19,13 @@ export function StylePicture(props: Readonly<{
   className?: string;
 }>): React.ReactNode {
   const { layout, start, title, menu } = props;
-  const template = React.useMemo(() => templateElements(title, layout, menu, start), [layout, start, menu]);
+  const template = React.useMemo(() => boardTemplate(title, layout, menu, start), [layout, start, menu]);
   const content = React.useMemo(() => draftBoardContent({
     title,
     layout,
     style: startStyle(start),
-    elements: template.map((element) => element.kind === "heading" ? { ...element, title } : element),
+    ...(template.pages === undefined ? {} : { pages: template.pages }),
+    elements: template.elements.map((element) => element.kind === "heading" ? { ...element, title } : element),
   }, menu), [template, title]);
   return <span
     className={props.className ?? "menu-board-start-picture"}

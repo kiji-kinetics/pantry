@@ -8,7 +8,7 @@ import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { configDefaults, defineConfig } from "vitest/config";
 import { unstable_readConfig } from "wrangler";
 
-import { browserRunAdapter } from "./tests/browser-run-adapter";
+import { browserAdapter } from "./tests/browser-player-adapter";
 import { builtWorkerArtifact } from "./tests/built-worker-cache";
 import { commerceFixtureWorkerArtifact } from "./tests/commerce-fixture-worker";
 import { portalAssets } from "./tests/portal-assets";
@@ -270,7 +270,7 @@ async function cloudflareOptions() {
         },
         ASSETS: portalAssets,
         BROWSER: { name: RUNNER_WORKER, entrypoint: "BrowserRunNetwork" },
-        BROWSER_RUN_ADAPTER: browserRunAdapter,
+        BROWSER_RUN_ADAPTER: browserAdapter,
         SHOP_GATEWAY_ADAPTERS: shopGatewayAdapters,
         SIMULATION_CONTAINER_ADAPTERS: simulationContainerAdapters,
         JOURNEY_ARTIFACTS: writeJourneyArtifact,

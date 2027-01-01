@@ -1,16 +1,31 @@
 import React from "react";
 
+export type ShopProduct = Readonly<{
+  name: string;
+  photo: string | null;
+  inventoryItemId: string | null;
+}>;
+
 export type ProductPhotoIndex = Readonly<{
-  byProduct: ReadonlyMap<string, string>;
-  byInventoryItem: ReadonlyMap<string, string>;
+  byRecord: ReadonlyMap<string, ShopProduct>;
   byName: ReadonlyMap<string, string>;
 }>;
 
 export const NO_PHOTOS: ProductPhotoIndex = {
-  byProduct: new Map(),
-  byInventoryItem: new Map(),
+  byRecord: new Map(),
   byName: new Map(),
 };
+
+export function photoOfRecord(
+  photos: ProductPhotoIndex,
+  id: string,
+): string | undefined {
+  return photos.byRecord.get(id)?.photo ?? undefined;
+}
+
+export function namesProduct(photos: ProductPhotoIndex, text: string): boolean {
+  return [...photos.byRecord.values()].some(({ name }) => name === text);
+}
 
 export function photoByNameWords(
   photos: ProductPhotoIndex,

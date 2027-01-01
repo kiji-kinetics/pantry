@@ -200,6 +200,7 @@ function eventView(
     at: new Date(event.at).toISOString(),
     by: event.by,
     person: personOf(event.personId, names),
+    sharedScreen: null,
     operation: event.event,
     subject: event.subject,
     readWith: event.readWith,
@@ -241,6 +242,7 @@ function lineView(
     at: new Date(line.startedAt).toISOString(),
     by: line.caller,
     person: personOf(line.personId, names),
+    sharedScreen: line.screenName,
     operation: line.operation,
     subject: line.subject,
     readWith:

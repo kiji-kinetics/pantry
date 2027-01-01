@@ -58,6 +58,7 @@ export function pageChangeRecorder(
           ],
           caller: "page",
           personId: String(personId),
+          screenName: authorized.sharedScreen?.name ?? null,
           readerKey: personReaderKey(personId),
           what: {
             kind: "operation",

@@ -1,7 +1,7 @@
 import React from "react";
 import { LayoutGrid, Plus } from "lucide-react";
 import type { MenuBoardSummary, MenuScreenFacts } from "@kiji-kinetics/cafe-control-api";
-import { MENU_BOARD_LAYOUTS } from "@kiji-kinetics/menu-board-crdt/board";
+import { MENU_BOARD_LAYOUTS, isMenuBoardPickupLayout } from "@kiji-kinetics/menu-board-crdt/board";
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import { isRecord } from "@kiji-kinetics/std";
 import { Button, ConfirmInPlace, EmptyState, useLatestRead, useMutation } from "@kiji-kinetics/ui/index";
@@ -119,7 +119,7 @@ function refusalMessage(error: unknown, messages: Messages): string {
 type DesignKind = "menu" | "pickup" | "order";
 
 function boardKind(board: MenuBoardSummary): "menu" | "pickup" {
-  return board.layout === "pickup_board" || board.layout === "portrait_pickup" ? "pickup" : "menu";
+  return isMenuBoardPickupLayout(board.layout) ? "pickup" : "menu";
 }
 
 export function BoardGallery(props: Readonly<{

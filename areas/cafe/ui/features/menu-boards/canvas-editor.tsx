@@ -213,6 +213,7 @@ const MARQUEE_CLICK = 3;
 export function CanvasEditor(props: Readonly<{
   board: MenuBoardSnapshot;
   content: BoardContent;
+  stripSectionId: string | undefined;
   facts: BoardFactsView;
   editable: boolean;
   client: React.RefObject<MenuBoardClient | null>;
@@ -602,6 +603,7 @@ export function CanvasEditor(props: Readonly<{
       {(width) => <div style={{ width }}>
         <ScaledBoard
           content={shown}
+          {...(props.stripSectionId === undefined ? {} : { stripSectionId: props.stripSectionId })}
           facts={props.facts}
           previewShape={previewShape ?? undefined}
           overlay={overlay}
@@ -953,6 +955,7 @@ function stackFor(
     id,
     kind: "stack",
     placement: { frameId: "canvas", order, rect: normalizeRect(bounds), constraints: MENU_BOARD_DEFAULT_CONSTRAINTS },
+    ...(placed[0]?.element.pageId === undefined ? {} : { pageId: placed[0].element.pageId }),
     direction,
     gap: String(gap),
     padding: "0",
@@ -1064,8 +1067,9 @@ function layerDetail(
       return element.label.length === 0 || item.length === 0 ? `${element.label}${item}` : `${element.label} · ${item}`;
     }
     case "order_qr":
-      return element.title;
     case "pickup_codes":
+    case "contents":
+    case "strip":
       return element.title;
     case "section": {
       const section = content.sections.find((candidate) => candidate.sectionId === element.sectionId);

@@ -17,6 +17,7 @@ import { DECISION_MEANING } from "@kiji-kinetics/operations/decisions";
 import { runOperation, type GateAnswer } from "@kiji-kinetics/operations/gate";
 import {
   decideRoleOf,
+  undoStepOf,
   type Operation,
   type OperationActor,
   type OperationFact,
@@ -103,7 +104,7 @@ function toolValue(
 ): OperationToolValue {
   switch (answer.kind) {
     case "done": {
-      const { undo } = operation;
+      const undo = undoStepOf(operation, answer.input, answer.outcome);
       return {
         kind: "operation_done",
         activityId: answer.activityId,
@@ -113,12 +114,9 @@ function toolValue(
         readWith: operation.readBack,
         next: operation.next,
         undo:
-          undo.kind === "final"
+          undo === null
             ? null
-            : {
-                tool: operationToolName(undo.id),
-                input: undo.input(answer.input, answer.outcome),
-              },
+            : { tool: operationToolName(undo.id), input: undo.input },
       };
     }
     case "staged":

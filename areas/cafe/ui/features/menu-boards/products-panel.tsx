@@ -4,7 +4,7 @@ import type { MenuScreenFacts } from "@kiji-kinetics/cafe-control-api";
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import { MenuDraftClient } from "../content-studio/menu-client";
 import { readCafeMenuOptions, type CafeMenuProduct } from "../content-studio/route";
-import { money } from "./board-view";
+import { money } from "./board-parts";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { MENU_BOARD_MESSAGES } from "./menu-board-messages";

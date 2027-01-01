@@ -222,6 +222,7 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 200    | A plan      | [plan-200-agentic-native.md](../plan-200-agentic-native.md)                                                               |        0 |
 | Plan 210    | ENG-03      | plan-210-kiji-docs-site.md                                                       |        0 |
 | Plan 220    | A plan      | [plan-220-kitchen-mode.md](../plan-220-kitchen-mode.md)                          |        0 |
+| Plan 230    | A plan      | [plan-230-malleable-pantry.md](../plan-230-malleable-pantry.md)                          |        0 |
 | Refactor 1  | The archive | —                                                                                                                         |        6 |
 | Refactor 2  | The archive | —                                                                                                                         |        5 |
 | Refactor 3  | The archive | —                                                                                                                         |       11 |

@@ -3,7 +3,7 @@ import { Button } from "@kiji-kinetics/ui/index";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { qrCode } from "@kiji-kinetics/std/qr-code";
-import { OrderQr } from "./board-view";
+import { OrderQr } from "./board-parts";
 import "./order-page-setup.css";
 
 export type OrderPagePlace = "kiosk" | "table" | "qr";

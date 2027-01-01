@@ -1,4 +1,4 @@
-import { PanelDisplay } from "../page-code";
+import { PanelDisplay } from "./page-code";
 import { forgetPanelTimers } from "@kiji-kinetics/area-devices/ui/features/devices/panel-timers";
 import {
   parsePanelFeed,
@@ -10,14 +10,18 @@ import {
   COLLABORATION_PING_INTERVAL_MS,
 } from "@kiji-kinetics/collaboration";
 import {
+  MENU_SCREEN_PAGES_HEADER,
   MENU_SCREEN_SOCKET_PROTOCOL,
   parseMenuScreenFeed,
-  parseMenuScreenPairing,
   parseMenuScreenPairingState,
   parseMenuScreenSignal,
+  type MenuBoardRelease,
   type MenuScreenFeed,
-  type MenuScreenPairing,
 } from "@kiji-kinetics/cafe-control-api";
+import {
+  parseScreenPairing,
+  type ScreenPairing,
+} from "@kiji-kinetics/control-api/portal/screen-pairing";
 import {
   parseMenuScreenPickup,
   type MenuScreenPickup,
@@ -39,10 +43,11 @@ const STORAGE_KEY = PANEL ? "pantry.panel" : "pantry.tv.v1";
 const SAVED_PANEL = "pantry.panel.layout";
 const POLL_PAIRING_MS = 3_000;
 const READ_EVERY_MS = 60_000;
+const FIRST_PAGE_AFTER_MS = 60_000;
 
 type Stored = Readonly<{
   token: string | null;
-  pairing: MenuScreenPairing | null;
+  pairing: ScreenPairing | null;
   saved: MenuScreenFeed | null;
 }>;
 
@@ -53,7 +58,7 @@ type PlayerState =
   | Readonly<{ kind: "panel"; token: string; unpair: () => void }>
   | Readonly<{
       kind: "pairing";
-      pairing: MenuScreenPairing | null;
+      pairing: ScreenPairing | null;
       failure: PairingFailure | null;
     }>
   | Readonly<{
@@ -138,17 +143,11 @@ export function TvPlayer(): React.ReactNode {
         );
       }
       return (
-        <ScaledBoard
-          content={localizeBoardContent(release, state.feed.screen.languages)}
-          facts={{
-            facts: state.feed.facts,
-            verified:
-              state.verified &&
-              (state.feed.facts !== null ||
-                release.elements.some(isPickupCodes)),
-            pickup: state.pickup,
-          }}
-          fill
+        <PlayingBoard
+          feed={state.feed}
+          release={release}
+          verified={state.verified}
+          pickup={state.pickup}
         />
       );
     }
@@ -157,9 +156,64 @@ export function TvPlayer(): React.ReactNode {
   }
 }
 
+type Visit = Readonly<{ number: number; pageId?: string; itemId?: string }>;
+
+const FIRST_VISIT: Visit = { number: 0 };
+
+function PlayingBoard(
+  props: Readonly<{
+    feed: MenuScreenFeed;
+    release: MenuBoardRelease;
+    verified: boolean;
+    pickup: MenuScreenPickup | null;
+  }>,
+): React.ReactNode {
+  const { feed, release } = props;
+  const [visit, setVisit] = React.useState(FIRST_VISIT);
+  React.useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const back = (): void =>
+      setVisit(({ number }) => ({ number: number + 1 }));
+    const touched = (): void => {
+      clearTimeout(timer);
+      timer = setTimeout(back, FIRST_PAGE_AFTER_MS);
+    };
+    window.addEventListener("pointerdown", touched, { passive: true });
+    window.addEventListener("keydown", touched);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pointerdown", touched);
+      window.removeEventListener("keydown", touched);
+    };
+  }, []);
+  const { number, ...shown } = visit;
+  return (
+    <ScaledBoard
+      key={number}
+      content={localizeBoardContent(release, feed.screen.languages)}
+      facts={{
+        facts: feed.facts,
+        verified:
+          props.verified &&
+          (feed.facts !== null || release.elements.some(isPickupCodes)),
+        pickup: props.pickup,
+      }}
+      {...shown}
+      onTap={(target) =>
+        setVisit(({ itemId: _itemId, ...rest }) =>
+          target.kind === "page"
+            ? { ...rest, pageId: target.pageId }
+            : { ...rest, itemId: target.itemId },
+        )
+      }
+      fill
+    />
+  );
+}
+
 function PairingScreen(
   props: Readonly<{
-    pairing: MenuScreenPairing | null;
+    pairing: ScreenPairing | null;
     failure: PairingFailure | null;
   }>,
 ): React.ReactNode {
@@ -249,7 +303,7 @@ class Player {
       if (this.#stopped) return;
       pairing =
         response?.ok === true
-          ? parseMenuScreenPairing(await response.json().catch(() => null))
+          ? parseScreenPairing(await response.json().catch(() => null))
           : null;
       if (pairing === null) {
         const failure = response?.status === 429 ? "limit" : "network";
@@ -315,7 +369,10 @@ class Player {
       return;
     }
     const response = await fetch("/v1/screens/feed", {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        [MENU_SCREEN_PAGES_HEADER]: "1",
+      },
       cache: "no-store",
     }).catch(() => null);
     if (response?.status === 401) {
@@ -494,7 +551,7 @@ function readStored(): Stored {
         : null;
     return {
       token,
-      pairing: token === null ? parseMenuScreenPairing(value.pairing) : null,
+      pairing: token === null ? parseScreenPairing(value.pairing) : null,
       saved: token === null ? null : parseMenuScreenFeed(value.saved),
     };
   } catch {

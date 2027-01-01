@@ -97,6 +97,27 @@
       "workers/platform/tests/module-pack.ts"
     ]
   },
+  "drawnPages": {
+    "about": "The sources of the pages that a journey draws in a browser: the menu board view, the page of the menu board screenshot, the player of a shop screen, and the browser of the journeys. A change under one of these paths runs the journeys that draw them. The script tests these paths before the expressions of noJourney, which name most of them as browser code.",
+    "paths": [
+      "areas/cafe/ui/features/menu-boards/",
+      "surfaces/portal/ui/tv/",
+      "apps/portal/src/tv/",
+      "apps/portal/src/menu-board-screenshot/",
+      "apps/portal/build-menu-board-screenshot.mjs",
+      "apps/portal/single-file-page.mjs",
+      "apps/portal/font-assets.ts",
+      "workers/platform/tests/browser-",
+      "workers/platform/tests/build-tv-page.mjs",
+      "workers/platform/tests/portal-assets.ts"
+    ],
+    "journeys": [
+      "menu-board-pages",
+      "menu-board-publish-check",
+      "menu-board-tablet-designs",
+      "pi-menu-board-screenshot"
+    ]
+  },
   "noJourney": {
     "about": "A change that matches one of these expressions selects no journey: documents, the Portal and the other browser code, scripts, and the unit tests. The lint, type and unit jobs still read them.",
     "expressions": [
@@ -381,7 +402,9 @@
         "operation-decisions",
         "operation-slack-card",
         "kitchen-mode",
+        "kitchen-screen",
         "case-*",
+        "catalogue",
         "change-requests-shop",
         "chat-*",
         "checkpoint-*",

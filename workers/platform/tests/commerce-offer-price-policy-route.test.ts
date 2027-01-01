@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const controlMocks = vi.hoisted(() => ({
   authorizeOrganisationControl: vi.fn(),
-  resolveControlSession: vi.fn(),
+  resolvePersonOrScreenSession: vi.fn(),
   validateControlCsrf: vi.fn(),
 }));
 const bindingMocks = vi.hoisted(() => ({
@@ -21,7 +21,7 @@ const clientMocks = vi.hoisted(() => ({
 vi.mock("@kiji-kinetics/tenancy/data/control-plane", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@kiji-kinetics/tenancy/data/control-plane")>()),
   authorizeOrganisationControl: controlMocks.authorizeOrganisationControl,
-  resolveControlSession: controlMocks.resolveControlSession,
+  resolvePersonOrScreenSession: controlMocks.resolvePersonOrScreenSession,
   validateControlCsrf: controlMocks.validateControlCsrf,
 }));
 vi.mock("@kiji-kinetics/connections/data/commerce-merchant-binding", async (importOriginal) => ({
@@ -123,7 +123,7 @@ function write(
 
 function authorizeAs(role: "viewer" | "admin" | "owner"): void {
   const now = Date.now();
-  controlMocks.resolveControlSession.mockResolvedValue({
+  controlMocks.resolvePersonOrScreenSession.mockResolvedValue({
     ok: true,
     value: {
       kind: "active",
@@ -133,6 +133,7 @@ function authorizeAs(role: "viewer" | "admin" | "owner"): void {
       createdAt: now,
       rotatedAt: now,
       expiresAt: now + 60_000,
+      screen: null,
     },
   });
   controlMocks.validateControlCsrf.mockResolvedValue({ ok: true, value: true });

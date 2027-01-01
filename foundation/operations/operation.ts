@@ -9,8 +9,10 @@ import type {
   ControlRole,
   OrganisationMember,
 } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { AuthorizedSharedScreen } from "@kiji-kinetics/control/worker/authorization";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { isRecord } from "@kiji-kinetics/std";
 import { spokenForm, type HeardWords, type SpokenForm } from "./spoken";
 
 export type Words = OperationWords;
@@ -25,7 +27,8 @@ type CapabilityKey = (typeof CAPABILITY_KEYS)[keyof typeof CAPABILITY_KEYS];
 export type OperationMember = Pick<
   OrganisationMember,
   "personId" | "userId" | "role"
->;
+> &
+  Readonly<{ screen?: AuthorizedSharedScreen }>;
 
 export type OperationActor =
   | Readonly<{
@@ -82,12 +85,27 @@ type OperationDestination = Readonly<{
   turnCapability: CapabilityKey;
 }>;
 
-type OperationUndo<Input, Outcome> =
+type UndoStep = Readonly<{ id: string; input: unknown }>;
+
+type OperationUndoSpec<Input, Outcome> =
   | Readonly<{ kind: "final" }>
   | Readonly<{
       kind: "operation";
       id: string;
       input: (input: Input, outcome: Outcome) => unknown;
+    }>
+  | Readonly<{
+      kind: "one_of";
+      ids: readonly string[];
+      step: (input: Input, outcome: Outcome) => UndoStep | null;
+    }>;
+
+type OperationUndo =
+  | Readonly<{ kind: "final" }>
+  | Readonly<{
+      kind: "operation";
+      ids: readonly string[];
+      step: (input: unknown, outcome: unknown) => UndoStep | null;
     }>;
 
 type OperationRepeat = "key" | "value";
@@ -156,12 +174,13 @@ type OperationSpec<
     role: "viewer" | "operator" | "admin";
     decideRole?: "admin";
     readRole: ControlRole;
+    sharedScreen?: "may_decide";
   }>;
   content: OperationContent;
   destination?: (input: Static<Input>) => OperationDestination;
   level: OperationLevel<Static<Input>>;
   repeat: OperationRepeat;
-  undo: OperationUndo<Static<Input>, Static<Outcome>>;
+  undo: OperationUndoSpec<Static<Input>, Static<Outcome>>;
   readBack: string;
   words?: Words;
   next?: string;
@@ -201,7 +220,7 @@ export type Operation<Bindings = never, Id extends string = string> = Readonly<{
   destination: ((input: unknown) => OperationDestination) | null;
   level: OperationLevel<unknown>;
   repeat: OperationRepeat;
-  undo: OperationUndo<unknown, unknown>;
+  undo: OperationUndo;
   readBack: string;
   words: Words | null;
   next: string | null;
@@ -317,12 +336,24 @@ export function defineOperation<
     undo:
       undo.kind === "final"
         ? undo
-        : {
-            kind: "operation",
-            id: undo.id,
-            input: (input, outcome) =>
-              undo.input(typedInput(input), typedOutcome(outcome)),
-          },
+        : undo.kind === "one_of"
+          ? {
+              kind: "operation",
+              ids: undo.ids,
+              step: (input, outcome) =>
+                undo.step(typedInput(input), typedOutcome(outcome)),
+            }
+          : {
+              kind: "operation",
+              ids: [undo.id],
+              step: (input, outcome) => {
+                const back = undo.input(
+                  typedInput(input),
+                  typedOutcome(outcome),
+                );
+                return back === null ? null : { id: undo.id, input: back };
+              },
+            },
     readBack: spec.readBack,
     words: spec.words ?? null,
     next: spec.next ?? null,
@@ -389,6 +420,27 @@ export function requiredMemberGrant(
     default:
       return null;
   }
+}
+
+export function undoStepOf(
+  { undo }: Pick<Operation<never>, "undo">,
+  input: unknown,
+  outcome: unknown,
+): UndoStep | null {
+  return undo.kind === "final" ||
+    (isRecord(outcome) && outcome.changed === false)
+    ? null
+    : undo.step(input, outcome);
+}
+
+export function levelOf({
+  level,
+}: Readonly<{
+  level: Operation["level"];
+}>): Readonly<{ level: DecisionLevel; levelByInput: boolean }> {
+  return typeof level === "number"
+    ? { level, levelByInput: false }
+    : { level: 2, levelByInput: true };
 }
 
 export function decideRoleOf(

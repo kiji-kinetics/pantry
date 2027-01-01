@@ -2,11 +2,6 @@ import type { BooksArchiveSlotProps } from "@kiji-kinetics/area-organisation-con
 import React from "react";
 import type { WorkspaceDetailPage } from "@kiji-kinetics/ui/route";
 
-export const PanelDisplay = React.lazy(async () => ({
-  default: (
-    await import("@kiji-kinetics/area-devices/ui/features/devices/panel-display")
-  ).PanelDisplay,
-}));
 export const WorkflowSimulatorRoute = React.lazy(loadWorkflowSimulator);
 export const ChatPage = React.lazy(loadChatPage);
 export const MailInboxRoute = React.lazy(loadMailInboxRoute);
@@ -27,6 +22,7 @@ export const TodayBakes = React.lazy(async () => ({
 export const TodayCounter = React.lazy(async () => ({
   default: (await loadTodayBakes()).TodayCounter,
 }));
+export const TodayBakeFacts = React.lazy(loadTodayBakeFacts);
 export const TodayInventory = React.lazy(async () => ({
   default: (await loadTodayStock()).TodayInventory,
 }));
@@ -107,6 +103,7 @@ export const IntegrationsRoute = React.lazy(loadIntegrationsRoute);
 export const MailboxSettingsRoute = React.lazy(loadMailboxSettingsRoute);
 export const WorkspaceSettingsRoute = React.lazy(loadWorkspaceSettingsRoute);
 export const ConnectedAppsSection = React.lazy(loadConnectedAppsSection);
+export const KitchenScreensSection = React.lazy(loadKitchenScreensSection);
 export const AgentOperationsRoute = React.lazy(loadAgentOperationsRoute);
 export const AgentsRoute = React.lazy(loadAgentsRoute);
 export const AccessRoute = React.lazy(loadAccessRoute);
@@ -199,6 +196,12 @@ async function loadHomePage() {
 
 function loadTodayBakes() {
   return import("@kiji-kinetics/area-kitchen/ui/features/bakes/today-bakes");
+}
+
+async function loadTodayBakeFacts() {
+  const module =
+    await import("@kiji-kinetics/area-kitchen/ui/features/bakes/today-bake-facts");
+  return { default: module.TodayBakeFacts };
 }
 
 function loadTodayStock() {
@@ -395,6 +398,12 @@ async function loadWorkspaceSettingsRoute() {
   const module =
     await import("@kiji-kinetics/area-integrations/ui/features/integrations/settings-routes");
   return { default: module.WorkspaceSettingsRoute };
+}
+
+async function loadKitchenScreensSection() {
+  const module =
+    await import("@kiji-kinetics/area-kitchen/ui/features/kitchen-screens/section");
+  return { default: module.KitchenScreensSection };
 }
 
 async function loadConnectedAppsSection() {

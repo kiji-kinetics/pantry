@@ -1,7 +1,7 @@
 .menu-presence-bar {
   position: absolute;
   z-index: 9;
-  bottom: calc(var(--panel-gap, 12px) + 46px);
+  bottom: calc(var(--panel-gap, 12px) + 56px);
   left: calc(var(--panel-start-width, 180px) + var(--panel-gap, 12px) * 2);
   display: flex;
   flex-wrap: wrap;

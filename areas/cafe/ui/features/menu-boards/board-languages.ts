@@ -2,6 +2,7 @@ import {
   MENU_BOARD_TEXT_PROPS,
   type MenuBoardElement,
   type MenuBoardLayout,
+  type MenuBoardPage,
   type MenuBoardStyle,
 } from "@kiji-kinetics/menu-board-crdt/board";
 import { translatedText } from "@kiji-kinetics/menu-draft-crdt";
@@ -15,6 +16,7 @@ export type BoardContent = Readonly<{
   title: string;
   layout: MenuBoardLayout;
   style?: MenuBoardStyle;
+  pages?: readonly MenuBoardPage[];
   elements: readonly MenuBoardElement[];
   sections: readonly MenuBoardReleaseSection[];
   items: readonly MenuBoardReleaseItem[];
@@ -26,7 +28,15 @@ export type BoardContent = Readonly<{
     language: MenuLanguage;
     sections: Readonly<Record<string, string>>;
     items: Readonly<Record<string, string>>;
+    titles: Readonly<Record<string, string>>;
   }>;
+  pageList?: readonly BoardPageEntry[];
+}>;
+
+type BoardPageEntry = Readonly<{
+  id: string;
+  name: string;
+  shown: boolean;
 }>;
 
 export function localizeBoardContent(
@@ -39,6 +49,10 @@ export function localizeBoardContent(
   const second = languages[1];
   const sections = content.sections.map(sectionIn.bind(null, source, first));
   const items = content.items.map(itemIn.bind(null, source, first));
+  const elements =
+    first === source
+      ? content.elements
+      : content.elements.map(elementIn.bind(null, first));
   const secondLines =
     second === undefined || second === first
       ? undefined
@@ -58,13 +72,18 @@ export function localizeBoardContent(
             (item) => itemIn(source, second, item).name,
             (item) => item.name,
           ),
+          titles: secondTexts(
+            content.elements,
+            elements,
+            (element) => element.id,
+            (element) =>
+              titleOf(second === source ? element : elementIn(second, element)),
+            titleOf,
+          ),
         };
   return {
     ...content,
-    elements:
-      first === source
-        ? content.elements
-        : content.elements.map(elementIn.bind(null, first)),
+    elements,
     sections,
     items,
     language: first,
@@ -107,6 +126,10 @@ function elementIn(
     changed[prop] = translatedText(source, element.translations?.[language]?.[prop]);
   }
   return { ...element, ...changed } as MenuBoardElement;
+}
+
+function titleOf(element: MenuBoardElement): string {
+  return "title" in element ? element.title : "";
 }
 
 function secondTexts<Record_>(

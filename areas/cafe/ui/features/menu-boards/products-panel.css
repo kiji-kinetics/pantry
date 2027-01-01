@@ -185,6 +185,15 @@ img.menu-board-product-mark {
   gap: 6px;
 }
 
+.menu-board-looks[data-of="sections"] {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.menu-board-looks[data-of="sections"] > button {
+  padding: 0 10px;
+}
+
 .menu-board-looks button:not(:where(.pantry-select-trigger)) {
   min-height: 32px;
   padding: 0 4px;

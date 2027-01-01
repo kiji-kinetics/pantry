@@ -21,6 +21,7 @@ import {
 import {
   decideOperation,
   pendingOperations,
+  sharedScreenOperations,
 } from "@kiji-kinetics/operations/page";
 
 export function pendingDecisionSources(env: Env): PendingDecisionSources {
@@ -31,6 +32,7 @@ export function pendingDecisionSources(env: Env): PendingDecisionSources {
     permissionRequests: pendingPermissionRequests,
     emailReviews: pendingEmailReviews,
     operations: pendingOperations,
+    sharedScreen: sharedScreenOperations,
   };
 }
 

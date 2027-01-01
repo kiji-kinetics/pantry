@@ -13,7 +13,6 @@ import {
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useMessages } from "@kiji-kinetics/ui/language";
-import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import {
   PageSkeleton,
   RecoverableError,
@@ -22,6 +21,7 @@ import {
 import { BAKES_MESSAGES, type BakesText } from "./bakes-messages";
 import { CloseDayDrawer } from "./close-day-drawer";
 import { readSellOuts } from "./requests";
+import { sellOutWords } from "./sell-out-words";
 
 type SellOutText = BakesText["sellOuts"];
 
@@ -190,23 +190,15 @@ function sellOutText(
   text: SellOutText,
   timeZone: string,
 ): string {
-  const day = new Intl.DateTimeFormat(portalLocale(), {
-    weekday: "short",
-    timeZone: "UTC",
-  });
-  const time = new Intl.DateTimeFormat(portalLocale(), {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone,
-  });
+  const words = sellOutWords(timeZone);
   return product.sellOuts
     .map((sellOut) => {
-      const weekday = day.format(Date.parse(`${sellOut.localDate}T12:00:00Z`));
+      const weekday = words.weekday(sellOut);
       if (sellOut.at === null) return `${weekday} ${text.asksOnly}`;
-      const from = `${weekday} ${time.format(Date.parse(sellOut.at))}`;
+      const from = `${weekday} ${words.time(sellOut.at)}`;
       return sellOut.backAt === null
         ? text.allDay(from)
-        : text.until(from, time.format(Date.parse(sellOut.backAt)));
+        : text.until(from, words.time(sellOut.backAt));
     })
     .join(", ");
 }

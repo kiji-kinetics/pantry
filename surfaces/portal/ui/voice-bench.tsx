@@ -33,6 +33,7 @@ import {
 import { readPhrase } from "@kiji-kinetics/surface-voice/ui/features/voice/approvals";
 import {
   attachVoiceBench,
+  voiceCardsOnScreen,
   voiceSessionFor,
 } from "@kiji-kinetics/surface-voice/ui/features/voice/host";
 import { voiceLanguageChoice } from "@kiji-kinetics/surface-voice/ui/features/voice/setting";
@@ -83,6 +84,11 @@ function voiceBenchRunner(organisationId: string): BenchCommandRunner {
       case "said":
         return answer.words[language];
       case "asks":
+        if (
+          answer.card.level <= HIGHEST_SPOKEN_LEVEL &&
+          voiceCardsOnScreen(organisationId)
+        )
+          return answer.words[language];
         return `${answer.words[language]} ${await howToAnswer(answer.card, say)}`;
       default:
         return assertNever(answer);

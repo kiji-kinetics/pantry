@@ -3,7 +3,11 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   bakeLevelChangeSchema,
   KITCHEN_LOCATION_PATTERN,
+  replacedBakeLevelSchema,
+  replacedDayLevelsSchema,
   type BakeLevelChange,
+  type BakePlanWithdrawInput,
+  type ReplacedBakeLevel,
 } from "@kiji-kinetics/kitchen-control-api";
 import {
   defineOperation,
@@ -22,8 +26,13 @@ import {
   type BakeLevelPlan,
   type BakeLevelRefusal,
 } from "../bakes/levels";
-import type { BakeStockLevel } from "../bakes/records";
-import { bakeWords as words, piecesText, weekdayWords } from "./texts";
+import { isRobotLevel, type BakeStockLevel } from "../bakes/records";
+import {
+  bakeWords as words,
+  dayLevelFacts,
+  piecesText,
+  productFact,
+} from "./texts";
 
 type LevelRefusal = BakeLevelRefusal["code"] | "bake_level_invalid";
 
@@ -33,6 +42,8 @@ const levelOutcome = Type.Object(
     levelPiecesToday: Type.Integer({ minimum: 1 }),
     revision: Type.Integer({ minimum: 1 }),
     changed: Type.Boolean(),
+    replaced: Type.Union([replacedBakeLevelSchema, Type.Null()]),
+    replacedDays: Type.Union([replacedDayLevelsSchema, Type.Null()]),
   },
   { additionalProperties: false },
 );
@@ -134,6 +145,7 @@ export const bakeLevelSet = defineOperation({
     capability: CAPABILITY_KEYS.bakePropose,
     role: "admin",
     readRole: "viewer",
+    sharedScreen: "may_decide",
   },
   content: {
     scope: "kitchen:bakes",
@@ -142,7 +154,35 @@ export const bakeLevelSet = defineOperation({
   },
   level: 2,
   repeat: "key",
-  undo: { kind: "final" },
+  undo: {
+    kind: "one_of",
+    ids: ["bake_level.set", "bake_plan_step.withdraw"],
+    step: ({ inventoryItemId }, { replaced, replacedDays, revision }) => {
+      if (replacedDays)
+        return {
+          id: "bake_plan_step.withdraw",
+          input: {
+            inventoryItemId,
+            steps: replacedDays,
+          } satisfies BakePlanWithdrawInput,
+        };
+      if (!replaced) return null;
+      return {
+        id: "bake_level.set",
+        input: {
+          inventoryItemId,
+          levelPieces: replaced.levelPieces,
+          productName: null,
+          piecesPerGroup: replaced.piecesPerGroup,
+          baker: replaced.baker,
+          decideBy: { minute: replaced.decideByMinute },
+          limit: { pieces: replaced.limitPieces },
+          day: null,
+          expectedRevision: revision,
+        } satisfies BakeLevelChange,
+      };
+    },
+  },
   readBack: "bake_plan_read",
   card: levelCard,
   say: {
@@ -180,17 +220,52 @@ export const bakeLevelSet = defineOperation({
       now,
     );
     if (!saved.ok) return { kind: "refused", ...saved.error };
+    const { level, replacedDays } = saved.value;
     return {
       kind: "done",
       outcome: {
-        baseLevelPieces: saved.value.baseLevelPieces,
-        levelPiecesToday: saved.value.levelPieces,
-        revision: saved.value.revision,
+        baseLevelPieces: level.baseLevelPieces,
+        levelPiecesToday: level.levelPieces,
+        revision: level.revision,
         changed: !planned.value.unchanged,
+        replaced: replacedLevel(planned.value),
+        replacedDays,
       },
     };
   },
 });
+
+function replacedLevel({
+  current,
+  change,
+  unchanged,
+}: BakeLevelPlan): ReplacedBakeLevel | null {
+  if (
+    unchanged ||
+    current === null ||
+    change.kind === "day" ||
+    current.productName !== change.write.productName
+  )
+    return null;
+  const sameBaker =
+    current.workflowId === change.write.workflowId &&
+    current.kitchenLocation === change.write.kitchenLocation;
+  return {
+    levelPieces: current.baseLevelPieces,
+    piecesPerGroup: current.piecesPerGroup,
+    baker: sameBaker
+      ? null
+      : isRobotLevel(current)
+        ? {
+            kind: "robots",
+            workflowId: current.workflowId,
+            kitchenLocation: current.kitchenLocation,
+          }
+        : { kind: "hand" },
+    decideByMinute: current.decideByMinute,
+    limitPieces: current.limitPieces,
+  };
+}
 
 async function levelCard(
   { scope, now }: OperationCardContext<Env>,
@@ -213,23 +288,10 @@ function levelFacts({
 }: BakeLevelPlan): readonly OperationFact[] {
   if (change.kind === "day") {
     const { day, nowPieces, toPieces } = change;
-    const weekday = weekdayWords(day.weekday);
+    const name = current?.productName ?? null;
     return [
-      productFact(current?.productName ?? null, current?.productName ?? null),
-      {
-        label: {
-          en: `${weekday.en} level from ${day.firstDate}`,
-          ja: `${weekday.ja}の目安（${day.firstDate}から）`,
-        },
-        before: piecesText(nowPieces),
-        after: piecesText(toPieces),
-      },
-      {
-        label: { en: "Reason", ja: "理由" },
-        before: null,
-        after: day.reasonText,
-        written: true,
-      },
+      productFact(name, name),
+      ...dayLevelFacts(day, nowPieces, toPieces),
     ];
   }
   const { write } = change;
@@ -250,7 +312,7 @@ function levelFacts({
           },
         ];
   return [
-    productFact(current?.productName ?? null, write.productName),
+    productFact(write.productName, current?.productName ?? null),
     {
       label: { en: "Counter level", ja: "店頭の目安" },
       before: current === null ? null : piecesText(current.baseLevelPieces),
@@ -280,13 +342,6 @@ function levelFacts({
       write.limitPieces === null ? null : piecesText(write.limitPieces),
     ),
   ];
-}
-
-function productFact(
-  before: string | null,
-  after: string | null,
-): OperationFact {
-  return { label: { en: "Product", ja: "商品" }, before, after, written: true };
 }
 
 function bakerText({

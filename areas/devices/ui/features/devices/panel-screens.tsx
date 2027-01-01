@@ -2,7 +2,7 @@ import React from "react";
 import { Button, ConfirmDialog, useMutation } from "@kiji-kinetics/ui/index";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { operationRefusalWords } from "@kiji-kinetics/control/portal/operation-client";
-import { isMenuScreenCode } from "@kiji-kinetics/cafe-control-api";
+import { isScreenCode } from "@kiji-kinetics/control-api/portal/screen-pairing";
 import type {
   Panel,
   PanelWorkspace,
@@ -137,7 +137,7 @@ export function PanelScreens(
           </label>
           <Button
             type="submit"
-            disabled={mutation.busy || !name.trim() || !isMenuScreenCode(code)}
+            disabled={mutation.busy || !name.trim() || !isScreenCode(code)}
           >
             {words.pair}
           </Button>

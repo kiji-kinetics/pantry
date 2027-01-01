@@ -14,13 +14,15 @@ import {
   parseFencedOrganisationMembership,
   readActiveOrganisationMembership,
   readActiveOrganisationMembershipRevision,
-  resolveControlSession,
+  resolvePersonOrScreenSession,
+  roleReaches,
   validateControlCsrf,
   type ActiveControlSession,
   type ActiveOrganisationMembership,
   type ControlRole,
   type ControlSessionError,
   type OrganisationMembershipRow,
+  type SharedScreen,
 } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   authenticatedConversationScope,
@@ -34,6 +36,7 @@ import {
 import { requirePublicOrigin } from "@kiji-kinetics/kernel/public-origin";
 import { controlError, readJsonRecord, type JsonRecord } from "./http";
 import { noteAuthorizedChange } from "./request-change";
+import { sharedScreenMay } from "./shared-screen";
 
 export const SESSION_COOKIE = "pantry_session";
 export const CSRF_COOKIE = "pantry_csrf";
@@ -51,7 +54,21 @@ export type AuthorizedOrganisationRequest = {
   readonly organisationId: OrganisationId;
   readonly authenticated: AuthenticatedControlRequest;
   readonly membership: ActiveOrganisationMembership;
+  readonly sharedScreen: AuthorizedSharedScreen | null;
 };
+
+export type AuthorizedSharedScreen = SharedScreen &
+  Readonly<{ pairedRole: ControlRole }>;
+
+const SHARED_SCREEN_ROLE = "operator";
+
+export function sharedScreenMembership<
+  Membership extends Pick<ActiveOrganisationMembership, "role">,
+>(membership: Membership): Membership {
+  return roleReaches(membership.role, SHARED_SCREEN_ROLE)
+    ? { ...membership, role: SHARED_SCREEN_ROLE }
+    : membership;
+}
 
 export async function memberControlAuthority(
   authorized: Pick<
@@ -73,18 +90,24 @@ export async function memberControlAuthority(
   }).requestAuthority;
 }
 
-export async function memberHasCapability(
+export async function memberCapabilityIds(
   member: Parameters<typeof memberControlAuthority>[0],
-  capabilityId: ActiveCapabilityId,
-): Promise<boolean> {
+): Promise<ReadonlySet<string> | null> {
   const requestAuthority = await memberControlAuthority(member);
-  if (requestAuthority === null) return false;
+  if (requestAuthority === null) return null;
   const granted = await currentGrantedCapabilityIds({
     db: member.executionScope.database,
     organisationId: member.organisationId,
     requestAuthority,
   });
-  return granted.ok && granted.value.has(capabilityId);
+  return granted.ok ? granted.value : null;
+}
+
+export async function memberHasCapability(
+  member: Parameters<typeof memberControlAuthority>[0],
+  capabilityId: ActiveCapabilityId,
+): Promise<boolean> {
+  return (await memberCapabilityIds(member))?.has(capabilityId) ?? false;
 }
 
 export type OrganisationReader = Readonly<{
@@ -261,12 +284,19 @@ async function decideOrganisationRequest(
         authorization.error.code === "authority_unavailable" ? 503 : 404,
       ),
     };
+  const { membership } = authorization.value;
+  const { screen } = authenticated.value.session;
+  if (screen !== null && !roleReaches(SHARED_SCREEN_ROLE, role))
+    return { ok: false, response: controlError("shared_screen_refused", 403) };
   const authorized = {
     ok: true,
     organisationId: organisationId.value,
     executionScope: resolved.value.scope,
     authenticated: authenticated.value,
-    membership: authorization.value.membership,
+    membership:
+      screen === null ? membership : sharedScreenMembership(membership),
+    sharedScreen:
+      screen === null ? null : { ...screen, pairedRole: membership.role },
   } as const;
   if (mutation && action === "execute")
     noteAuthorizedChange(request, authorized);
@@ -341,14 +371,16 @@ export async function authenticateControlRequest(
   if (token === undefined) {
     return { ok: false, error: { code: "control_session_missing" } };
   }
-  const session = await resolveControlSession({
+  const session = await resolvePersonOrScreenSession({
     db: env.DB,
     token,
     now: Date.now(),
   });
-  return session.ok
+  if (!session.ok) return session;
+  const { screen } = session.value;
+  return screen === null || sharedScreenMay(request, screen)
     ? { ok: true, value: { session: session.value, token } }
-    : session;
+    : { ok: false, error: { code: "shared_screen_refused" } };
 }
 
 export function parseCookies(
@@ -369,5 +401,8 @@ export function parseCookies(
 }
 
 export function controlSessionError(error: ControlSessionError): Response {
-  return controlError(error.code, 401);
+  return controlError(
+    error.code,
+    error.code === "shared_screen_refused" ? 403 : 401,
+  );
 }

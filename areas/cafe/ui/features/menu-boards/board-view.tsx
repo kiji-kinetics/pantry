@@ -1,5 +1,4 @@
 import React from "react";
-import { formatMoneyMinorEnglish } from "@kiji-kinetics/ui/formatting";
 import {
   releaseItem,
   releaseSection,
@@ -7,10 +6,7 @@ import {
   type MenuBoardReleaseSection,
   type MenuScreenEntry,
   type MenuScreenFacts,
-  type MenuScreenPhoto,
 } from "@kiji-kinetics/cafe-control-api";
-import { defineMessages, type Language } from "@kiji-kinetics/std/language";
-import { qrCode } from "@kiji-kinetics/std/qr-code";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 export { localizeBoardContent } from "./board-languages";
@@ -20,13 +16,17 @@ import {
   MENU_BOARD_LAYOUTS,
   MENU_BOARD_SCREEN_SIZES,
   MENU_BOARD_DEFAULT_STYLE,
+  READABLE_CONTRAST,
+  contrastRatio,
   frameElements,
   isMenuBoardPhotoRow,
+  isMenuBoardPickupLayout,
   menuBoardBandGrid,
   menuBoardCanvasRects,
   type MenuBoardElement,
   type MenuBoardFrameId,
   type MenuBoardLayout,
+  type MenuBoardPage,
   type MenuBoardRect,
   type MenuBoardFontFamily,
   type MenuBoardItemRow,
@@ -36,41 +36,25 @@ import {
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import { fitLists } from "./board-fit";
 import "./board-fonts";
+import { BoardContents } from "./board-contents";
+import { JournalSection, StoryPanel } from "./board-journal";
 import type { BoardContent } from "./board-languages";
+import {
+  boardWords,
+  OrderQr,
+  renderPhoto,
+  renderPrice,
+  secondLine,
+  sectionOf,
+  shownItems,
+  type RenderContext,
+} from "./board-parts";
+import { BoardStrip } from "./board-strip";
+import { useBoardStrip } from "./board-strip-view";
+import { BoardTap, boardPageContent, type BoardTapHandler } from "./board-tap";
 import "./board-view.css";
 
 export type { BoardContent };
-
-const BOARD_WORDS = defineMessages({
-  en: {
-    soldOut: "Sold out",
-    notServing: "Not serving now",
-    orderQr: "QR code for the order page",
-    sectionMissing: "This section is not in Menu items.",
-    productMissing: "This product is not in Menu items.",
-    featuredMissing: "The featured item is not in Menu items.",
-    wasPrice: (price: string) => `Was ${price}`,
-  },
-  ja: {
-    soldOut: "売り切れ",
-    notServing: "ただいま販売時間外です",
-    orderQr: "注文ページのQRコード",
-    sectionMissing: "このセクションはメニュー項目にありません。",
-    productMissing: "この商品はメニュー項目にありません。",
-    featuredMissing: "おすすめの商品はメニュー項目にありません。",
-    wasPrice: (price) => `以前の価格 ${price}`,
-  },
-});
-
-function boardWords(content: BoardContent): (typeof BOARD_WORDS)["en"] {
-  return BOARD_WORDS[content.language ?? "en"];
-}
-
-function secondLine(content: BoardContent, text: string | undefined): React.ReactNode {
-  return text === undefined || content.second === undefined
-    ? null
-    : <small className="menu-board-second" lang={content.second.language}>{text}</small>;
-}
 
 export type BoardFactsView = Readonly<{
   facts: MenuScreenFacts | null;
@@ -93,6 +77,10 @@ export function ScaledBoard(props: Readonly<{
   facts: BoardFactsView;
   selectedElementId?: string | null;
   onSelectElement?: (elementId: string) => void;
+  pageId?: string;
+  itemId?: string;
+  stripSectionId?: string;
+  onTap?: BoardTapHandler;
   fill?: boolean;
   previewShape?: MenuBoardScreenShape;
   overlay?: (scale: number, size: BoardSize) => React.ReactNode;
@@ -119,7 +107,7 @@ export function ScaledBoard(props: Readonly<{
   >
     <div
       className="menu-board-scaler"
-      style={{ width: size.width, height: size.height, transform: `scale(${scale})` }}
+      style={{ width: size.width, height: size.height, transform: `scale(${scale})`, "--board-scale": scale } as React.CSSProperties}
     >
       <BoardSurface {...props} size={size} design={design} shown={scale > 0} />
       {props.overlay?.(scale, size) ?? null}
@@ -165,13 +153,18 @@ function BoardSurface(props: Readonly<{
   facts: BoardFactsView;
   selectedElementId?: string | null;
   onSelectElement?: (elementId: string) => void;
+  pageId?: string;
+  itemId?: string;
+  stripSectionId?: string;
+  onTap?: BoardTapHandler;
   size: BoardSize;
   design: BoardSize;
   shown: boolean;
 }>): React.ReactNode {
-  const { content } = props;
+  const content = boardPageContent(props.content, props.pageId);
   const surface = React.useRef<HTMLDivElement>(null);
-  const room = listRoom(content, props.facts.facts);
+  const strip = useBoardStrip(props.stripSectionId, props.shown);
+  const room = listRoom(content, props.facts.facts, props.facts.pickup ?? null);
   React.useLayoutEffect(
     fitSurface.bind(null, surface, props.shown),
     [room, props.size.width, props.size.height, props.shown],
@@ -181,7 +174,7 @@ function BoardSurface(props: Readonly<{
   const entries = new Map<string, MenuScreenEntry>();
   for (const entry of props.facts.facts?.entries ?? []) entries.set(entry.menuEntryId, entry);
   const notServing =
-    props.facts.facts !== null && entries.size === 0 && content.layout !== "pickup_board";
+    props.facts.facts !== null && entries.size === 0 && !isMenuBoardPickupLayout(content.layout);
   const context: RenderContext = {
     content,
     entries: props.facts.facts === null ? null : entries,
@@ -191,6 +184,9 @@ function BoardSurface(props: Readonly<{
     pickup: props.facts.pickup ?? null,
     selectedElementId: props.selectedElementId ?? null,
     onSelectElement: props.onSelectElement,
+    onTap: props.onTap,
+    itemId: props.itemId ?? null,
+    strip,
   };
   const variables = styleVariables(content.style);
   const itemRow = content.style?.itemRow;
@@ -228,32 +224,21 @@ function BoardSurface(props: Readonly<{
       {frameElements(content, "footer").map(renderElement.bind(null, context))}
     </footer> : null}
     {props.facts.verified ? null : <p className="menu-board-unverified" role="status">
-      {content.layout === "pickup_board"
-        ? "Offline. These order codes are not verified."
+      {isMenuBoardPickupLayout(content.layout)
+        ? boardWords(content).pickupOffline
         : unverifiedText(props.facts.facts)}
     </p>}
   </div>;
 }
 
-type RenderContext = Readonly<{
-  content: BoardContent;
-  entries: ReadonlyMap<string, MenuScreenEntry> | null;
-  notServing: boolean;
-  verified: boolean;
-  orderUrl: string | null;
-  pickup: MenuScreenPickup | null;
-  selectedElementId: string | null;
-  onSelectElement: ((elementId: string) => void) | undefined;
-}>;
-
-function listRoom(content: BoardContent, facts: MenuScreenFacts | null): string {
+function listRoom(content: BoardContent, facts: MenuScreenFacts | null, pickup: MenuScreenPickup | null): string {
   const elements = content.elements.flatMap(({ placement, ...element }): unknown[] => {
     if (placement.frameId !== "canvas") return [[element, placement]];
     if (element.kind !== "section" && element.kind !== "stack") return [];
     return [[element, placement.rect.width, placement.rect.height]];
   });
   const { layout, style, sections, items, language, second } = content;
-  return JSON.stringify([layout, style, sections, items, language, second, elements, facts?.entries]);
+  return JSON.stringify([layout, style, sections, items, language, second, elements, facts?.entries, pickup?.preparing, pickup?.ready]);
 }
 
 function fitSurface(surface: React.RefObject<HTMLDivElement | null>, shown: boolean): void {
@@ -289,6 +274,7 @@ function renderElement(context: RenderContext, element: MenuBoardElement): React
     onClick={select === undefined ? undefined : selectElement.bind(null, select, element.id)}
   >
     {renderElementBody(context, element)}
+    <BoardTap content={context.content} element={element} onTap={context.onTap} />
   </div>;
 }
 
@@ -329,8 +315,7 @@ function renderCanvasElement(
   const { element, rect } = placed;
   const select = context.onSelectElement;
   const band = bands.get(element.id);
-  return <div
-    key={element.id}
+  return <React.Fragment key={element.id}><div
     className={`menu-board-element menu-board-canvas-element menu-board-element-${element.kind}`}
     data-element-id={element.id}
     data-selected={context.selectedElementId === element.id ? "true" : undefined}
@@ -345,7 +330,12 @@ function renderCanvasElement(
     onClick={select === undefined ? undefined : selectElement.bind(null, select, element.id)}
   >
     {renderElementBody(context, element, band)}
-  </div>;
+  </div><BoardTap
+    content={context.content}
+    element={element}
+    onTap={context.onTap}
+    canvas={{ rect, layer: Math.floor(placed.layer) + 1 }}
+  /></React.Fragment>;
 }
 
 type PhotoBand = Readonly<{ columns: number; rows: number; namesAtLeft: boolean }>;
@@ -380,10 +370,6 @@ function itemRowOf(context: RenderContext, element: Variant<MenuBoardElement, "s
   return element.row ?? context.content.style?.itemRow ?? "line";
 }
 
-function sectionOf(context: RenderContext, sectionId: string): MenuBoardReleaseSection | undefined {
-  return context.content.sections.find((section) => section.sectionId === sectionId);
-}
-
 function selectElement(select: (elementId: string) => void, elementId: string, event: React.MouseEvent): void {
   event.stopPropagation();
   select(elementId);
@@ -402,6 +388,7 @@ function renderElementBody(context: RenderContext, element: MenuBoardElement, ba
     case "section":
       return renderSection(context, element, band);
     case "featured":
+      if (element.look === "story") return <StoryPanel context={context} element={element} />;
       return element.look === undefined || element.look === "card"
         ? renderFeatured(context, element.itemId, element.label, element.note)
         : renderProduct(context, element.itemId, element.look);
@@ -436,6 +423,10 @@ function renderElementBody(context: RenderContext, element: MenuBoardElement, ba
     }
     case "stack":
       return null;
+    case "contents":
+      return <BoardContents context={context} element={element} />;
+    case "strip":
+      return <BoardStrip context={context} element={element} />;
     default:
       return element satisfies never;
   }
@@ -463,11 +454,13 @@ function renderPickupCodes(
   title: string,
 ): React.ReactNode {
   const codes = context.pickup?.[stage] ?? [];
+  const words = boardWords(context.content).pickup[stage];
   return <div className="menu-board-pickup" data-stage={stage}>
     <h2 className="menu-board-section-title">{title}</h2>
-    <ul className="menu-board-pickup-codes">
-      {codes.map(renderPickupCode)}
-    </ul>
+    {codes.length === 0 ? <p className="menu-board-pickup-empty">{words.empty}</p> : <>
+      <p className="menu-board-pickup-hint">{words.hint}</p>
+      <ul className="menu-board-pickup-codes">{codes.map(renderPickupCode)}</ul>
+    </>}
   </div>;
 }
 
@@ -483,6 +476,7 @@ function renderSection(
   const section = sectionOf(context, element.sectionId);
   if (section === undefined) return <p className="menu-board-missing">{boardWords(context.content).sectionMissing}</p>;
   const row = itemRowOf(context, element);
+  if (row === "journal") return <JournalSection context={context} element={element} section={section} />;
   const items = shownItems(context.content, context.entries, section);
   const fillers = band === undefined ? 0 : Math.max(0, band.columns * band.rows - items.length);
   return <>
@@ -502,18 +496,6 @@ function renderSection(
       {Array.from({ length: fillers }, renderFiller.bind(null, row))}
     </ul>
   </>;
-}
-
-function shownItems(
-  content: BoardContent,
-  entries: ReadonlyMap<string, MenuScreenEntry> | null,
-  section: MenuBoardReleaseSection,
-): readonly MenuBoardReleaseItem[] {
-  return section.itemIds.flatMap((itemId) => {
-    const item = content.items.find((candidate) => candidate.itemId === itemId);
-    if (item === undefined || (entries !== null && !entries.has(itemId))) return [];
-    return [item];
-  });
 }
 
 const PHOTO_SHOWN_ROWS: ReadonlySet<MenuBoardItemRow> = new Set([
@@ -633,57 +615,20 @@ function renderFeatured(context: RenderContext, itemId: string, label: string, n
   </div>;
 }
 
-function renderPhoto(photo: MenuScreenPhoto, name: string): React.ReactNode {
-  return <img
-    className="menu-board-photo"
-    src={photo.url}
-    alt={photo.altText.trim().length > 0 ? photo.altText : name}
-    loading="eager"
-    decoding="async"
-    draggable={false}
-  />;
-}
-
-function renderPrice(context: RenderContext, entry: MenuScreenEntry): React.ReactNode {
-  const verified = context.verified ? undefined : "false";
-  if (entry.compareAtPrice === undefined || entry.compareAtPrice === null)
-    return <span className="menu-board-price" data-verified={verified}>{money(entry.price)}</span>;
-  return <span className="menu-board-price menu-board-deal" data-verified={verified}>
-    <s className="menu-board-was-price" aria-label={boardWords(context.content).wasPrice(money(entry.compareAtPrice))}>{money(entry.compareAtPrice)}</s>{" "}
-    <span>{money(entry.price)}</span>
-  </span>;
-}
-
-export function OrderQr(props: Readonly<{ url: string; language: Language }>): React.ReactNode {
-  const cells = React.useMemo(qrCode.bind(null, props.url, "M"), [props.url]);
-  return <svg
-    className="menu-board-qr"
-    viewBox={`0 0 ${cells.size} ${cells.size}`}
-    role="img"
-    aria-label={BOARD_WORDS[props.language].orderQr}
-    shapeRendering="crispEdges"
-  >
-    <rect width={cells.size} height={cells.size} fill="#F2EBDD" />
-    {cells.dark.map(renderQrCell)}
-  </svg>;
-}
-
-function renderQrCell(cell: readonly [number, number]): React.ReactNode {
-  return <rect key={`${cell[0]}:${cell[1]}`} x={cell[0]} y={cell[1]} width={1} height={1} fill="#17140F" />;
-}
-
 function unverifiedText(facts: MenuScreenFacts | null): string {
   if (facts === null) return "Prices and sold-out marks are not verified.";
   const time = new Date(facts.observedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   return `Offline since ${time}. Prices and sold-out marks are not verified.`;
 }
 
-export function money(price: Readonly<{ amountMinor: number; currency: string }>): string {
-  return formatMoneyMinorEnglish(price.amountMinor, price.currency);
-}
-
 export function draftBoardContent(
-  board: Readonly<{ title: string; layout: MenuBoardLayout; style?: MenuBoardStyle; elements: readonly MenuBoardElement[] }>,
+  board: Readonly<{
+    title: string;
+    layout: MenuBoardLayout;
+    style?: MenuBoardStyle;
+    pages?: readonly MenuBoardPage[];
+    elements: readonly MenuBoardElement[];
+  }>,
   menu: MenuDraftSnapshot,
   mediaBase: string | null = null,
 ): BoardContent {
@@ -698,6 +643,7 @@ export function draftBoardContent(
     title: board.title,
     layout: board.layout,
     style: board.style,
+    ...(board.pages === undefined ? {} : { pages: board.pages }),
     elements: board.elements,
     sections,
     items,
@@ -713,6 +659,7 @@ const FONT_STACKS: Readonly<Record<MenuBoardFontFamily, string>> = {
   sans: "var(--board-sans)",
   rounded: "var(--board-rounded)",
   mono: "var(--board-mono)",
+  condensed: "var(--board-condensed)",
 };
 
 const TYPE_STEPS = [-1, 0, 1, 2, 3, 4, 5, 6, 7] as const;
@@ -733,6 +680,10 @@ function styleVariables(style: MenuBoardStyle = {}): React.CSSProperties {
   variables["--board-rule-strong"] = mix(ink, background, 0.25);
   variables["--board-badge-bg"] = mix(accent, background, 0.25);
   variables["--board-badge-ink"] = mix(accent, ink, 0.6);
+  const ready = readyColors({ background, ink, accent, surface });
+  variables["--board-ready-bg"] = ready.ground;
+  variables["--board-ready-ink"] = ready.ink;
+  variables["--board-ready-code"] = ready.code;
   if (style.fontDisplay !== undefined) variables["--board-font-display"] = FONT_STACKS[style.fontDisplay];
   if (style.fontBody !== undefined) variables["--board-font-body"] = FONT_STACKS[style.fontBody];
   if (style.typeBase !== undefined || style.typeRatio !== undefined) {
@@ -760,6 +711,15 @@ export function boardColors(style: MenuBoardStyle): Readonly<{
     accent: style.accent ?? defaults.accent,
     surface: style.surface ?? (anyColor ? mix(ink, background, 0.06) : defaults.surface),
   };
+}
+
+type BoardColors = ReturnType<typeof boardColors>;
+
+function readyColors({ background, surface, ink, accent }: BoardColors): Readonly<{ ground: string; ink: string; code: string }> {
+  const lightGround = contrastRatio(background, "#000000") > contrastRatio(ink, "#000000");
+  if (lightGround && contrastRatio(background, accent) >= READABLE_CONTRAST)
+    return { ground: accent, ink: background, code: background };
+  return { ground: surface, ink, code: contrastRatio(accent, surface) >= READABLE_CONTRAST ? accent : ink };
 }
 
 function mix(first: string, second: string, amount: number): string {

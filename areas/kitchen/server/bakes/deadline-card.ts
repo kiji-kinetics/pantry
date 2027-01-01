@@ -196,7 +196,7 @@ export async function saveBakeLevel(
     setBy,
     now,
   );
-  if (set.ok && set.value.decideByMinute !== null)
+  if (set.ok && set.value.level.decideByMinute !== null)
     await armDeadlineCards(env, organisationId);
   return set;
 }

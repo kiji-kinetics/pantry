@@ -29,6 +29,10 @@
       "types": "./src/zip.ts",
       "default": "./src/zip.ts"
     },
+    "./word-search": {
+      "types": "./src/word-search.ts",
+      "default": "./src/word-search.ts"
+    },
     "./simulation": {
       "types": "./src/simulation/index.ts",
       "default": "./src/simulation/index.ts"

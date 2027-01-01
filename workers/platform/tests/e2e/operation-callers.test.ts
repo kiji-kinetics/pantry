@@ -82,6 +82,10 @@ it(
       activityId: expect.stringMatching(/^act_[0-9a-f]{32}$/u),
       said: { en: "The discount is off.", ja: "割引を停止しました。" },
     });
+    const stoppedByDecision = (code: Code) => ({
+      ...stopped(code),
+      undo: false,
+    });
     const cardOf = async (code: Code): Promise<PendingOperation> => {
       const [card, ...others] = await waitingOperations(fixture, owner);
       expect(others).toEqual([]);
@@ -138,7 +142,7 @@ it(
     expect(await stateOf("VOICE10")).toBe("active");
     const spoken = await allowBySpeaking(fixture, owner, voiceCard);
     expect(spoken.phrase).toMatch(/^confirm change( [a-z]+){3}$/u);
-    expect(spoken.body).toEqual(stopped("VOICE10"));
+    expect(spoken.body).toEqual(stoppedByDecision("VOICE10"));
     expect(model.requests).toEqual([]);
     results.voice = { asked: asked.body, answer: spoken.body };
 
@@ -160,7 +164,7 @@ it(
     const agentTurn = model.requests.length;
     model.add(model.tell("AGENT10 is off."));
     const byAgent = await decideOperation(fixture, owner, agentCard, "allow");
-    expect(byAgent.body).toEqual(stopped("AGENT10"));
+    expect(byAgent.body).toEqual(stoppedByDecision("AGENT10"));
     await model.settled(owner, chat);
     expect(model.requests[agentTurn]).toContain("the change happened");
     expect(model.requests[agentTurn]).toContain(agentCard.id);
@@ -179,7 +183,7 @@ it(
     const scriptCard = await cardOf("SCRIPT10");
     model.add(model.tell("SCRIPT10 is off."));
     const byScript = await decideOperation(fixture, owner, scriptCard, "allow");
-    expect(byScript.body).toEqual(stopped("SCRIPT10"));
+    expect(byScript.body).toEqual(stoppedByDecision("SCRIPT10"));
     await model.settled(owner, chat);
     results.script = byScript.body;
 
@@ -209,7 +213,7 @@ it(
       nightCard,
       "allow",
     );
-    expect(bySchedule.body).toEqual(stopped("NIGHT10"));
+    expect(bySchedule.body).toEqual(stoppedByDecision("NIGHT10"));
     results.schedule = bySchedule.body;
 
     expect((await discounts()).map((each) => each.state)).toEqual(

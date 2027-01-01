@@ -10,6 +10,38 @@ import { builtWorkerArtifact } from "./built-worker-cache";
 const FONTS = "/fonts/";
 const FONT_CACHE = join(tmpdir(), "pantry-menu-board-screenshot-fonts");
 
+const BOARD_PAGE_SOURCES = [
+  "apps/portal/single-file-page.mjs",
+  "apps/portal/font-assets.ts",
+  "areas/cafe/package.json",
+  "areas/cafe/ui/features/menu-boards",
+  "foundation/ui",
+  "packages/cafe-control-api/src",
+  "packages/menu-board-crdt/src",
+  "packages/menu-draft-crdt/src",
+  "packages/std/src",
+];
+const TV_PAGE = "tv.html";
+
+export function tvPage(): string {
+  const build = builtWorkerArtifact({
+    cacheName: "pantry-tv-page",
+    sources: [
+      "workers/platform/tests/build-tv-page.mjs",
+      "apps/portal/src/tv",
+      "surfaces/portal/ui/tv",
+      "areas/devices/ui/features/devices",
+      "packages/control-api/src/portal/touchscreen.ts",
+      "packages/collaboration/src",
+      ...BOARD_PAGE_SOURCES,
+    ],
+    script: "workers/platform/tests/build-tv-page.mjs",
+    scriptArguments: [FONT_CACHE],
+    file: TV_PAGE,
+  });
+  return readFileSync(join(build, TV_PAGE), "utf8");
+}
+
 export async function portalAssets(request: Request): Promise<Response> {
   const pathname = normalize(new URL(request.url).pathname);
   const font = pathname.startsWith(FONTS);
@@ -19,15 +51,8 @@ export async function portalAssets(request: Request): Promise<Response> {
     cacheName: "pantry-menu-board-screenshot",
     sources: [
       "apps/portal/build-menu-board-screenshot.mjs",
-      "apps/portal/font-assets.ts",
       "apps/portal/src/menu-board-screenshot",
-      "areas/cafe/package.json",
-      "areas/cafe/ui/features/menu-boards",
-      "foundation/ui",
-      "packages/cafe-control-api/src",
-      "packages/menu-board-crdt/src",
-      "packages/menu-draft-crdt/src",
-      "packages/std/src",
+      ...BOARD_PAGE_SOURCES,
     ],
     script: "apps/portal/build-menu-board-screenshot.mjs",
     scriptArguments: [FONT_CACHE],

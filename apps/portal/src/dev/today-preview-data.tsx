@@ -8,10 +8,12 @@ import type {
   NeedsMeWaiting,
 } from "@kiji-kinetics/control-api/portal/needs-me";
 import type { PendingOperation } from "@kiji-kinetics/control-api";
+import type { SellOutBoard } from "@kiji-kinetics/kitchen-control-api";
 import React from "react";
 import {
   HomePage,
   TodayBakeBoard,
+  TodayBakeFacts,
   TodayBakes,
   TodayBusyHours,
   TodayCounter,
@@ -33,6 +35,7 @@ import {
 import { HOUR, startOfLocalDay } from "../demo/clock";
 import { salesTimeline } from "../demo/sales";
 import { costsOverview, oneLevel } from "./kitchen-preview-data";
+import { voicePreviewAnswer } from "./today-preview-voice";
 import { shopPhoto } from "../demo/shop-photo";
 
 type TodayScenario = "quiet" | "late" | "shadow" | "hand" | "empty";
@@ -542,6 +545,51 @@ function bakesResponse(): unknown {
   };
 }
 
+function sellOutsResponse(): SellOutBoard {
+  const yesterday = new Date(Date.now() - 86_400_000);
+  yesterday.setHours(11, 40, 0, 0);
+  const day = new Date(
+    yesterday.getTime() - yesterday.getTimezoneOffset() * 60_000,
+  );
+  return {
+    ok: true,
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    start: new Date(Date.now() - 7 * 86_400_000).toISOString(),
+    end: new Date().toISOString(),
+    truncated: false,
+    currency: null,
+    totals: {
+      sellOuts: 1,
+      asks: 0,
+      lostPieces: 12,
+      wastePieces: 0,
+      lostProfitMinor: null,
+      wasteMinor: null,
+    },
+    products: [
+      {
+        variantId: "variant_brown_butter",
+        productId: "product_brown_butter",
+        title: "Brown butter financier",
+        inventoryItemId: "item_brown_butter",
+        soldPieces: 310,
+        sellOuts: [
+          {
+            localDate: day.toISOString().slice(0, 10),
+            at: yesterday.toISOString(),
+            backAt: null,
+            source: "stock",
+          },
+        ],
+        asks: 0,
+        lostPieces: 12,
+        wastePieces: 0,
+        money: null,
+      },
+    ],
+  };
+}
+
 function needsMeView(): NeedsMeView {
   const waiting = (
     kind: NeedsMeWaiting["kind"],
@@ -591,9 +639,12 @@ const answeredDecisions = new Set<string>();
 const OPENED_AT = Date.now();
 
 type PreviewDecision = PendingOperation &
-  Readonly<{ said: PendingOperation["title"] }>;
+  Readonly<{
+    said: PendingOperation["title"];
+    undone: PendingOperation["title"] | null;
+  }>;
 
-function previewDecisions(): readonly PreviewDecision[] {
+function allPreviewDecisions(): readonly PreviewDecision[] {
   const words = (en: string, ja: string) => ({ en, ja });
   const decision = (
     order: number,
@@ -602,6 +653,7 @@ function previewDecisions(): readonly PreviewDecision[] {
     title: PendingOperation["title"],
     facts: PendingOperation["facts"],
     said: PendingOperation["title"],
+    more: Partial<Pick<PreviewDecision, "subject" | "undone">> = {},
   ): PreviewDecision => ({
     kind: "operation",
     id: `dec_${String(order).padStart(32, "0")}`,
@@ -612,10 +664,42 @@ function previewDecisions(): readonly PreviewDecision[] {
     digest: `digest_${String(order)}`,
     caseId: `case_preview_${String(order)}`,
     createdAt: OPENED_AT - order * 60_000,
-    expiresAt: OPENED_AT + order * 10 * 60_000,
+    expiresAt: OPENED_AT + (order + 1) * 10 * 60_000,
     said,
+    undone: null,
+    ...more,
   });
-  const all = [
+  return [
+    decision(
+      0,
+      "bake_level.set",
+      2,
+      words("Set a counter stock level", "店頭の目安を設定"),
+      [
+        {
+          label: words("Product", "商品"),
+          before: "Brown butter financier",
+          after: "Brown butter financier",
+          written: true,
+        },
+        {
+          label: words("Counter level", "店頭の目安"),
+          before: words("48 pieces", "48個"),
+          after: words("60 pieces", "60個"),
+        },
+      ],
+      words(
+        "The counter level is 60 pieces now.",
+        "店頭の目安を60個にしました。",
+      ),
+      {
+        subject: { type: "bake_level", id: "item_brown_butter" },
+        undone: words(
+          "The counter level is 48 pieces now.",
+          "店頭の目安を48個にしました。",
+        ),
+      },
+    ),
     decision(
       1,
       "sold_out.mark",
@@ -637,6 +721,12 @@ function previewDecisions(): readonly PreviewDecision[] {
         "Chicken pie shows as sold out.",
         "チキンパイを売り切れにしました。",
       ),
+      {
+        undone: words(
+          "Chicken pie is on sale again.",
+          "チキンパイの販売を再開しました。",
+        ),
+      },
     ),
     decision(
       2,
@@ -657,6 +747,7 @@ function previewDecisions(): readonly PreviewDecision[] {
         },
       ],
       words("The discount works now.", "割引を開始しました。"),
+      { undone: words("The discount is off.", "割引を停止しました。") },
     ),
     decision(
       3,
@@ -682,7 +773,24 @@ function previewDecisions(): readonly PreviewDecision[] {
       words("The discount is off.", "割引を停止しました。"),
     ),
   ];
-  return busy() ? all.filter(({ id }) => !answeredDecisions.has(id)) : [];
+}
+
+function previewDecisions(): readonly PreviewDecision[] {
+  return busy()
+    ? allPreviewDecisions().filter(({ id }) => !answeredDecisions.has(id))
+    : [];
+}
+
+function previewAnswer(cardId: string, answer: string): Response {
+  const card = allPreviewDecisions().find(({ id }) => id === cardId);
+  answeredDecisions.add(cardId);
+  if (card === undefined || answer === "refuse")
+    return json({ ok: true, state: "denied" });
+  return json(
+    answer === "undo"
+      ? { ok: true, said: card.undone }
+      : { ok: true, said: card.said, undo: card.undone !== null },
+  );
 }
 
 async function previewFetch(
@@ -692,20 +800,18 @@ async function previewFetch(
   const url = String(input instanceof Request ? input.url : input);
   if (url.endsWith("/decisions"))
     return json({
-      decisions: previewDecisions().map(({ said: _said, ...card }) => card),
+      decisions: previewDecisions().map(
+        ({ said: _said, undone: _undone, ...card }) => card,
+      ),
     });
-  const answered = /\/operation-decisions\/([^/]+)\/(allow|refuse)$/.exec(url);
-  if (answered !== null) {
-    const card = previewDecisions().find(({ id }) => id === answered[1]);
-    answeredDecisions.add(answered[1] ?? "");
-    return json(
-      answered[2] === "allow" && card !== undefined
-        ? { ok: true, said: card.said }
-        : { ok: true, state: "denied" },
-    );
-  }
+  const answered = /\/operation-decisions\/([^/]+)\/(allow|refuse|undo)$/.exec(
+    url,
+  );
+  if (answered !== null)
+    return previewAnswer(answered[1] ?? "", answered[2] ?? "");
   if (url.endsWith("/home")) return json(homeResponse());
   if (url.endsWith("/bakes")) return json(bakesResponse());
+  if (url.includes("/bakes/sell-outs")) return json(sellOutsResponse());
   if (url.endsWith("/reads/ai_balance.read"))
     return json({
       ok: true,
@@ -754,7 +860,10 @@ async function previewFetch(
   }
   if (url.includes("/commerce/failed-payments"))
     return json(failedPaymentsResponse());
-  return json({ ok: false, error: "not_in_preview" }, 404);
+  return (
+    (await voicePreviewAnswer(url, init)) ??
+    json({ ok: false, error: "not_in_preview" }, 404)
+  );
 }
 
 function orderQueueResponse(): unknown {
@@ -893,6 +1002,12 @@ export function TodayPreviewPage(props: {
           mix: <TodayProductMix organisationId={organisationId} />,
           hours: <TodayBusyHours />,
           counter: <TodayCounter bakesHref={pageHref("bakes")} />,
+          bakeFacts: (inventoryItemId) => (
+            <TodayBakeFacts
+              organisationId={organisationId}
+              inventoryItemId={inventoryItemId}
+            />
+          ),
           stock: <TodayStockCard stockHref={pageHref("inventory")} />,
           money: (
             <TodayMoney
@@ -908,18 +1023,24 @@ export function TodayPreviewPage(props: {
 
 function noSection(): void {}
 
+const PREVIEW_PRODUCTS: readonly (readonly [string, string, string])[] = [
+  ["item_brown_butter", "Brown butter financier", "financier_hazelnut"],
+  ["item_oolong", "Oolong financier", "financier_houjicha"],
+  ["item_pineapple", "Pineapple financier", "financier_maple"],
+  ["item_sesame", "Sesame financier", "financier_black_sesame"],
+  ["item_matcha", "Matcha financier", "financier_matcha"],
+  ["item_apple", "Apple cinnamon financier", "financier_apple_cinnamon"],
+  ["item_pear", "Pear pastry", "pastry_pear"],
+  ["item_financier", "Financier", "financier_hazelnut"],
+  ["item_canele", "Canelé", "pastry_pear"],
+];
+
 const PREVIEW_PHOTOS: ProductPhotoIndex = {
-  byProduct: new Map(),
-  byInventoryItem: new Map([
-    ["item_brown_butter", shopPhoto("financier_hazelnut")],
-    ["item_oolong", shopPhoto("financier_houjicha")],
-    ["item_pineapple", shopPhoto("financier_maple")],
-    ["item_sesame", shopPhoto("financier_black_sesame")],
-    ["item_matcha", shopPhoto("financier_matcha")],
-    ["item_apple", shopPhoto("financier_apple_cinnamon")],
-    ["item_pear", shopPhoto("pastry_pear")],
-    ["item_financier", shopPhoto("financier_hazelnut")],
-    ["item_canele", shopPhoto("pastry_pear")],
-  ]),
+  byRecord: new Map(
+    PREVIEW_PRODUCTS.map(([inventoryItemId, name, photo]) => [
+      inventoryItemId,
+      { name, photo: shopPhoto(photo), inventoryItemId },
+    ]),
+  ),
   byName: new Map(),
 };

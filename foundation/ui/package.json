@@ -38,6 +38,7 @@
     "./segmented-choice": "./segmented-choice.tsx",
     "./select": "./select.tsx",
     "./settings-card": "./settings-card.tsx",
+    "./settings-section": "./settings-section.tsx",
     "./stepper-field": "./stepper-field.tsx",
     "./time-lanes-frame": "./time-lanes-frame.tsx",
     "./time-lanes": "./time-lanes.tsx",

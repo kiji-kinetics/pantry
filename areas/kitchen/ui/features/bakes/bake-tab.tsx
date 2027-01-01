@@ -1,4 +1,4 @@
-import { usePagePhotos } from "@kiji-kinetics/ui/product-photos";
+import { photoOfRecord, usePagePhotos } from "@kiji-kinetics/ui/product-photos";
 import { ProductThumb } from "@kiji-kinetics/ui/index";
 import React from "react";
 import { Minus, Plus } from "lucide-react";
@@ -292,7 +292,7 @@ function BakeRow(props: RowProps): React.ReactNode {
     view.kind,
     ".bake-row-controls button",
   );
-  const photo = usePagePhotos().byInventoryItem.get(level.inventoryItemId);
+  const photo = photoOfRecord(usePagePhotos(), level.inventoryItemId);
   return (
     <li className="bake-row" data-kind={view.kind} {...focus}>
       {photo === undefined ? null : (

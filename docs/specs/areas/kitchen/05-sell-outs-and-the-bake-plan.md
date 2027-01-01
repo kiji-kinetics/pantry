@@ -170,6 +170,7 @@ by the gate (`organisation_role_insufficient`, 404). The definitions are in
 | `shop_day.close`            | `cafe.shop_day.close`      | Operator    |     2 | Closes the open day with the cash count. The books post it        |
 | `counter_leftovers.discard` | `commerce.stock.change`    | Operator    |     2 | Records the pieces left on the counter of one product as waste    |
 | `bake_plan.accept`          | `kitchen.bake.propose`     | Admin       |     2 | Accepts a suggested level of one weekday, with its oven partner   |
+| `bake_plan_step.withdraw`   | `kitchen.bake.propose`     | Admin       |     2 | Takes an accepted step back: the undo of a weekday level          |
 | `bake_plan.dismiss`         | `kitchen.bake.propose`     | Admin       |     2 | Keeps the level: the suggestion stays away for 28 days            |
 | `hand_bake.record`          | `kitchen.bake.propose`     | Operator    |     2 | Records one bake that a person made by hand. The stock rises once |
 | `bake_run.pause`            | `kitchen.bake_run.pause`   | Operator    |     1 | Stops the next dispatch and pauses the cobots of the run          |
@@ -188,6 +189,13 @@ by the gate (`organisation_role_insufficient`, 404). The definitions are in
   `bake_plan_read`, with `lower` for a second product that gives its oven time (D10), or
   null. `bake_plan.dismiss` takes the product and the weekday. The card of each names
   the product in a value, never in a label.
+- **The undo of a step.** `bake_plan_step.withdraw` is the undo of `bake_plan.accept` and
+  of `bake_level.set` with a weekday. The outcome of the step holds the id of each step,
+  the revision that it made and the weekday level before it (`replacedDays`). The undo
+  puts that level back, or removes the weekday level when there was none, and deletes the
+  step, so the paid-off line does not count it. The oven partner goes back with it. It is
+  refused (`bake_plan_stale`) when a person changed the level of that weekday after the
+  step, and the chat agent can call it with the undo that its answer gave.
 - **A hand bake.** The card names the product of the level and both counts. The record
   id comes from the key of the call. When the answer of Commerce is lost, the outcome is
   not known; the same step again in the same chat finishes the first bake, and the stock
@@ -240,6 +248,12 @@ stock level of one fresh product. The level drawer of the Bakes page and the age
   first date in the past or a weekday level below one tray (`bake_level_day_invalid`)
   and a weekday level that changed (`bake_level_day_stale`).
 - A level with a decide-by time arms the deadline card, as before.
+- The undo is the same operation with the values before (`replaced` in the outcome): the
+  pieces, the pieces of one tray, who bakes it, the decide-by time and the limit. It names
+  the revision that the change made, so it is refused (`bake_level_stale`) when a person
+  changed the level after it. A level of one weekday goes back with
+  `bake_plan_step.withdraw`. Two changes have no undo: the first level of a product, and a
+  change of the product name, because an outcome holds no name.
 
 ### The level of each weekday
 
@@ -251,8 +265,10 @@ stock level of one fresh product. The level drawer of the Bakes page and the age
 - `bake_plan_step` keeps each accepted step (a level step, or a price step), the receipt
   that the paid-off line reads. `bake_plan_dismissal` keeps a dismissal.
 - Accept is refused with `bake_plan_stale` (409) when the level of the first date changed
-  since the read. A step with `lower` (D10) writes a second step, `…_lower`; the two
-  writes are not one transaction.
+  since the read. A step with `lower` (D10) writes a second step, `…_lower`. Both steps
+  and both weekday levels are one transaction: if one level changed, Pantry writes none.
+- A weekday level can change again before its first date. The level until that date then
+  stays the level before the first change, so the level of today does not move.
 
 ### The rule
 
@@ -348,8 +364,8 @@ sell-out.
   `limit` and `day` (a weekday level from a first date). The admin or the owner who
   asked confirms it on a card. Capability `kitchen.bake.propose`.
 - `sell_out_ask_record` and `sell_out_ask_withdraw` (operations of the Café area), above.
-- `bake_plan_accept` and `bake_plan_dismiss` are the tools of the two operations of a
-  suggestion (see "The operations of the page").
+- `bake_plan_accept`, `bake_plan_dismiss` and `bake_plan_step_withdraw` are the tools of
+  the operations of a suggestion (see "The operations of the page").
 - `shop_day.read` (`areas/kitchen/server/reads/shop-day.ts`, FND-12): the day of the
   Close the day sheet, for an operator or above.
 - `shop_day_close` is the tool of the operation `shop_day.close`. The description says

@@ -4,11 +4,13 @@ import { expect } from "vitest";
 import {
   MENU_SCREEN_SOCKET_PROTOCOL,
   parseMenuScreenFeed,
-  parseMenuScreenPairing,
   parseMenuScreenPairingState,
   parseMenuScreenSignal,
   type MenuScreenFeed,
 } from "@kiji-kinetics/cafe-control-api";
+import {
+  parseScreenPairing,
+} from "@kiji-kinetics/control-api/portal/screen-pairing";
 import {
   MenuBoardDoc,
   type MenuBoardCrdtResult,
@@ -513,7 +515,7 @@ export async function pairScreen(
     method: "POST",
   });
   expect(started.status).toBe(201);
-  const pairing = parseMenuScreenPairing(await started.json());
+  const pairing = parseScreenPairing(await started.json());
   if (pairing === null) throw new Error("No pairing");
   const paired = await boardOperation(base, session, "menu_screen.pair", {
     code: pairing.code,

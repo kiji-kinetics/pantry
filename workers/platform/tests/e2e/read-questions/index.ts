@@ -66,6 +66,30 @@ export const READ_QUESTIONS: Readonly<
       "Antigravityはうちの何を読みましたか？",
     ],
   },
+  "definitions.read": {
+    en: [
+      "What can Pantry do for me?",
+      "What can I change here, and what can you change for me?",
+      "Which data can a board show, and what can its controls do?",
+    ],
+    ja: [
+      "Pantryで何ができますか？",
+      "ここで何を変更できますか？",
+      "ボードに出せるデータは何ですか？",
+    ],
+  },
+  "definition.read": {
+    en: [
+      "Which fields does the view of the sales read have?",
+      "What input does the operation discount.create take?",
+      "What level and capability does this operation have?",
+    ],
+    ja: [
+      "この読み取りは何を返しますか？",
+      "操作の入力のスキーマを見せて",
+      "この操作はエージェントにできますか？",
+    ],
+  },
   ...COMMERCE_QUESTIONS,
   ...CAFE_QUESTIONS,
   ...DEVICES_QUESTIONS,

@@ -29,6 +29,7 @@ import type { BakeryBrowserContext } from "@kiji-kinetics/bakery-model/bakery-co
 import { parseEmailReviewQueue } from "@kiji-kinetics/control-api/portal/email-review";
 import { parseCodexAllowance } from "@kiji-kinetics/control-api/portal/codex";
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type { ChatEffort } from "@kiji-kinetics/control-api";
 import { type Chat, type ChatConversationSummary, type ChatPageData, type ChatWork, parseChat, parseChatHistoryRule, parseChatModelOptions, parseChatSummary, parseChatWork, parseDerivedThreads, parsePendingChatDeletions, parsePinnedConversations } from "@kiji-kinetics/control-api/portal/chat";
 
@@ -304,21 +305,35 @@ export async function markChatRead(
   });
 }
 
-export async function cancelChat(
+type StoppableChat = Chat &
+  Readonly<{ work: Variant<ChatWork, "running" | "cancelling"> }>;
+
+export function chatStops(
+  conversation: Chat | null,
+): conversation is StoppableChat {
+  return (
+    conversation?.work.kind === "running" ||
+    conversation?.work.kind === "cancelling"
+  );
+}
+
+export async function stopChat(
   organisationId: string,
-  input: {
-    readonly conversationId: ConversationId;
-    readonly requestId: string;
-    readonly sessionId: string;
-    readonly turnId: string;
-    readonly cancellationId: string;
-  },
+  conversation: StoppableChat,
 ): Promise<Chat> {
-  const csrf = readCookie("pantry_csrf");
-  if (csrf === null) throw new Error(chatText().signInAgain.stopResponse);
+  if (readCookie("pantry_csrf") === null)
+    throw new Error(chatText().signInAgain.stopResponse);
+  const { id, work } = conversation;
   const raw = await chatRequest(chatCancelPath(organisationId), {
     method: "POST",
-    json: input,
+    json: {
+      conversationId: id,
+      requestId: work.requestId,
+      sessionId: work.sessionId,
+      turnId: work.turnId,
+      cancellationId:
+        work.kind === "cancelling" ? work.cancellationId : crypto.randomUUID(),
+    },
   });
   return parseChat(raw.conversation);
 }

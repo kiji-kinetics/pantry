@@ -7,7 +7,7 @@ one passes the same gate. A **read** (level 0) gives an answer and changes nothi
 **change** (levels 1 to 4) checks the input, the role, the information flow and the
 decision of a person. It then runs and records one line of the activity. The route, the
 agent tool, the decision card, the activity line and the spoken sentence come from the one
-definition. 162 changes are operations. Each other change of Pantry still has its own
+definition. 164 changes are operations. Each other change of Pantry still has its own
 route and its own tool.
 
 ## What it does
@@ -31,6 +31,8 @@ route and its own tool.
   throws when its module loads.
 - **The input** has no optional field, because a model provider refuses such a tool. A
   field that a caller can leave out is `orNull`.
+- **A capability beside the role.** `needs` states the capability that the page of the
+  read also needs, with the check that the read makes. The catalogue names it.
 - **Outside apps.** `outsideApps: "may_read"` says that an AI app outside Pantry may have the
   answer (MCP-01). Only a record of the shop has it. A definition with the mark throws when
   its readers are `asker` or its view holds a text with the writer `outside`.
@@ -144,7 +146,73 @@ stock, purchases to order, device faults and failed connections.
 - An area that is not set up has no entry. A kind whose store did not answer is in
   `notRead`, so the agent does not say that nothing waits there.
 
-### The 162 changes
+### The catalogue
+
+Two reads say what Pantry can read and change, what each read and operation takes and
+gives, and how the person who asks can use it (`foundation/operations/catalogue.ts`).
+
+- **`definitions.read`** lists short entries: the id, the kind (`read` or `operation`),
+  the title in English and Japanese, the level and the two facts below. A read is
+  level 0. The entries are in the order of their ids.
+- **Two facts for the person who asks.** `byPage`: the person can use the entry on its
+  page. Both the role and any required member grant apply. For a read that needs a capability
+  beside its role, the check of that read decides too. `byAgent`: an agent can use the
+  entry for the person through this caller. For that, `byPage` is true and the caller
+  holds the capability that puts the tool into a turn: `portal.pages.read` for a read,
+  and the capability of the operation for an operation. An entry is in the list when
+  one of the two is true.
+- **The capabilities of the caller** are a part of the read context
+  (`agentCapabilities`). The route of a page gives what the policy and the grants of
+  now give the person (`memberCapabilityIds`). A turn of an agent gives its own
+  authority: the capability keys of its assignment, through the function that selects
+  the tools of the turn (`harnessCapabilitiesFromCapabilityKeys`). So the answer in a
+  shared conversation agrees with the tools of that turn.
+- **A read that needs a capability** declares it (`needs` of `defineRead`): the id of
+  the capability, and the check that the read makes before it answers. Nine reads have
+  one: the payouts to suppliers, and the reads of Memory, of the tests and of the work
+  of the agents. The entry names the capability. The list leaves the read out for a
+  person whom that check refuses.
+- **For the kind, not for the record.** The catalogue says that a person can use a kind
+  of read or operation. The gate still decides for each record: the mailbox that a
+  reply goes through (`mail_reply.send`), a Case or a record of a customer. The level
+  of an entry is the level of the definition, and a rule of the Organisation can raise
+  the level of a call. For an operation whose input decides if the step runs at once,
+  such as `order_queue.advance`, the entry has the level that the step can ask for, and
+  `levelByInput` is true.
+- **The filters** are `kind` and `text`. `text` keeps the 20 best matches of words in
+  English or Japanese. The search is the function of `tool_search` (FND-09,
+  `rankByWords`). It reads the id, the description, the title and the words of the
+  definition. `tool_search` reads the name and the description of the tool, which add
+  the note of the role and the note for Sous Chef.
+- **One answer has at most 60 entries.** `more` says that the list goes on, and `next` is
+  the id that the next call gives as `after`. A call with `after` goes on behind that
+  id, also when the id is no longer in the list. `total` counts each match.
+- **`definition.read`** gives one entry by its id, with the name of its tool, its
+  description, its lowest role and the two facts. A read has its words, its readers,
+  the capability that it needs or null, and its input and its view as JSON Schema. An
+  operation has its words, the role that decides, its level, its capability and its
+  input as JSON Schema.
+- **The size of one entry** is at most 48 KiB as JSON (`ENTRY_MAX_BYTES`). A larger
+  entry answers with the kind `too_large` and its size, and with no schema. No
+  description is cut: the size of the entry is its only limit. The largest entry is
+  `costs.read` with 26 KiB (31 December 2026).
+- **An id that the person may not use** answers `missing`, as an id that does not exist.
+  If the capabilities of the caller are not known, the read answers `unavailable`.
+- **An operation for people only** has no capability, and it is not in the catalogue.
+- **The schemas are data.** A registered read holds the schema of its view and its
+  readers (`view` and `readers` of `Read`). A read of several areas has the readers
+  `parts`. A caller can check the answer of a read against the view schema of its entry,
+  and build an input from the input schema. `x-writer` says who wrote a text. The keys of
+  the validator (`~…`) are not in the answer.
+- **The readers** are each member. The answer holds words and schemas of Pantry. What it
+  says about the person comes from the roles, the policy and the grants of the shop,
+  which each member also reads with `access.read`.
+- **The callers** are the route of a page and the two tools of an agent,
+  `definitions_read` and `definition_read`. Outside apps do not get them.
+- **The names.** The ids do not hold the word "catalogue": the search would then give
+  these reads for a question about the products of the shop.
+
+### The 164 changes
 
 | Id                                    | Capability                                | Lowest role                | Level | Undo                                  | Repeat  | The caller before                                  |
 | ------------------------------------- | ----------------------------------------- | -------------------------- | ----: | ------------------------------------- | ------- | -------------------------------------------------- |
@@ -157,7 +225,7 @@ stock, purchases to order, device faults and failed connections.
 | `delivery_schedule.set`               | `commerce.delivery_schedule.manage`       | Admin                      |     2 | Itself, with the schedule before      | `value` | Orders › Delivery dates (COM-04)                   |
 | `shop_location.set`                   | `commerce.shop_location.manage`           | Admin                      |     2 | Final                                 | `value` | Hours & roster (COM-04)                            |
 | `recipe.save`                         | `commerce.recipe.save`                    | Operator                   |     2 | Final                                 | `key`   | Recipes, Costs & margins                           |
-| `bake_level.set`                      | `kitchen.bake.propose`                    | Admin                      |     2 | Final                                 | `key`   | Bakes › level drawer (KIT-05)                      |
+| `bake_level.set`                      | `kitchen.bake.propose`                    | Admin                      |     2 | Itself, or `bake_plan_step.withdraw`  | `key`   | Bakes › level drawer (KIT-05)                      |
 | `stock.receive`                       | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Stock: Receive supplies (COM-03)                   |
 | `stock.count`                         | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Stock: Count stock (COM-03)                        |
 | `stock.adjust`                        | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Stock: Adjust stock (COM-03)                       |
@@ -196,7 +264,8 @@ stock, purchases to order, device faults and failed connections.
 | `email_draft.edit_undo`               | `marketing.email_draft.edit`              | Operator                   |     1 | Itself: the change again              | `value` | No caller                                          |
 | `shop_day.close`                      | `cafe.shop_day.close`                     | Operator                   |     2 | Final                                 | `key`   | Bakes: Close the day (KIT-05)                      |
 | `counter_leftovers.discard`           | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Bakes: leftovers (KIT-05)                          |
-| `bake_plan.accept`                    | `kitchen.bake.propose`                    | Admin                      |     2 | Final                                 | `key`   | Bakes: the plan (KIT-05)                           |
+| `bake_plan.accept`                    | `kitchen.bake.propose`                    | Admin                      |     2 | `bake_plan_step.withdraw`             | `key`   | Bakes: the plan (KIT-05)                           |
+| `bake_plan_step.withdraw`             | `kitchen.bake.propose`                    | Admin                      |     2 | Final                                 | `key`   | Kitchen mode: Undo (KIT-05)                        |
 | `bake_plan.dismiss`                   | `kitchen.bake.propose`                    | Admin                      |     2 | Final                                 | `value` | Bakes: the plan (KIT-05)                           |
 | `hand_bake.record`                    | `kitchen.bake.propose`                    | Operator                   |     2 | Final                                 | `key`   | The agent (KIT-05)                                 |
 | `bake_run.pause`                      | `kitchen.bake_run.pause`                  | Operator                   |     1 | `bake_run.resume`                     | `value` | Bakes, Slack card (KIT-05)                         |
@@ -308,6 +377,8 @@ stock, purchases to order, device faults and failed connections.
 | `mail_reply.send`                     | `inbox.mail_reply.send`                   | Admin                      |     2 | Final                                 | `key`   | Inbox: Send a reply (INB-01)                       |
 | `google_profile.location_set`         | `integration.google_profile.change`       | Admin                      |     2 | Final                                 | `value` | Menu Designer: Google Maps (INT-01)                |
 | `google_profile.disconnect`           | `integration.google_profile.change`       | Admin                      |     3 | Final                                 | `value` | Menu Designer: Google Maps (INT-01)                |
+| `kitchen_screen.pair`                 | None: `humanOnly`                         | Admin                      |     2 | `kitchen_screen.remove`               | `key`   | Settings › Kitchen screens (PRT-01)                |
+| `kitchen_screen.remove`               | None: `humanOnly`                         | Admin                      |     2 | Final                                 | `value` | Settings › Kitchen screens (PRT-01)                |
 | `outside_apps.allow`                  | None: `humanOnly`                         | Admin                      |     3 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 | `outside_app.disconnect`              | None: `humanOnly`                         | Viewer                     |     2 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 
@@ -491,7 +562,7 @@ said. The Costs page still saves its whole sheet through its own route (KIT-04).
 | `subject`, `readBack`  | The record that changed, by type and id, and the read tool that shows it                                                                                                                                                                                                                                                                                                              |
 | `next`                 | For a step that does not finish what a person wants: what still waits after it, and the tool that continues. English, for the agent only. `production_plan.edit` has one: the plan is a draft, and `production_plan_accept` accepts its requests                                                                                                                                      |
 | `words`                | The words of a person for the step, in English and Japanese: a request, and a statement of what happened ("the tarts are sold out", "the flour arrived"). `tool_search` finds the step by them and by its title, in each language. They do not take the tool out of the first request of a turn (FND-09). Optional: a step that people ask for with the words of its title needs none |
-| `authority`            | The capability, the lowest role that may act, and the lowest role that may read the record and its history. `decideRole` names a higher role that decides ("A decide role" below). The capability is `null` when `humanOnly` is set, and only then                                                                                                                                    |
+| `authority`            | The capability, the lowest role that may act, and the lowest role that may read the record and its history. `decideRole` names a higher role that decides ("A decide role" below). `sharedScreen: "may_decide"` lets a shared kitchen screen answer with the role of the member who paired it ("A shared kitchen screen" below). The capability is `null` when `humanOnly` is set, and only then                                                                                                                                    |
 | `content`              | The information flow: the resource, `reaches` (`organisation` or `outside`) and `readers` (`every_member` or `asker`)                                                                                                                                                                                                                                                                 |
 | `destination`          | For a step whose content reaches outside: the account of the input that it sends through, and the capability for that one account that a turn must hold ("A step that sends" below)                                                                                                                                                                                                   |
 | `level`, `undo`        | Who decides when an agent asks, and the operation that takes the change back                                                                                                                                                                                                                                                                                                          |
@@ -651,8 +722,13 @@ decide call (FND-06).
 
 - **Each fact** is a value `before` and `after`, or one value. A fact that holds text that
   a person wrote is marked `written`.
+- **The subject** goes with the card: the type and the id of the record that the step
+  changes, when the input names it. A page reads the photo and the live figures of the
+  record with it. A person who may not read the facts gets no subject.
 - **The digest** covers the operation, the input and the facts. An answer names the
-  digest that the person saw.
+  digest that the person saw. A figure that moves on its own, such as the pieces on the
+  counter, is not a fact of a card: each move would refuse the answer. The page reads it
+  beside the card.
 - **Life.** 1 hour when the person who asked decides, and 24 hours when each person with
   the role decides. Nobody writes the expiry: the time in the row says it.
 - **One card.** The same step from the same chat for the same person gets the card that
@@ -699,6 +775,45 @@ the values of the record. A step of a schedule starts no turn.
   two sentences, to do a step of the task that is left, and, when no step is left, to
   tell the person what of the task still waits for them: another card, or an order that
   they must place.
+
+**Undo.** The person who allowed a step can take it back for 10 minutes
+(`POST …/operation-decisions/:decision/undo`, `undoAllowedOperation`). The call names the
+decision alone. Pantry takes the outcome from the receipt of the allow, makes the input of
+the undo from it, and runs the undo as a press of that person. The key of the run comes
+from the decision, so a second call makes no second change.
+
+- The answer of an allow has `undo`: if this person can undo this step (`findUndo`). It is
+  false when the step has no undo, when the undo is the step itself, when the person may
+  not decide the undo, and when the undo needs a higher level than the step. So the undo
+  of `device.pause`, which starts a machine, is not one tap.
+- One rule says if a step has an undo, for a page and for an agent (`undoStepOf`). A final
+  operation has none. A step that changed nothing (`changed: false`) has none, so nobody
+  takes back the change of another person. An operation can also say that one change has
+  none: its `undo.input` gives null, as for the first counter level of a product.
+- An operation with two kinds of change can name two undo operations (`one_of`). A counter
+  level goes back with `bake_level.set`, and a weekday level with
+  `bake_plan_step.withdraw`.
+- The chat that asked gets one more turn: the change happened, and the same person took it
+  back. It waits for a turn that runs. A Slack thread gets no such turn, because it keeps
+  one turn for each card.
+- The state of the decision stays `done`. The undo is a line of its own in the activity.
+
+**A shared kitchen screen** (FND-06) shows and answers a decision when all of these hold
+(`answersOnSharedScreen`, `foundation/operations/shared-screen.ts`):
+
+- Its level is 2 at most, and it sends nothing out of the Organisation.
+- It waits for each person with the role, and not for the person who asked. A decision
+  that one person asked for stays on the device of that person.
+- A role that reads the record is operator at most.
+- The role that decides is operator at most, or the operation has
+  `sharedScreen: "may_decide"`. Then the role of the member who paired the screen decides.
+  The bake levels and the steps of the bake plan have this mark, because they are the
+  decisions of the kitchen.
+
+The list of the screen gives the count of the others (`elsewhere`), with no title. The
+decision keeps the screen (`decided_screen_id`), and the line of the activity keeps its
+name, so the agent reads "Oven wall" and not the name of a person who was not there. A
+screen can undo only what it decided, and no person can undo that answer with **Undo**.
 
 ### Spoken commands
 
@@ -842,13 +957,14 @@ The routes are under `/v1/control/organisations/:id`:
 | `POST /spoken-operations`                    | Operator, then the role of the step    | `{ text }`: a spoken command. `heard: false` when no operation has the words |
 | `POST /operation-decisions/:decision/allow`  | Who decides, by the level and the role | `{ digest }`, and `phrase: true` after a spoken phrase. Run the frozen input |
 | `POST /operation-decisions/:decision/refuse` | The same                               | End the question. Nothing changes                                            |
+| `POST /operation-decisions/:decision/undo`   | Who allowed it and may undo it         | Run the undo of the step, for 10 minutes after the allow. Else 409           |
 | `GET /decisions/socket`                      | Viewer, from the Portal origin         | The signal socket of a page that shows what waits. It sends no decision      |
 
 | Status | Error codes                                                                                                                                                                 |
 | -----: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 |    404 | `operation_not_found`, `operation_decision_not_found`. A role that is too low for a route gets `organisation_role_insufficient` (FND-06)                                    |
 |    403 | `operation_forbidden`                                                                                                                                                       |
-|    409 | `idempotency_key_conflict`, `operation_decision_not_waiting`, `operation_values_changed`, `operation_phrase_refused`, `operation_asker_role_lost`, `operation_flow_refused` |
+|    409 | `idempotency_key_conflict`, `operation_decision_not_waiting`, `operation_undo_ended`, `operation_values_changed`, `operation_phrase_refused`, `operation_asker_role_lost`, `operation_flow_refused` |
 |    422 | `idempotency_key_invalid`, `operation_input_invalid`, `operation_decision_invalid`                                                                                          |
 |    500 | `operation_outcome_unknown`. It is not 503, because a page reads 503 as "nothing changed"                                                                                   |
 |    503 | `operation_unavailable`: nothing changed                                                                                                                                    |
@@ -864,6 +980,7 @@ The reads:
 | The tool of an agent  | `foundation/agent-tools/reads/reads.ts`, `foundation/tool-handlers/agent-tools/reads.ts`         |
 | What a page shows     | `foundation/operations/page-content.ts`, `workers/platform/src/page-contents.ts`                 |
 | What needs me         | `foundation/operations/needs-me.ts`, `needs-me-decisions.ts`                                     |
+| The catalogue         | `foundation/operations/catalogue.ts`, `tool-form.ts` (the tool name and the search words)        |
 | The decision signal   | `foundation/operations/decision-signal.ts`, `foundation/agent/actors/decision-signal-sockets.ts` |
 | The event watches     | `foundation/operations/event-watch.ts`, `event-watch-read.ts`                                    |
 | The reads of an area  | `areas/<area>/server/reads/`                                                                     |
@@ -875,7 +992,7 @@ The changes:
 
 | Module                     | Files                                                                                                                                                              |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `foundation/operations`    | `operation.ts`, `registry.ts`, `gate.ts`, `decisions.ts`, `answer.ts`, `activity.ts`, `activity-events.ts`, `page-changes.ts`, `page.ts` (the routes), `spoken.ts` |
+| `foundation/operations`    | `operation.ts`, `registry.ts`, `gate.ts`, `decisions.ts`, `answer.ts`, `undo.ts`, `activity.ts`, `activity-events.ts`, `page-changes.ts`, `page.ts` (the routes), `spoken.ts` |
 | `foundation/agent-tools`   | `operations/operations.ts` (the tool of an operation), `activity/activity.ts`, `activity/event-watch.ts`                                                           |
 | `foundation/tool-handlers` | `agent-tools/operations.ts` (the gate for a turn), `operation-flow.ts` (the exit check), `operation-outcome.ts` (the follow-up turn), `event-watches.ts`           |
 | `foundation/control`       | `portal/operation-client.ts` (the page)                                                                                                                            |
@@ -978,6 +1095,9 @@ change through a transport prop or through the inventory access helper.
   action ledger keeps those steps.
 - **The reads of the pages.** A page still reads through its own route. A move of a page to
   the route of its read is open.
+- **The catalogue.** An entry does not say its area: the areas give their reads as lists
+  and their operations one by one, so the list of the operations knows no area. A field
+  of a view has no words in English and Japanese yet.
 - **Not proven:** the time in production, a real Slack workspace, and a phrase with a real
   voice and a shop speaker.
 
@@ -999,3 +1119,7 @@ change through a transport prop or through the inventory access helper.
   `agent-action-record.test.ts`. The artifacts are in
   `output/operations/`. `event-watch.test.ts` wakes a Portal chat and a Slack direct
   message for each kind of event (`output/plan-200/event-watch*.json`).
+  `catalogue.test.ts` reads the catalogue as an owner, an admin, an operator and a
+  viewer, checks the answers of the reads against their view schemas, runs an operation
+  with an input from its schema, and compares the answer in a turn of an agent with the
+  tools of that turn (`output/plan-230/catalogue.json`).

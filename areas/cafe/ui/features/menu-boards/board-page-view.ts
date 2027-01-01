@@ -9,6 +9,7 @@ export type BoardPageSnapshot = Readonly<{
   organisationId: string;
   boardId: string;
   board: MenuBoardSnapshot;
+  pageId: string | null;
   selection: readonly string[];
   names: Readonly<Record<MenuBoardElement["kind"], string>>;
 }>;
@@ -28,6 +29,15 @@ export function boardPageView(snapshot: BoardPageSnapshot, path: string): Portal
       { label: "Title", value: cell(snapshot.board.title) },
       { label: "Layout", value: snapshot.board.layout },
       { label: "Elements", value: String(all.length) },
+      ...(snapshot.board.pages.length < 2
+        ? []
+        : [
+            {
+              label: "Pages (pageId: title)",
+              value: cell(snapshot.board.pages.map((page) => `${page.id}: ${page.title}`).join("; ")),
+            },
+            { label: "Page on the screen of the person (pageId)", value: snapshot.pageId ?? "" },
+          ]),
     ],
     table: null,
   }];
@@ -71,6 +81,8 @@ function elementText(element: MenuBoardElement): string {
     case "featured":
       return `label: ${element.label}; note: ${element.note}`;
     case "order_qr":
+    case "contents":
+    case "strip":
       return `title: ${element.title}; detail: ${element.detail}`;
     case "pickup_codes":
       return `title: ${element.title}`;

@@ -200,6 +200,7 @@ export type MenuBoardEditError = Readonly<{
     | "menu_board_missing"
     | "menu_board_unavailable"
     | "menu_board_element_missing"
+    | "menu_board_page_missing"
     | "menu_board_text_changed"
     | "menu_board_edit_invalid"
     | MenuBoardCommentError["code"]

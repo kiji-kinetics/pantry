@@ -23,6 +23,12 @@ export type ReadContext<Bindings> = Readonly<{
   member: ReadMember;
   accountAuthority: OrganisationUserAuthority;
   now: number;
+  agentCapabilities: () => Promise<ReadonlySet<string> | null>;
+}>;
+
+export type ReadNeed<Bindings> = Readonly<{
+  capability: string;
+  holds: (context: ReadContext<Bindings>) => Promise<boolean>;
 }>;
 
 type ReadSubject = Readonly<{ type: string; id: string | null }>;
@@ -101,7 +107,10 @@ export type Read<
 > = ReadNames<Id> &
   Readonly<{
     input: Input;
+    view: TSchema;
     role: ControlRole;
+    readers: ReadReaders | "parts";
+    needs: ReadNeed<Bindings> | null;
     mayLeave: boolean;
     answer: (call: GateCall<Bindings>, input: unknown) => Promise<ReadAnswer>;
   }>;
@@ -121,6 +130,7 @@ export function defineRead<
     ReadPartSpec<Static<Input>, View, Bindings> &
     Readonly<{
       input: Input;
+      needs?: ReadNeed<Bindings>;
       subject: (input: Static<Input>) => ReadSubject;
     }>,
 ): Read<Bindings, Id, Input> {
@@ -131,7 +141,10 @@ export function defineRead<
   return {
     ...readNames(spec),
     input: spec.input,
+    view: spec.view,
     role: spec.role,
+    readers: spec.readers,
+    needs: spec.needs ?? null,
     mayLeave: mayLeave(spec),
     answer: async (call, value) => {
       const input = value as Static<Input>;
@@ -180,7 +193,10 @@ export function defineComposedRead<
   return {
     ...readNames(spec),
     input: Type.Object({}, { additionalProperties: false }),
+    view: spec.view,
     role: "viewer",
+    readers: "parts",
+    needs: null,
     mayLeave: spec.parts.some(mayLeave),
     answer: async ({ context, flow }) => {
       const answers = new Map<string, ReadPartAnswer<Static<PartView>>>();

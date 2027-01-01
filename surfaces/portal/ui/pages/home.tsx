@@ -51,7 +51,6 @@ import type {
   HomeSourceObservation,
 } from "@kiji-kinetics/control-api";
 import { HOME_TEXTS } from "@kiji-kinetics/control-api/texts/home";
-import { KitchenMode } from "../features/kitchen-mode/kitchen-mode";
 import { KITCHEN_MODE_MESSAGES } from "../features/kitchen-mode/kitchen-mode-messages";
 import { WaitingOperations } from "../features/operation-decisions/waiting-operations";
 import { isPantryHomeAttention } from "./home-attention";
@@ -157,6 +156,10 @@ const MESSAGES = defineMessages({
 
 type HomeMessages = (typeof MESSAGES)["en"];
 
+const KitchenMode = React.lazy(async () => ({
+  default: (await import("../features/kitchen-mode/kitchen-mode")).KitchenMode,
+}));
+
 type HomeLinks = Readonly<{
   organisationHandle: string;
   workspaceHandle: string;
@@ -185,6 +188,7 @@ export type TodayBlocks = Readonly<{
   aiBalance: React.ReactNode;
   sales: React.ReactNode;
   counter: React.ReactNode;
+  bakeFacts: (inventoryItemId: string) => React.ReactNode;
   stock: React.ReactNode;
   money: React.ReactNode;
   mix: React.ReactNode;
@@ -420,25 +424,31 @@ function HomeReady(props: {
   const { blocks, kitchen } = props;
   if (kitchen.open)
     return blocks.frame(
-      <KitchenMode
-        organisationId={snapshot.workspace.organisationId}
-        memberName={kitchen.memberName}
-        day={todayWords(snapshot.generatedAt, messages)}
-        blocks={{
-          tiles: (
-            <>
-              {blocks.now.kitchen}
-              {blocks.now.pack}
-              {blocks.now.counter}
-              {blocks.now.stock}
-              {blocks.now.sales}
-            </>
-          ),
-          counter: blocks.counter,
-        }}
-        elsewhere={workElsewhere(props.waitingKinds)}
-        close={kitchen.close}
-      />,
+      <React.Suspense fallback={null}>
+        <KitchenMode
+          organisationId={snapshot.workspace.organisationId}
+          viewer={{
+            kind: "person",
+            name: kitchen.memberName,
+            elsewhere: workElsewhere(props.waitingKinds),
+            close: kitchen.close,
+          }}
+          day={todayWords(snapshot.generatedAt, messages)}
+          blocks={{
+            tiles: (
+              <>
+                {blocks.now.kitchen}
+                {blocks.now.pack}
+                {blocks.now.counter}
+                {blocks.now.stock}
+                {blocks.now.sales}
+              </>
+            ),
+            counter: blocks.counter,
+            bakeFacts: blocks.bakeFacts,
+          }}
+        />
+      </React.Suspense>,
     );
   return blocks.frame(
     <div className="today">

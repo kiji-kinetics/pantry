@@ -1,7 +1,10 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { MENU_BOARD_SCREENSHOT_WINDOW } from "@kiji-kinetics/cafe-control-api";
-import type { MenuBoardStart } from "@kiji-kinetics/menu-board-crdt/board";
+import type {
+  MenuBoardLayout,
+  MenuBoardStart,
+} from "@kiji-kinetics/menu-board-crdt/board";
 import { decodeBase64, isRecord } from "@kiji-kinetics/std";
 import { revokeGrant } from "./access-route-support";
 import {
@@ -75,6 +78,7 @@ const PICTURES = [
   "after.jpg",
   "winter-counter.jpg",
   "winter-poster.jpg",
+  "pickup-board.jpg",
 ];
 
 type Look = Readonly<{
@@ -85,6 +89,7 @@ type Script = {
   boardId: string;
   counterId: string;
   posterId: string;
+  pickupId: string;
   mediaId: string;
   drinksId: string;
   noticeId: string;
@@ -102,6 +107,7 @@ it(
       boardId: "",
       counterId: "",
       posterId: "",
+      pickupId: "",
       mediaId: "",
       drinksId: "",
       noticeId: "",
@@ -162,23 +168,31 @@ it(
 
     await addWinterMenu(journey);
     script.posterId = await makeBoard(journey, "Winter", "poster");
+    script.pickupId = await makeBoard(
+      journey,
+      "Order pickup",
+      "template",
+      "pickup_board",
+    );
     await sendListingMessage(
       "message",
       "EvLookWinter",
       "1710000300.000100",
-      "The winter menu is on. Can guests read every item on the Counter and the Winter menu?",
+      "The winter menu is on. Can guests read every item on the Counter and the Winter menu, and each code on the pickup board?",
       ROOT_TS,
     );
     await expect
       .poll(delivered.bind(null, journey.slack), { timeout: 60_000 })
       .toContain("LK_WINTER");
-    const [, , counter, poster] = script.looks;
-    if (counter === undefined || poster === undefined)
+    const [, , counter, poster, pickup] = script.looks;
+    if (counter === undefined || poster === undefined || pickup === undefined)
       throw new Error("Sous Chef did not look at the winter boards");
     await keep("winter-counter.jpg", new Uint8Array(counter.picture));
     await keep("winter-poster.jpg", new Uint8Array(poster.picture));
+    await keep("pickup-board.jpg", new Uint8Array(pickup.picture));
     expect(counter.answer.faults).toEqual([]);
     expect(poster.answer.faults).toEqual([]);
+    expect(pickup.answer.faults).toEqual([]);
 
     await revokeGrant(
       ORGANISATION_ID,
@@ -227,12 +241,9 @@ async function makeBoard(
   { owner }: BoardJourney,
   title: string,
   start: MenuBoardStart,
+  layout: MenuBoardLayout = "canvas_landscape",
 ): Promise<string> {
-  const created = await createBoard(BASE, owner, {
-    title,
-    layout: "canvas_landscape",
-    start,
-  });
+  const created = await createBoard(BASE, owner, { title, layout, start });
   expect(created.status, JSON.stringify(created.body)).toBe(200);
   return boardIdOf(created.body);
 }
@@ -394,11 +405,14 @@ function respond(script: Script, body: Record<string, unknown>): Response {
       return lookAtBoard(script.posterId, "lk_look_poster");
     case 11:
       script.looks.push(lookOf(last, pictures));
-      return openRouterText("LK_WINTER", "lk_winter");
+      return lookAtBoard(script.pickupId, "lk_look_pickup");
     case 12:
+      script.looks.push(lookOf(last, pictures));
+      return openRouterText("LK_WINTER", "lk_winter");
+    case 13:
       script.picturesBefore = pictures.length;
       return lookAtBoard(script.boardId, "lk_no_right");
-    case 13:
+    case 14:
       script.refused = { answer: last, pictures: pictures.length };
       return openRouterText("LK_NOT_SEEN", "lk_not_seen");
     default:

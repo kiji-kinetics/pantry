@@ -7,6 +7,7 @@ import {
   authorizeOrganisationRequest,
   memberHasCapability,
   type AuthorizedOrganisationRequest,
+  type AuthorizedSharedScreen,
   type MemberReader,
 } from "@kiji-kinetics/control/worker/authorization";
 import {
@@ -19,11 +20,12 @@ import type {
   PendingDecisionProof,
 } from "@kiji-kinetics/control/worker/decide-pending-decision";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import { roleReaches } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { personReaderKey } from "./activity";
 import { answerOperation, mayDecide, operationDecider } from "./answer";
 import { listOperationDecisions, type OperationDecision } from "./decisions";
 import {
-  roleReaches,
   runOperation,
   type AllowAnswer,
   type AllowRefusal,
@@ -38,7 +40,9 @@ import {
   type Words,
 } from "./operation";
 import type { OperationRegistry } from "./registry";
+import { answersOnSharedScreen } from "./shared-screen";
 import { matchSpokenOperation, spokenQuestion } from "./spoken";
+import { findUndo, undoAllowedOperation } from "./undo";
 
 type OperationControlRoute = Readonly<{
   kind: "operation";
@@ -232,11 +236,69 @@ export async function decideOperation(
       return controlError("operation_phrase_refused", 409);
     case "denied":
       return controlJson({ ok: true, state: "denied" });
-    case "answered":
-      return operationResponse(answered.operation, answered.answer);
+    case "answered": {
+      const { operation, member, answer } = answered;
+      if (answer.kind !== "done") return operationResponse(operation, answer);
+      const undo = await findUndo(authorized.executionScope, member, {
+        ...answer,
+        operation,
+      });
+      return doneResponse(operation, answer, { undo: undo !== null });
+    }
     default:
       return assertNever(answered);
   }
+}
+
+type OperationUndoControlRoute = Readonly<{
+  kind: "operationUndo";
+  organisationIdRaw: string;
+  decisionId: string;
+}>;
+
+const UNDO_PATH =
+  /^\/v1\/control\/organisations\/([^/]+)\/operation-decisions\/(dec_[0-9a-f]{32})\/undo$/u;
+
+export function matchOperationUndoControlRoute(
+  pathname: string,
+): OperationUndoControlRoute | null {
+  const match = UNDO_PATH.exec(pathname);
+  return match?.[1] === undefined || match[2] === undefined
+    ? null
+    : {
+        kind: "operationUndo",
+        organisationIdRaw: decodeURIComponent(match[1]),
+        decisionId: match[2],
+      };
+}
+
+export async function handleOperationUndoControlRoute(
+  request: Request,
+  env: Env,
+  route: OperationUndoControlRoute,
+): Promise<Response> {
+  if (request.method !== "POST") return controlError("method_not_allowed", 405);
+  const authorized = await authorizeOrganisationRequest(
+    request,
+    env,
+    route.organisationIdRaw,
+    "operator",
+    true,
+  );
+  if (!authorized.ok) return authorized.response;
+  const undone = await undoAllowedOperation(env, {
+    scope: authorized.executionScope,
+    organisationId: authorized.organisationId,
+    member: memberOf(authorized),
+    decisionId: route.decisionId,
+    now: Date.now(),
+  });
+  return undone === null
+    ? controlJson(
+        { ok: false, error: "operation_undo_ended", words: UNDO_ENDED },
+        409,
+      )
+    : operationResponse(undone.operation, undone.answer);
 }
 
 type OperationDecisionControlRoute = Readonly<{
@@ -299,18 +361,60 @@ async function decidableIds(
 export async function pendingOperations(
   reader: MemberReader,
 ): Promise<readonly PendingOperation[]> {
+  const waiting = await waitingDecisions(reader);
+  return pendingCards(waiting, await decidableIds(reader, waiting));
+}
+
+export async function sharedScreenOperations(
+  reader: MemberReader,
+  { pairedRole }: AuthorizedSharedScreen,
+): Promise<
+  Readonly<{ decisions: readonly PendingOperation[]; elsewhere: number }>
+> {
   const { registry } = operationDecider.use();
-  const waiting = await listOperationDecisions({
+  const waiting = await waitingDecisions(reader);
+  const [asScreen, asPairer] = await Promise.all([
+    decidableIds(reader, waiting),
+    decidableIds(
+      { ...reader, membership: { ...reader.membership, role: pairedRole } },
+      waiting,
+    ),
+  ]);
+  const shown = new Set<string>();
+  for (const decision of waiting) {
+    const operation = registry.find(decision.operation);
+    if (operation === null || !answersOnSharedScreen(operation, decision))
+      continue;
+    const decidable =
+      operation.authority.sharedScreen === "may_decide" ? asPairer : asScreen;
+    if (decidable.has(decision.decisionId)) shown.add(decision.decisionId);
+  }
+  return {
+    decisions: pendingCards(waiting, shown),
+    elsewhere: [...asPairer].filter((id) => !shown.has(id)).length,
+  };
+}
+
+function waitingDecisions(
+  reader: MemberReader,
+): Promise<readonly OperationDecision[]> {
+  return listOperationDecisions({
     db: reader.executionScope.database,
     organisationId: reader.organisationId,
     caseId: null,
     now: Date.now(),
     limit: DECISION_READ_LIMIT,
   });
-  const decidable = await decidableIds(reader, waiting);
+}
+
+function pendingCards(
+  waiting: readonly OperationDecision[],
+  ids: ReadonlySet<string>,
+): readonly PendingOperation[] {
+  const { registry } = operationDecider.use();
   return waiting.flatMap((decision) => {
     const operation = registry.find(decision.operation);
-    return operation === null || !decidable.has(decision.decisionId)
+    return operation === null || !ids.has(decision.decisionId)
       ? []
       : [pendingOperation(operation, decision)];
   });
@@ -333,16 +437,16 @@ export async function chatOperations(
     const operation = registry.find(decision.operation);
     if (operation === null) return [];
     const { role } = reader.membership;
+    const readsFacts =
+      operation.destination === null
+        ? roleReaches(role, operation.authority.readRole)
+        : mayDecide(decision, reader.membership);
+    const { subject, facts, ...card } = pendingOperation(operation, decision);
     return [
       {
-        ...pendingOperation(operation, decision),
-        facts: (
-          operation.destination === null
-            ? roleReaches(role, operation.authority.readRole)
-            : mayDecide(decision, reader.membership)
-        )
-          ? decision.facts
-          : [],
+        ...card,
+        ...(readsFacts && subject !== undefined ? { subject } : {}),
+        facts: readsFacts ? facts : [],
         state: decision.state,
         mayDecide: decidable.has(decision.decisionId),
         refusal:
@@ -366,14 +470,16 @@ function refusalWords(
 }
 
 function pendingOperation<Bindings>(
-  { title }: Operation<Bindings>,
+  { title, subject }: Operation<Bindings>,
   decision: OperationDecision,
 ): PendingOperation {
+  const { type, id } = subject(decision.input, null);
   return {
     kind: "operation",
     id: decision.decisionId,
     operation: decision.operation,
     title,
+    ...(id === null ? {} : { subject: { type, id } }),
     facts: decision.facts,
     level: decision.level,
     digest: decision.digest,
@@ -393,6 +499,11 @@ export const PASSED_ON: Words = {
   ja: "このチャットの内容の利用を許可しました。この操作はオーナーまたは管理者が決定します。まだ何も変更していません。",
 };
 
+const UNDO_ENDED: Words = {
+  en: "This cannot be undone here now. Nothing changed. Use the page of the record.",
+  ja: "ここでは元に戻せません。何も変更していません。対象のページで操作してください。",
+};
+
 export const STOPPED: Readonly<Record<AllowRefusal, Words>> = {
   asker_role_lost: {
     en: "The person who asked for this has no right to it now. Nothing changed.",
@@ -409,7 +520,24 @@ function memberOf(authorized: AuthorizedOrganisationRequest): OperationMember {
     personId: authorized.membership.personId,
     userId: authorized.authenticated.session.userId,
     role: authorized.membership.role,
+    ...(authorized.sharedScreen === null
+      ? {}
+      : { screen: authorized.sharedScreen }),
   };
+}
+
+function doneResponse<Bindings>(
+  { say }: Operation<Bindings>,
+  { outcome, input, activityId }: Variant<GateAnswer, "done">,
+  more: Readonly<{ undo?: boolean }> = {},
+): Response {
+  return controlJson({
+    ok: true,
+    outcome,
+    activityId,
+    said: { en: say.en(outcome, input), ja: say.ja(outcome, input) },
+    ...more,
+  });
 }
 
 function operationResponse<Bindings>(
@@ -418,15 +546,7 @@ function operationResponse<Bindings>(
 ): Response {
   switch (answer.kind) {
     case "done":
-      return controlJson({
-        ok: true,
-        outcome: answer.outcome,
-        activityId: answer.activityId,
-        said: {
-          en: operation.say.en(answer.outcome, answer.input),
-          ja: operation.say.ja(answer.outcome, answer.input),
-        },
-      });
+      return doneResponse(operation, answer);
     case "staged":
       return controlJson(
         {

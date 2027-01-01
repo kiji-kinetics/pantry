@@ -1,4 +1,5 @@
 import {
+  photoOfRecord,
   usePagePhotos,
   type ProductPhotoIndex,
 } from "@kiji-kinetics/ui/product-photos";
@@ -64,6 +65,8 @@ const MESSAGES = defineMessages({
             : `${below} products are below their level.`
       }`,
     more: (count: number, page: string) => `${count} more on ${page}`,
+    moreProducts: (count: number) =>
+      count === 1 ? "1 more product." : `${count} more products.`,
     tile: {
       unit: "to bake",
       failed: "Could not be read",
@@ -118,6 +121,7 @@ const MESSAGES = defineMessages({
           : `${below}種類の商品が目安を下回っています。`
       }`,
     more: (count, page) => `${page}ページでほか${count}件を見る`,
+    moreProducts: (count) => `ほか${count}件。`,
     tile: {
       unit: "種類を焼成",
       failed: "読み込めませんでした",
@@ -171,7 +175,7 @@ type TodayBoard = Readonly<{
 
 const TodayBoardContext = React.createContext<TodayBoard | null>(null);
 
-function useTodayBoard(): TodayBoard {
+export function useTodayBoard(): TodayBoard {
   const board = React.useContext(TodayBoardContext);
   if (board === null)
     throw new Error("A Today bake block needs TodayBakeBoard above it.");
@@ -304,7 +308,7 @@ export function TodayCounterTile(
     .map((level) => ({
       id: level.inventoryItemId,
       title: level.productName,
-      imageUrl: photos.byInventoryItem.get(level.inventoryItemId),
+      imageUrl: photoOfRecord(photos, level.inventoryItemId),
       tone: counterState(level, active.get(level.inventoryItemId), text.state)
         .mark,
     }))
@@ -339,7 +343,7 @@ export function TodayCounterTile(
 }
 
 export function TodayCounter(
-  props: Readonly<{ bakesHref: string }>,
+  props: Readonly<{ bakesHref: string | null }>,
 ): React.ReactNode {
   const { loaded } = useTodayBoard();
   const photos = usePagePhotos();
@@ -356,10 +360,15 @@ export function TodayCounter(
         title={text.title}
         line={
           <>
-            {text.noLevel}{" "}
-            <ButtonLink variant="link" to={props.bakesHref}>
-              {text.setLevels}
-            </ButtonLink>
+            {text.noLevel}
+            {props.bakesHref === null ? null : (
+              <>
+                {" "}
+                <ButtonLink variant="link" to={props.bakesHref}>
+                  {text.setLevels}
+                </ButtonLink>
+              </>
+            )}
           </>
         }
         wide
@@ -398,9 +407,13 @@ export function TodayCounter(
           {more > 0 ? (
             <>
               {" "}
-              <ButtonLink variant="link" to={props.bakesHref}>
-                {text.more(more, bakesName)}
-              </ButtonLink>
+              {props.bakesHref === null ? (
+                text.moreProducts(more)
+              ) : (
+                <ButtonLink variant="link" to={props.bakesHref}>
+                  {text.more(more, bakesName)}
+                </ButtonLink>
+              )}
             </>
           ) : null}
         </>
@@ -422,7 +435,7 @@ export function TodayCounter(
             >
               <ProductThumb
                 title={level.productName}
-                imageUrl={photos.byInventoryItem.get(level.inventoryItemId)}
+                imageUrl={photoOfRecord(photos, level.inventoryItemId)}
                 size="row"
               />
             </Ring>
@@ -482,7 +495,7 @@ function bakeRows(
       picture: (
         <ProductThumb
           title={level.productName}
-          imageUrl={photos.byInventoryItem.get(level.inventoryItemId)}
+          imageUrl={photoOfRecord(photos, level.inventoryItemId)}
         />
       ),
     };

@@ -30,7 +30,27 @@ const ITEM_NOTES = ".menu-board-item-description";
 
 type Boxes = readonly HTMLElement[];
 
+const CODE_SCALES = [1, 0.8, 0.64, 0.5, 0.4];
+
+function fitCodes(board: HTMLElement): void {
+  for (const list of board.querySelectorAll<HTMLElement>(".menu-board-pickup"))
+    for (const scale of CODE_SCALES) {
+      list.style.setProperty("--code-scale", String(scale));
+      if (holdsCodes(list)) break;
+    }
+}
+
+function holdsCodes(list: HTMLElement): boolean {
+  const { bottom } = list.getBoundingClientRect();
+  return [...list.children].every(
+    (part) =>
+      part.getBoundingClientRect().bottom <= bottom + 0.5 &&
+      part.scrollWidth <= part.clientWidth,
+  );
+}
+
 export function fitLists(board: HTMLElement): void {
+  fitCodes(board);
   const boxes = [
     ...board.querySelectorAll<HTMLElement>(
       ".menu-board-canvas-element.menu-board-element-section, .menu-board-column:has(.menu-board-element-section)",

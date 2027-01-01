@@ -86,7 +86,12 @@ export const menuBoardPublish = defineOperation({
     },
     menu_board_empty: {
       status: 422,
-      words: { en: "The board is empty.", ja: "ボードに何もありません。" },
+      words: {
+        en: "The board is empty, or one of its pages is.",
+        ja: "ボード、またはそのページのひとつに何もありません。",
+      },
+      agent:
+        "Call menu_board_read: each page needs an element. Add one, or remove the empty page with menu_board_edit remove_page.",
     },
     menu_board_unplaced: {
       status: 422,
@@ -110,7 +115,7 @@ export const menuBoardPublish = defineOperation({
         ja: "この下書きには、画面で切れる文字があります。",
       },
       agent:
-        "elementIds names the elements, and texts the number of cut texts. Look with menu_board_screenshot, correct the draft with menu_board_edit, read the board again and publish its new revision.",
+        "elementIds names the elements, and texts the number of cut texts. pagesNotChecked is the number of pages that the browser did not draw: they have no verdict. Look with menu_board_screenshot, correct the draft with menu_board_edit, read the board again and publish its new revision.",
     },
   },
   subject: ({ boardId }) => ({ type: "menu_board", id: boardId }),
@@ -159,7 +164,13 @@ export const menuBoardPublish = defineOperation({
       return {
         kind: "refused",
         code: "menu_board_text_cut_off",
-        detail: { elementIds: cut.elementIds, texts: cut.texts },
+        detail: {
+          elementIds: cut.elementIds,
+          texts: cut.texts,
+          ...(cut.pagesNotChecked === 0
+            ? {}
+            : { pagesNotChecked: cut.pagesNotChecked }),
+        },
       };
     const facts: readonly OperationFact[] = [
       {
@@ -199,6 +210,18 @@ export const menuBoardPublish = defineOperation({
               },
               before: null,
               after: String(cut.texts),
+            },
+          ]),
+      ...(cut === null || cut.pagesNotChecked === 0
+        ? []
+        : [
+            {
+              label: {
+                en: "Pages that the check did not draw",
+                ja: "確認で描画できなかったページの数",
+              },
+              before: null,
+              after: String(cut.pagesNotChecked),
             },
           ]),
     ];

@@ -49,7 +49,7 @@ import { CodeModeAdmissionFrozenError } from "@kiji-kinetics/agent-tools/catalog
 import { PERMISSION_REQUEST_TOOL_NAME } from "@kiji-kinetics/agent-tools/catalog/permission";
 import { PAGE_READ_TOOL_NAME } from "@kiji-kinetics/agent-tools/reads/page-read";
 import { MAX_CODE_MODE_SOURCE_BYTES } from "@kiji-kinetics/agent-tools/catalog/code-mode";
-import { rankTools } from "@kiji-kinetics/agent-tools/catalog/tool-search";
+import { rankByWords } from "@kiji-kinetics/std/word-search";
 import { PictureToolResult } from "@kiji-kinetics/agent-tools/picture-result";
 import { StructuredToolResult } from "@kiji-kinetics/agent-tools/structured-result";
 import type { ToolCallSummary } from "@kiji-kinetics/agent-tools/action-record";
@@ -505,7 +505,7 @@ async function searchTools(
   context: Context,
 ) {
   await state.preflight();
-  const matches = rankTools(
+  const matches = rankByWords(
     args.query,
     state.host.definitions.map((definition) => ({
       name: definition.name,

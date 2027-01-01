@@ -3,9 +3,9 @@ import { organisationDatabase } from "./organisation-database";
 import { expect, it, type TestContext } from "vitest";
 import {
   parseMenuScreenFeed,
-  parseMenuScreenPairing,
   parseMenuScreenPairingState,
 } from "@kiji-kinetics/cafe-control-api";
+import { parseScreenPairing } from "@kiji-kinetics/control-api/portal/screen-pairing";
 import {
   parseMenuScreenPickup,
   parseBankPayouts,
@@ -973,7 +973,7 @@ async function pairedScreen(
     `${PUBLIC_ORIGIN}/v1/screens/pairings`,
     { method: "POST" },
   );
-  const pairing = parseMenuScreenPairing(await started.json());
+  const pairing = parseScreenPairing(await started.json());
   if (pairing === null) throw new Error("No pairing");
   const paired = await boardOperation(base, session, "menu_screen.pair", {
     code: pairing.code,

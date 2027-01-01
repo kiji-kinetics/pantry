@@ -31,6 +31,7 @@ const activeSession: ActiveControlSession = {
   createdAt: 1,
   rotatedAt: 1,
   expiresAt: 2,
+  screen: null,
 };
 
 const membership: ActiveOrganisationMembership = {

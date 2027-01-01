@@ -39,6 +39,11 @@ export function isBoundedIdentifier(value: unknown): value is string {
   );
 }
 
+export function bearerToken(request: Request): string | null {
+  const header = request.headers.get("Authorization") ?? "";
+  return /^Bearer ([A-Za-z0-9._:-]{1,512})$/u.exec(header)?.[1] ?? null;
+}
+
 export function noStoreJson(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,

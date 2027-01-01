@@ -309,6 +309,28 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   Chef then asks for another board on one TV (`menu_screen.assign`): the step waits on
   one card for the owner, a viewer is refused, and the owner puts the first board back
   with the undo of the step. `menu_board.edit_undo` takes the translation back.
+- `e2e/menu-board-pages.test.ts` is the journey of the pages of a menu board (Plan 230
+  phase 1): three pages and their tap targets through `menu_board.edit`, the check of
+  each page before the release, the feed for a player with pages and for one from before
+  them, and the Portal's player in a browser. `browser-player-adapter.ts` opens the
+  player (`build-tv-page.mjs` builds it as one file) in the local Chrome of
+  `browser-run-adapter.ts`, at the path `/player` of the binding `BROWSER_RUN_ADAPTER`.
+  The browser reaches no network: the adapter answers the player's feed read with the
+  feed that the journey read from the Worker, and keeps the headers of that read. A
+  step is a wait, a tap, a key, a read of the page, a picture, or `pass`, which moves
+  the clock of the page on. A page with the text `NO_PICTURE_MARK`
+  (`e2e/browser-run-network.ts`) gets no picture: Browser Run answers that it is busy,
+  so one picture of a check fails. The second journey of the file has two people in
+  one board room, for the changes that meet: a new text and a new order of the pages,
+  a new text and the removal of its page, and a new page that another person filled.
+  The artifacts are in `output/menu-board-pages/`.
+- `e2e/menu-board-tablet-designs.test.ts` is the journey of the designs Journal and Slip:
+  both starts on a menu with an empty section, a page that `add_part` completes, the
+  look of Sous Chef at each page and at one section of the strip, the player in a
+  browser (a page, an item and a section by a tap, and the minute with no touch), and
+  the feed for a player from before them. Read the place of a strip before the first
+  `pass`: the clock of the page then stops, and so does a smooth move. The artifacts are
+  in `output/menu-board-tablet-designs/`.
 - `e2e/cafe-modifier-languages.test.ts` is the journey of Plan 103 phase 3: a modifier
   group in Japanese with English names, on a menu in Japanese with English. An English
   guest reads "Oat milk" and the source name of an untranslated option, orders oat
@@ -372,6 +394,15 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   page, and a person who may not read the record gets a missing record.
   `e2e/reads-search.test.ts` asks six plain questions for each read
   (`e2e/read-questions/`) and checks that `tool_search` answers with the read.
+- `e2e/catalogue.test.ts` reads the catalogue (FND-12) as an owner, an admin, staff and
+  a viewer. The registries give the expected ids, so a new read or operation needs no
+  change here. A role opens an operation to a press, and only a grant opens it to the
+  agent: staff press a step of the roster, and their turn has no tool for it. The gate
+  refuses what the catalogue left out: a read and an operation above the role, and a
+  read whose capability the person lacks. Each read with no input answers inside the
+  view schema of its entry, each entry is inside the size limit, and an input from the
+  schema of `discount.create` makes the discount. The artifact is
+  `output/plan-230/catalogue.json`.
 - `e2e/release-rights-in-chat.test.ts` changes the rights of a shop with SQL, as a
   release patch does, and asks in a chat after the next scheduled run.
 - `e2e/chat-found-tools.test.ts` guards the size of an answer: three searches and three

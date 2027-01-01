@@ -1,6 +1,6 @@
 import { type PortalPageTab } from "@kiji-kinetics/control-api";
 import { useSurfacePlace } from "@kiji-kinetics/ui/features/surface-observation";
-import { usePagePhotos } from "@kiji-kinetics/ui/product-photos";
+import { photoOfRecord, usePagePhotos } from "@kiji-kinetics/ui/product-photos";
 import { ProductThumb } from "@kiji-kinetics/ui/index";
 import { DeliveryScheduleAction } from "../../orders/delivery-schedule";
 import { OrdersDisplay } from "../../orders/order-time-lanes";
@@ -1174,7 +1174,8 @@ function EntityPicture(
   props: Readonly<{ entity: CommerceEntity }>,
 ): React.ReactNode {
   const typeId = String(props.entity.reference.typeId);
-  const photo = usePagePhotos().byProduct.get(
+  const photo = photoOfRecord(
+    usePagePhotos(),
     String(props.entity.reference.entityId),
   );
   return typeId === "product" && photo !== undefined ? (

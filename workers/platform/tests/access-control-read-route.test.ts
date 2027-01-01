@@ -13,7 +13,7 @@ import { CAPABILITY_CATALOGUE } from "@kiji-kinetics/authority/authorization/cap
 const controlMocks = vi.hoisted(() => ({
   authorizeOrganisationControl: vi.fn(),
   listOrganisationMembers: vi.fn(),
-  resolveControlSession: vi.fn(),
+  resolvePersonOrScreenSession: vi.fn(),
 }));
 const grantMocks = vi.hoisted(() => ({ listAccessGrants: vi.fn() }));
 const policyMocks = vi.hoisted(() => ({
@@ -37,7 +37,7 @@ vi.mock(
     >()),
     authorizeOrganisationControl: controlMocks.authorizeOrganisationControl,
     listOrganisationMembers: controlMocks.listOrganisationMembers,
-    resolveControlSession: controlMocks.resolveControlSession,
+    resolvePersonOrScreenSession: controlMocks.resolvePersonOrScreenSession,
   }),
 );
 vi.mock(
@@ -297,7 +297,7 @@ async function testTrustedSourceDerivation(): Promise<void> {
 function prepareMocks(): void {
   vi.clearAllMocks();
   observedSubjectOptionsSql = null;
-  controlMocks.resolveControlSession.mockResolvedValue({
+  controlMocks.resolvePersonOrScreenSession.mockResolvedValue({
     ok: true,
     value: {
       kind: "active",
@@ -307,6 +307,7 @@ function prepareMocks(): void {
       createdAt: 1,
       rotatedAt: 1,
       expiresAt: Date.now() + 60_000,
+      screen: null,
     },
   });
   controlMocks.authorizeOrganisationControl.mockResolvedValue({

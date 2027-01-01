@@ -27,7 +27,7 @@ const MESSAGES = defineMessages({
   ja: { lastUpdate: (at) => `最終更新 ${at}` },
 });
 
-function OldNote(props: Readonly<{ since: number }>): React.ReactNode {
+export function OldNote(props: Readonly<{ since: number }>): React.ReactNode {
   return (
     <span data-tone="old">
       {useMessages(MESSAGES).lastUpdate(formatSince(props.since))}

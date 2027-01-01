@@ -18,7 +18,6 @@ import {
   READ_WINDOW,
   readWindow,
 } from "@kiji-kinetics/operations/read-window";
-import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import { listInstalledAgentNames } from "@kiji-kinetics/agent/data/agent-operations";
 import type {
   CaseTimelineCase,
@@ -35,6 +34,7 @@ import {
   readCaseTimelineDay,
   readScheduleRunsDay,
 } from "../case-execution/timeline";
+import { CASE_READER, NOT_A_REVIEWER } from "./memories";
 
 const CASES = 40;
 const STEPS = 40;
@@ -50,6 +50,7 @@ export const agentWorkRead = defineRead({
   },
   role: "viewer",
   readers: "asker",
+  needs: CASE_READER,
   input: Type.Object(
     { ...READ_WINDOW, of: oneOf(["all_work", "schedules"]) },
     { additionalProperties: false },
@@ -165,6 +166,7 @@ export const agentWorkStepsRead = defineRead({
   },
   role: "viewer",
   readers: "asker",
+  needs: CASE_READER,
   input: Type.Object(
     {
       caseId: RECORD_ID,
@@ -235,6 +237,7 @@ export const agentWorkStepRead = defineRead({
   },
   role: "viewer",
   readers: "asker",
+  needs: CASE_READER,
   input: Type.Object(
     { caseId: RECORD_ID, stepId: RECORD_ID },
     { additionalProperties: false },
@@ -341,7 +344,7 @@ function stepOf(node: OpenCaseExecutionNode) {
 
 function listFailure({ code }: CaseExecutionReadError) {
   return code === "case_execution_not_found"
-    ? { kind: "closed" as const, capability: CONTEXT_CASE_READ_CAPABILITY }
+    ? NOT_A_REVIEWER
     : { kind: "unavailable" as const };
 }
 

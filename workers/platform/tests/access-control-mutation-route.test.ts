@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const controlMocks = vi.hoisted(() => ({
   authorizeOrganisationControl: vi.fn(),
   resolveUser: vi.fn(),
-  resolveControlSession: vi.fn(),
+  resolvePersonOrScreenSession: vi.fn(),
   validateControlCsrf: vi.fn(),
 }));
 const grantMutationMocks = vi.hoisted(() => ({
@@ -22,7 +22,7 @@ vi.mock("@kiji-kinetics/tenancy/data/control-plane", async (importOriginal) => (
   ...(await importOriginal<typeof import("@kiji-kinetics/tenancy/data/control-plane")>()),
   authorizeOrganisationControl: controlMocks.authorizeOrganisationControl,
   resolveUser: controlMocks.resolveUser,
-  resolveControlSession: controlMocks.resolveControlSession,
+  resolvePersonOrScreenSession: controlMocks.resolvePersonOrScreenSession,
   validateControlCsrf: controlMocks.validateControlCsrf,
 }));
 vi.mock("@kiji-kinetics/authority/access-control/grant-mutations", async (importOriginal) => ({
@@ -143,7 +143,7 @@ async function testExactCreateParser(): Promise<void> {
 
 function prepareMocks(): void {
   vi.clearAllMocks();
-  controlMocks.resolveControlSession.mockResolvedValue({
+  controlMocks.resolvePersonOrScreenSession.mockResolvedValue({
     ok: true,
     value: {
       kind: "active",
@@ -153,6 +153,7 @@ function prepareMocks(): void {
       createdAt: 1,
       rotatedAt: 1,
       expiresAt: Date.now() + 60_000,
+      screen: null,
     },
   });
   controlMocks.validateControlCsrf.mockResolvedValue({ ok: true, value: true });

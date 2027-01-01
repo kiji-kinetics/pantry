@@ -16,6 +16,7 @@ import { kitchenNeedsMe } from "@kiji-kinetics/area-kitchen/server/reads/needs-m
 import { ORGANISATION_READS } from "@kiji-kinetics/area-organisation/server/reads/index";
 import { cardsNeedMe } from "@kiji-kinetics/area-organisation/server/reads/needs-me";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import { defineCatalogueReads } from "@kiji-kinetics/operations/catalogue";
 import { eventWatchesRead } from "@kiji-kinetics/operations/event-watch-read";
 import { defineNeedsMeRead } from "@kiji-kinetics/operations/needs-me";
 import { pendingDecisionParts } from "@kiji-kinetics/operations/needs-me-decisions";
@@ -23,6 +24,7 @@ import { createReadRegistry } from "@kiji-kinetics/operations/read-registry";
 import { defineOutsideAppsRead } from "@kiji-kinetics/surface-outside-apps/server/reads/outside-apps";
 import { PORTAL_READS } from "@kiji-kinetics/surface-portal/server/reads/index";
 import { pendingDecisionSources } from "./control/pending-decision-parts";
+import { OPERATION_REGISTRY } from "./operations";
 
 export const needsMeRead = defineNeedsMeRead<Env>([
   ...pendingDecisionParts(pendingDecisionSources),
@@ -53,6 +55,14 @@ const CONTENT_READS = [
 
 export const outsideAppsRead = defineOutsideAppsRead(CONTENT_READS);
 
-export const READS = [...CONTENT_READS, outsideAppsRead] as const;
+const SHOP_READS = [...CONTENT_READS, outsideAppsRead] as const;
+
+export const READS = [
+  ...SHOP_READS,
+  ...defineCatalogueReads<Env>({
+    reads: SHOP_READS,
+    operations: OPERATION_REGISTRY.list,
+  }),
+] as const;
 
 export const READ_REGISTRY = createReadRegistry<Env>(READS);

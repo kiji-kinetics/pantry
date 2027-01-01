@@ -66,22 +66,24 @@ const SENTENCE = new RegExp(
 );
 const FINISHED = new RegExp(`(?:[.!?]\\s+|${JAPANESE_END}\\s*)$`, "u");
 
-function sentencesOf(text: string): readonly string[] {
-  const plain = text
+function withoutMarkup(text: string): string {
+  return text
     .replace(/```[\s\S]*?```/gu, " ")
     .replace(/\[([^\]]*)\]\([^)]*\)/gu, "$1")
-    .replace(/[*_`#>|]/gu, " ")
-    .replace(/\s+/gu, " ")
-    .trim();
-  return (plain.match(SENTENCE) ?? []).map((sentence) => sentence.trim());
+    .replace(/^\s*(?:[-+*]|\d{1,2}[.)])\s+/gmu, "")
+    .replace(/[*`]/gu, "")
+    .replace(/[_#>|]/gu, " ")
+    .replace(/\s+/gu, " ");
+}
+
+function sentencesOf(plain: string): readonly string[] {
+  return (plain.trim().match(SENTENCE) ?? []).map((each) => each.trim());
 }
 
 export function finishedSentences(partial: string): readonly string[] {
-  const beforeCode = partial.split("```", 1)[0] ?? "";
-  const sentences = sentencesOf(beforeCode);
-  const finished = FINISHED.test(beforeCode)
-    ? sentences
-    : sentences.slice(0, -1);
+  const plain = withoutMarkup(partial.split("```", 1)[0] ?? "");
+  const sentences = sentencesOf(plain);
+  const finished = FINISHED.test(plain) ? sentences : sentences.slice(0, -1);
   return finished.slice(0, SPOKEN_SENTENCES);
 }
 
@@ -90,7 +92,7 @@ export function spokenAnswer(
   more: string,
   spoken: readonly string[] = [],
 ): string {
-  const sentences = sentencesOf(answer);
+  const sentences = sentencesOf(withoutMarkup(answer));
   const continues = spoken.every((part, index) => sentences[index] === part);
   const parts = sentences
     .slice(0, SPOKEN_SENTENCES)

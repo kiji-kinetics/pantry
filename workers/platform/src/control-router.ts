@@ -306,9 +306,11 @@ import {
 } from "@kiji-kinetics/area-organisation/server/control/routes/workspace";
 import {
   handleOperationControlRoute,
+  handleOperationUndoControlRoute,
   handleSpokenOperationControlRoute,
   matchOperationControlRoute,
   matchOperationDecisionControlRoute,
+  matchOperationUndoControlRoute,
   matchSpokenOperationControlRoute,
 } from "@kiji-kinetics/operations/page";
 import { OPERATION_REGISTRY } from "./operations";
@@ -526,6 +528,10 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
         { request, organisationIdRaw },
         { kind: "operation", id: decisionId, answer },
       ),
+  ),
+  controlRouteFamily(
+    matchOperationUndoControlRoute,
+    handleOperationUndoControlRoute,
   ),
   controlRouteFamily(
     matchGoogleProfileControlRoute,

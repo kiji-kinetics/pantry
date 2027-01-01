@@ -1,10 +1,5 @@
 import { isDemoPage } from "./demo-organisation";
-import { useLatestRead } from "@kiji-kinetics/ui/index";
-import {
-  ProductPhotosIndexProvider,
-  NO_PHOTOS,
-} from "@kiji-kinetics/ui/product-photos";
-import { readProductPhotos } from "./product-photo-requests";
+import { ProductPhotosProvider } from "./product-photos-provider";
 import type { BrainSection } from "@kiji-kinetics/area-brain-contract/ui/features/brain/address";
 import React from "react";
 import { Navigate } from "react-router";
@@ -27,6 +22,7 @@ import {
   IntegrationsRoute,
   InventoryPage,
   JevFeaturesRoute,
+  KitchenScreensSection,
   InventoryProductionRequestsPage,
   MailboxSettingsRoute,
   MailInboxRoute,
@@ -44,6 +40,7 @@ import {
   TerminalOperationsPanel,
   TodayAiBalance,
   TodayBakeBoard,
+  TodayBakeFacts,
   TodayBakes,
   TodayBusyHours,
   TodayCounter,
@@ -913,6 +910,14 @@ function todayBlocks(page: PageContext): TodayBlocks {
         <TodayCounter bakesHref={pageHref("bakes")} />
       </React.Suspense>
     ),
+    bakeFacts: (inventoryItemId) => (
+      <React.Suspense fallback={null}>
+        <TodayBakeFacts
+          organisationId={organisationId}
+          inventoryItemId={inventoryItemId}
+        />
+      </React.Suspense>
+    ),
     stock: (
       <React.Suspense fallback={null}>
         <TodayStockCard stockHref={pageHref("inventory")} />
@@ -1024,6 +1029,9 @@ function renderWorkspaceHome(page: PageContext): React.ReactNode {
           transport={WORKSPACE_SETTINGS_ROUTE_TRANSPORT}
           sections={
             <>
+              <KitchenScreensSection
+                organisationId={state.organisation.organisation.organisationId}
+              />
               <ConnectedAppsSection
                 organisationId={state.organisation.organisation.organisationId}
               />
@@ -1092,23 +1100,5 @@ function PagePhotos(
     </ProductPhotosProvider>
   ) : (
     props.children
-  );
-}
-
-export function ProductPhotosProvider(
-  props: Readonly<{ organisationId: string; children: React.ReactNode }>,
-): React.ReactNode {
-  const { organisationId } = props;
-  const load = React.useCallback(
-    () => readProductPhotos(organisationId),
-    [organisationId],
-  );
-  const { read } = useLatestRead(load);
-  return (
-    <ProductPhotosIndexProvider
-      value={read.kind === "ready" ? read.value : NO_PHOTOS}
-    >
-      {props.children}
-    </ProductPhotosIndexProvider>
   );
 }

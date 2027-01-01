@@ -33,7 +33,6 @@ import {
   LANGUAGES,
   type Language,
 } from "@kiji-kinetics/std/language";
-import type { Variant } from "@kiji-kinetics/type-utils";
 import { createPortal } from "react-dom";
 
 import {
@@ -65,6 +64,7 @@ import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import { voiceCountsToday, voiceHeardLastDays } from "./counts";
 import { WAKE_PHRASE } from "./wake-phrase";
+import { blockedReason, statusText } from "./status-text";
 import { VoiceWave, voiceWaveState } from "./wave";
 import {
   chosenMicrophone,
@@ -122,44 +122,6 @@ function useMacLanguageLimit(
         { serviceVersion: mac.serviceVersion, engine: mac.engine },
         language,
       );
-}
-
-function statusText(
-  status: VoiceStatus,
-  messages: VoiceMessages,
-): string | null {
-  switch (status.kind) {
-    case "off":
-      return null;
-    case "starting":
-      return messages.starting;
-    case "listening":
-      return null;
-    case "capturing":
-      return status.hold ? messages.listeningHold : messages.listening;
-    case "transcribing":
-      return messages.transcribing;
-    case "needs_tap":
-      return null;
-    case "blocked":
-      return null;
-  }
-}
-
-function blockedReason(
-  status: Variant<VoiceStatus, "blocked">,
-  messages: VoiceMessages,
-): string {
-  switch (status.reason) {
-    case "other_tab":
-      return messages.otherTab;
-    case "microphone":
-      return messages.allowMicrophone;
-    case "voice_disabled":
-      return messages.offForWorkspace;
-    case "failed":
-      return messages.failed;
-  }
 }
 
 function talkKeyName(messages: VoiceMessages): string | null {

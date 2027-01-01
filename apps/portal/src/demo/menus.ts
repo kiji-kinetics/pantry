@@ -17,17 +17,18 @@ import {
   type GoogleProfilePage,
   type GoogleProfileWeekHours,
 } from "@kiji-kinetics/control-api";
-import { MenuBoardDoc } from "@kiji-kinetics/menu-board-crdt";
-import {
-  menuBoardStartStyle,
-  type MenuBoardDesign,
-  type MenuBoardElement,
+import type { MenuBoardDoc } from "@kiji-kinetics/menu-board-crdt";
+import type {
+  MenuBoardDesign,
+  MenuBoardElement,
+  MenuBoardLayout,
 } from "@kiji-kinetics/menu-board-crdt/board";
+import { menuBoardPagedContent } from "@kiji-kinetics/menu-board-crdt/pages";
 import {
   encodeMenuBoardServerMessage,
   parseMenuBoardClientMessage,
 } from "@kiji-kinetics/menu-board-crdt/protocol";
-import { templateElements } from "@kiji-kinetics/menu-board-crdt/templates";
+import { startMenuBoard } from "@kiji-kinetics/menu-board-crdt/start";
 import { MenuDraftDoc } from "@kiji-kinetics/menu-draft-crdt";
 import {
   encodeMenuDraftServerMessage,
@@ -51,6 +52,7 @@ const BOARDS: readonly Readonly<{
   boardId: string;
   title: string;
   design: MenuBoardDesign;
+  layout?: MenuBoardLayout;
   sections: readonly string[];
   screens: number;
   published: boolean;
@@ -79,6 +81,24 @@ const BOARDS: readonly Readonly<{
     screens: 0,
     published: false,
   },
+  {
+    boardId: "board_journal",
+    title: localText("Table menu", "テーブルのメニュー"),
+    design: "journal",
+    layout: "canvas_tablet",
+    sections: MENU_SECTIONS.map(({ id }) => id),
+    screens: 0,
+    published: false,
+  },
+  {
+    boardId: "board_slip",
+    title: localText("Counter tablet", "カウンターのタブレット"),
+    design: "slip",
+    layout: "canvas_tablet",
+    sections: MENU_SECTIONS.map(({ id }) => id),
+    screens: 0,
+    published: false,
+  },
 ];
 
 function menuDocument(): MenuDraftDoc {
@@ -104,6 +124,7 @@ function menuDocument(): MenuDraftDoc {
 const TEMPLATE_WORDS: Readonly<Record<string, string>> = {
   "Prices include tax": "価格はすべて税込です",
   "Scan to order": "スキャンしてご注文ください",
+  Menu: "お品書き",
   "Order ahead": "事前注文",
   "Scan, pay, and collect at the counter with your pickup code.":
     "スキャンしてご注文とお支払いを済ませ、受け取り番号でカウンターにてお受け取りください。",
@@ -121,6 +142,8 @@ function localElement(element: MenuBoardElement): MenuBoardElement {
     case "heading":
       return { ...element, detail: word(element.detail) };
     case "order_qr":
+    case "contents":
+    case "strip":
       return {
         ...element,
         title: word(element.title),
@@ -129,7 +152,11 @@ function localElement(element: MenuBoardElement): MenuBoardElement {
     case "pickup_codes":
       return { ...element, title: word(element.title) };
     case "featured":
-      return { ...element, label: word(element.label) };
+      return {
+        ...element,
+        label: word(element.label),
+        note: word(element.note),
+      };
     default:
       return element;
   }
@@ -147,22 +174,20 @@ function boardDocument(boardId: string): MenuBoardDoc | null {
   if (board === undefined) return null;
   const known = documents.get(boardId);
   if (known !== undefined) return known;
-  const created = MenuBoardDoc.create(board.title, LAYOUT);
-  if (!created.ok) return null;
-  const style = menuBoardStartStyle(board.design);
-  if (style !== null) created.value.setStyle(style);
   const whole = theMenu().read();
-  const shown = {
-    ...whole,
-    sections: whole.sections.filter(({ id }) => board.sections.includes(id)),
-  };
-  for (const element of templateElements(
-    board.title,
-    LAYOUT,
-    shown,
-    board.design,
-  ))
-    created.value.addElement(localElement(element));
+  const created = startMenuBoard(
+    {
+      title: board.title,
+      layout: board.layout ?? LAYOUT,
+      menu: {
+        ...whole,
+        sections: whole.sections.filter(({ id }) => board.sections.includes(id)),
+      },
+      start: board.design,
+    },
+    localElement,
+  );
+  if (!created.ok) return null;
   documents.set(boardId, created.value);
   return created.value;
 }
@@ -292,7 +317,7 @@ function picture(boardId: string): object | null {
         title: board.title,
         layout: board.layout,
         style: board.style,
-        elements: board.elements,
+        ...menuBoardPagedContent(board),
       };
 }
 
@@ -374,7 +399,7 @@ export const menusArea: DemoArea = ({ path, ...request }) => {
         boards: BOARDS.map((board) => ({
           boardId: board.boardId,
           title: board.title,
-          layout: LAYOUT,
+          layout: board.layout ?? LAYOUT,
           documentRevision: 4,
           release: board.published
             ? {

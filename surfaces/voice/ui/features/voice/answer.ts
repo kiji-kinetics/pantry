@@ -2,6 +2,7 @@ import type { Chat } from "@kiji-kinetics/control-api/portal/chat";
 
 import { finishedSentences, spokenAnswer } from "./command";
 import type { VoiceSession } from "./session";
+import type { SpokenSentences } from "./spoken-sentences";
 
 export type VoiceAnswerWait = {
   readonly conversationId: Chat["id"];
@@ -23,17 +24,20 @@ export function speakVoiceAnswer(
   waiting: VoiceAnswerWait,
   conversation: Chat | null,
   stream: VoiceAnswerStream,
+  say: Pick<
+    SpokenSentences,
+    "needsApproval" | "answerFailed" | "moreOnScreen"
+  > = voice.sentences,
 ): VoiceAnswerWait | null {
   if (conversation?.id !== waiting.conversationId) {
     voice.releaseAnnouncements();
     return null;
   }
-  const finish = (sentence: string): null => {
+  const finish = (sentence: string, whole = sentence): null => {
     if (waiting.spoken.length === 0) voice.speak(sentence);
-    else voice.finishSpeech(sentence);
+    else voice.finishSpeech(sentence, whole);
     return null;
   };
-  const say = voice.sentences;
   if (conversation.work.kind === "awaiting_permission")
     return finish(say.needsApproval);
   if (conversation.work.kind === "failed") return finish(say.answerFailed);
@@ -44,7 +48,10 @@ export function speakVoiceAnswer(
     const answer = lastAssistantEvent(conversation);
     if (answer === null || answer.eventId === waiting.lastAssistantId)
       return waiting;
-    return finish(spokenAnswer(answer.text, say.moreOnScreen, waiting.spoken));
+    return finish(
+      spokenAnswer(answer.text, say.moreOnScreen, waiting.spoken),
+      spokenAnswer(answer.text, say.moreOnScreen),
+    );
   }
   if (
     (stream.kind !== "active" && stream.kind !== "reconnecting") ||

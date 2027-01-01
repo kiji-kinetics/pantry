@@ -83,6 +83,13 @@ type VoiceApproval = Readonly<{
   approve: () => Promise<VoiceApprovalEnd>;
 }>;
 
+export type VoiceTurn = Readonly<{
+  id: number;
+  words: string;
+  approval: "none" | "asked" | "approved";
+  said: string;
+}>;
+
 export type VoiceApprovalEnd = string | null | Readonly<{ said: string }>;
 
 export function voiceIsListening(status: VoiceStatus): boolean {
@@ -141,33 +148,22 @@ export class VoiceSession {
   private epoch = 0;
   private holdingAnnouncements = false;
   private announcements: string[] = [];
-  private talkKeyDown = false;
+  private announced: string | null = null;
+  private lastTurn: VoiceTurn | null = null;
+  private talking = false;
   private hold: { timer: number; started: boolean } | null = null;
   private lastStart: "wake" | "hold" = "wake";
   private readonly onKeyDown = (event: KeyboardEvent) => {
     if (!isTalkKey(event)) {
-      if (this.talkKeyDown) this.giveUpHold();
+      if (!event.repeat) this.giveUpTalk();
       return;
     }
     if (event.repeat || event.ctrlKey || event.metaKey || event.shiftKey)
       return;
-    this.talkKeyDown = true;
-    this.startHold();
+    this.startTalk();
   };
   private readonly onKeyUp = (event: KeyboardEvent) => {
-    if (!isTalkKey(event) || !this.talkKeyDown) return;
-    if (this.hold?.started !== true) {
-      this.giveUpHold();
-      return;
-    }
-    event.preventDefault();
-    this.talkKeyDown = false;
-    this.clearHold();
-    this.worker?.postMessage({ type: "hold_end" });
-    this.set({ kind: "transcribing", path: this.path() });
-  };
-  private readonly onBlur = () => {
-    if (this.talkKeyDown) this.giveUpHold();
+    if (isTalkKey(event) && this.endTalk() === "sent") event.preventDefault();
   };
   private readonly onVisibility = () => {
     if (document.visibilityState === "visible" && this.stream !== null)
@@ -189,8 +185,7 @@ export class VoiceSession {
     if (audio.state === "running") {
       if (this.current.kind === "needs_tap") this.listenAgain();
     } else if (voiceIsListening(this.current)) {
-      this.talkKeyDown = false;
-      this.clearHold();
+      this.spendHold();
       this.set({ kind: "needs_tap" });
     }
   };
@@ -209,6 +204,8 @@ export class VoiceSession {
   };
 
   readonly status = (): VoiceStatus => this.current;
+
+  readonly turn = (): VoiceTurn | null => this.lastTurn;
 
   readonly level = (): number => this.meter?.() ?? 0;
 
@@ -248,9 +245,29 @@ export class VoiceSession {
   }
 
   announcePhrase(phrase: string): void {
+    if (this.announced === phrase) return;
+    this.announced = phrase;
     const text = `To confirm, say ${WAKE_PHRASE}, ${phrase}.`;
     if (this.holdingAnnouncements) this.announcements.push(text);
     else this.utter(text);
+  }
+
+  private openTurn(words: string, approval: VoiceTurn["approval"]): void {
+    this.lastTurn = {
+      id: (this.lastTurn?.id ?? 0) + 1,
+      words,
+      approval,
+      said: "",
+    };
+    this.notify();
+  }
+
+  private changeTurn(
+    change: Partial<Pick<VoiceTurn, "approval" | "said">>,
+  ): void {
+    if (this.lastTurn === null) return;
+    this.lastTurn = { ...this.lastTurn, ...change };
+    this.notify();
   }
 
   private utter(sentence: string): void {
@@ -350,8 +367,10 @@ export class VoiceSession {
       const end = await approval
         .approve()
         .catch(() => "That did not work. The card stays open.");
-      if (end === null) return "Done.";
-      if (typeof end !== "string") return end.said;
+      if (end === null || typeof end !== "string") {
+        this.changeTurn({ approval: "approved" });
+        return end?.said ?? "Done.";
+      }
       this.epoch += 1;
       this.notify();
       return end;
@@ -509,7 +528,7 @@ export class VoiceSession {
     document.addEventListener("visibilitychange", this.onVisibility);
     window.addEventListener("keydown", this.onKeyDown, true);
     window.addEventListener("keyup", this.onKeyUp, true);
-    window.addEventListener("blur", this.onBlur);
+    window.addEventListener("blur", this.giveUpTalk);
     void this.holdScreen();
     if (audio.state !== "running")
       await Promise.race([
@@ -533,9 +552,8 @@ export class VoiceSession {
     document.removeEventListener("click", this.unlockSpeech);
     window.removeEventListener("keydown", this.onKeyDown, true);
     window.removeEventListener("keyup", this.onKeyUp, true);
-    window.removeEventListener("blur", this.onBlur);
-    this.talkKeyDown = false;
-    this.clearHold();
+    window.removeEventListener("blur", this.giveUpTalk);
+    this.spendHold();
     this.transport = null;
     this.worker = null;
     this.stream = null;
@@ -578,7 +596,7 @@ export class VoiceSession {
 
   private startHold(): void {
     if (
-      !this.talkKeyDown ||
+      !this.talking ||
       this.hold !== null ||
       this.current.kind !== "listening"
     )
@@ -602,18 +620,43 @@ export class VoiceSession {
     this.hold = null;
   }
 
-  private giveUpHold(): void {
-    this.talkKeyDown = false;
+  readonly startTalk = (): void => {
+    if (this.talking) return;
+    this.talking = true;
+    this.startHold();
+  };
+
+  readonly endTalk = (): "sent" | "too_short" | "idle" => {
+    if (!this.talking || this.hold === null) {
+      this.talking = false;
+      return "idle";
+    }
+    if (!this.hold.started) {
+      this.giveUpTalk();
+      return "too_short";
+    }
+    this.spendHold();
+    this.worker?.postMessage({ type: "hold_end" });
+    this.set({ kind: "transcribing", path: this.path() });
+    return "sent";
+  };
+
+  readonly giveUpTalk = (): void => {
+    this.talking = false;
     if (this.hold === null) return;
     if (this.hold.started) this.tone(440, 2);
     this.clearHold();
     this.listenAgain();
-  }
+  };
 
   private spendHold(): void {
-    if (this.hold === null) return;
-    this.talkKeyDown = false;
+    this.talking = false;
     this.clearHold();
+  }
+
+  private heardNothing(): void {
+    this.tone(440, 2);
+    if (this.lastStart === "hold") this.openTurn("", "none");
   }
 
   private async acceptWorker(event: VoiceWorkerEvent): Promise<void> {
@@ -630,13 +673,13 @@ export class VoiceSession {
         addVoiceCount("nearWakes");
         return;
       case "no_speech":
-        this.spendHold();
+        if (this.hold !== null) this.spendHold();
         if (this.lastStart === "wake") addVoiceCount("noCommand");
-        this.tone(440, 2);
+        this.heardNothing();
         this.listenAgain();
         return;
       case "captured":
-        this.spendHold();
+        if (this.hold !== null) this.spendHold();
         this.tone(660);
         await this.transcribe(event.pcm);
         return;
@@ -661,6 +704,7 @@ export class VoiceSession {
     );
     if (generation !== this.generation) return;
     if (result.kind === "refused") {
+      this.openTurn("", "none");
       this.speak(this.sentences.refusal[result.code]);
       if (result.code === "voice_disabled") {
         this.shutDown();
@@ -671,7 +715,7 @@ export class VoiceSession {
       const command = readVoiceCommand(result.text, transport.names);
       addVoiceHeard(result.heard, command.kind !== "empty");
       if (command.kind === "empty") {
-        this.tone(440, 2);
+        this.heardNothing();
       } else {
         const phrases = this.takesSpokenApprovals()
           ? [...this.approvals.values()].map((approval) => approval.phrase)
@@ -680,13 +724,21 @@ export class VoiceSession {
           command.kind !== "stop" &&
           isVoiceConfirmationAttempt(command.text, phrases)
         ) {
+          this.openTurn(command.text, "asked");
           const sentence = await this.confirmSpoken(command.text, result.heard);
           if (generation !== this.generation) return;
           this.speak(sentence);
         } else {
-          const sentence =
-            (await this.runShort(command)) ??
-            (await this.sink(command, result.heard));
+          this.openTurn(
+            command.kind === "stop" ? result.text : command.text,
+            "none",
+          );
+          this.holdAnnouncements();
+          let sentence = await this.runShort(command);
+          if (sentence === null) {
+            this.releaseAnnouncements();
+            sentence = await this.sink(command, result.heard);
+          }
           if (generation !== this.generation) return;
           if (sentence !== null) this.speak(sentence);
         }
@@ -709,6 +761,7 @@ export class VoiceSession {
 
   speak(sentence: string): void {
     if (this.stream !== null) this.cancelSpeech();
+    this.changeTurn({ said: sentence });
     this.utter(sentence);
     this.releaseAnnouncements();
   }
@@ -721,11 +774,15 @@ export class VoiceSession {
       this.current.kind === "transcribing"
     )
       return false;
+    this.changeTurn({
+      said: `${this.lastTurn?.said ?? ""} ${sentence}`.trim(),
+    });
     this.utter(sentence);
     return true;
   }
 
-  finishSpeech(sentence: string): void {
+  finishSpeech(sentence: string, whole: string): void {
+    this.changeTurn({ said: whole });
     this.utter(sentence);
     this.releaseAnnouncements();
   }

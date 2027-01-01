@@ -448,7 +448,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/kitchen
 
-- Folders: 41
+- Folders: 42
   - `apps/portal/src/espresso/`
   - `areas/kitchen/server/`
   - `areas/kitchen/server/actors/`
@@ -470,6 +470,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/kitchen/ui/features/`
   - `areas/kitchen/ui/features/bakes/`
   - `areas/kitchen/ui/features/costs/`
+  - `areas/kitchen/ui/features/kitchen-screens/`
   - `areas/kitchen/ui/features/production-run/`
   - `areas/kitchen/ui/features/production-run/cafe-shift/`
   - `areas/kitchen/ui/features/production-run/financier-bake/`
@@ -555,7 +556,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## surfaces/portal
 
-- Folders: 19
+- Folders: 20
   - `apps/portal/src/`
   - `apps/portal/src/demo/`
   - `apps/portal/src/demo/generate/`
@@ -571,6 +572,7 @@ import each of its files. A module with no line for one of these has none.
   - `surfaces/portal/ui/features/chat/`
   - `surfaces/portal/ui/features/integrations/`
   - `surfaces/portal/ui/features/kitchen-mode/`
+  - `surfaces/portal/ui/features/kitchen-screen/`
   - `surfaces/portal/ui/features/operation-decisions/`
   - `surfaces/portal/ui/google-drive/`
   - `surfaces/portal/ui/pages/`

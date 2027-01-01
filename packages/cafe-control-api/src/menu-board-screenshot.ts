@@ -1,6 +1,7 @@
 import type {
   MenuBoardElement,
   MenuBoardLayout,
+  MenuBoardPage,
   MenuBoardStyle,
 } from "@kiji-kinetics/menu-board-crdt/board";
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
@@ -28,8 +29,11 @@ export type MenuBoardScreenshotInput = Readonly<{
     title: string;
     layout: MenuBoardLayout;
     style: MenuBoardStyle;
+    pages?: readonly MenuBoardPage[];
     elements: readonly MenuBoardElement[];
   }>;
+  pageId?: string;
+  sectionId?: string;
   menu: MenuDraftSnapshot;
   facts: MenuScreenFacts | null;
   languages: readonly MenuLanguage[];

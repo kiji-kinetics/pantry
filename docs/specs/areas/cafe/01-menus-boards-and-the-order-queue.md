@@ -96,7 +96,8 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   makes it all day, and a value sets a `schedule` (an IANA time zone and slots of days
   and times). Outside the slots, the guest read of the menu leaves the menu out, so the
   order page has no menu, and checkout refuses its lines (`checkout.menu`). A board whose
-  facts hold no menu entry says "Not serving now", except a `pickup_board`.
+  facts hold no menu entry says "Not serving now", except a pickup board (`pickup_board`,
+  `portrait_pickup`).
 
 ### Boards
 
@@ -108,16 +109,19 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   could not be published". The permission prompts of an agent still say "the shared menu
   draft".
 - A board is a shared Yjs document (`@kiji-kinetics/menu-board-crdt`) in its own room. It
-  holds the title, the layout, the style tokens and at most 48 elements. It never holds a
-  price, a tax, stock, availability or order state.
+  holds the title, the layout, the style tokens, 1 to 8 pages and at most 48 elements on
+  each page (see "Pages and tap targets"). It never holds a price, a tax, stock,
+  availability or order state.
 - Layouts: `three_columns`, `two_columns`, `pickup_board` (landscape TV),
   `portrait_list`, `portrait_pickup` (portrait TV), `tablet_two_columns`, and the free
   canvas `canvas_landscape`, `canvas_portrait` and `canvas_tablet`. The board sizes are
   1600 × 900, 720 × 1280 and 1200 × 900 board units.
 - Element kinds: `heading`, `section`, `featured` (the editor calls it "Product"),
-  `order_qr`, `pickup_codes`, `text`, `image` and `stack`. A section lists the items of a
-  menu section. A product binds one menu item, in the look `card`, `row`, `tile` or
-  `price`. An image names a `mediaId` of the shop's library, with `cover` or `contain`. It can
+  `order_qr`, `pickup_codes`, `text`, `image`, `stack`, `contents` ("Page bar") and
+  `strip` ("Sliding menu"). A section lists the items of a
+  menu section. A product binds one menu item, in the look `card`, `row`, `tile`,
+  `price` or `story` ("Photo panel"). See "The two tablet designs" for `contents`,
+  `strip` and `story`. An image names a `mediaId` of the shop's library, with `cover` or `contain`. It can
   have an `opacity` (10 to 100 per cent) and a corner `radius` (0 to 400 board units); an
   image without them hides what is under it and has square corners.
 - Each property is a separate key. A placement is one atomic value: a frame and an
@@ -127,11 +131,11 @@ orders through the order queue and mark items "sold out today" on one Portal pag
 - An element whose frame or stack is gone goes to the unplaced list. A board with an
   unplaced element cannot be published (`menu_board_unplaced`).
 - Style tokens: `background`, `surface`, `ink` and `accent` (`#rrggbb`), `fontDisplay`
-  and `fontBody` (`serif`, `sans`, `rounded`, `mono`), `typeBase` (12 to 32), `typeRatio`
+  and `fontBody` (`serif`, `sans`, `rounded`, `mono`, `condensed`), `typeBase` (12 to 32), `typeRatio`
   (1.125 to 1.5) and `itemRow`. The presets are Paper (the default look: the cream
   ground of the Kiji palette, near-black text, sage cards and a forest green accent),
   Forest (a bottle green ground with cream text and a gold accent), Studio, Linen,
-  Gallery, Newsprint, White and Night market. A board with no token has the default look, and a
+  Gallery, Newsprint, White, Night market, Journal and Slip. A board with no token has the default look, and a
   token that a board does not set has its Paper value (`MENU_BOARD_DEFAULT_STYLE`). The
   renderer sets each colour of a board as a CSS variable, also for the default look; the
   style sheet holds no colour of a board. The contrast warning below 4.5 : 1 does not stop
@@ -140,20 +144,37 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   section in the display font over a thin line in the accent colour, and the price in
   the accent colour. `line`, `stacked` and `price_first` have a dotted rule under each
   item.
+- A pickup board (`pickup_board`, `portrait_pickup`) is two halves. The frame `column_2`
+  is one block of colour to the edges of the screen, at the right on a landscape TV and
+  at the bottom on a portrait TV. The template puts the ready codes there. On a light
+  ground the block has the accent colour and its text has the ground colour. On a dark
+  ground, or when the accent is below 4.5 : 1 on the ground, the block has the card
+  colour, and its codes have the accent colour (the text colour, when the accent is below
+  4.5 : 1 on the card). An element in the block takes these colours. A `pickup_codes`
+  element on a free canvas with the stage `ready` is a card in the same colours.
+- A `pickup_codes` element shows its title in the display font, one line of help
+  ("Please collect at the counter." for `ready`, "We are making these orders now." for
+  `preparing`) and its codes. With no code it shows one sentence in the place of both
+  ("No order is ready yet.", "No order is in the kitchen."). The sentences are in the
+  language of the board, English or Japanese. A list that does not fit its box takes
+  smaller codes, in steps down to 40 per cent. Measured on the two pickup layouts: 60
+  codes in preparation and 32 ready codes show whole.
 - Item rows: `line`, `leader`, `stacked`, `price_first`, `tiles`, `poster`, `catalogue`,
-  `gallery`, `thumbnail`, `round` and `compact`. The board sets the default with
+  `gallery`, `thumbnail`, `round`, `compact` and `journal`. The board sets the default with
   `itemRow`, and a section can set its own `row`. `poster`, `catalogue`, `gallery` and
   `round` put each item's photo first: `poster` on a white card with a strip for the
   name and the price, `catalogue` whole on the ground over a thin rule with a number, the
-  name and the description, `gallery` on the ground, and `round` in a circle with the
-  price after the name. `gallery` and `round` set the section's name at the left when each
+  name and the description, `gallery` on the ground, and `round` in a square
+  with rounded corners and the price after the name (the value keeps its old name).
+  No photo of a menu is a circle, because a circle cuts a product that is off centre:
+  `round`, `thumbnail` and Slip share the corner `--board-photo-corner`. `gallery` and `round` set the section's name at the left when each
   band is wider than 900 units and has the whole width for itself, else above the photos.
   All bands of a board with the same item row share one grid (`menuBoardBandGrid`): the
   cell that gives the largest photos, and as many rows as the box of a band holds. So the
   photos of all bands have one size and line up, and a band with fewer items keeps empty
   cells. A name breaks in lines; no name and no description ends in "…". An item with no
   photo keeps a blank place.
-  `thumbnail` puts a small round photo before the name and the description, under the
+  `thumbnail` puts a small square photo before the name and the description, under the
   section's name in condensed capitals between two rules; an item with no photo keeps
   its name in line. `compact` lists the name, the price and the description in columns.
   The board's `itemRow` is also on the board as `data-item-row`, so that a design can
@@ -180,8 +201,9 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   not when an element moves. One measurement of 24 items takes about 60 ms in Chrome on a
   Mac.
 - A new board starts from one of `template`, `blank`, `poster`, `catalogue`, `gallery`,
-  `price_list`, `leaflet` and `night_market` (`MENU_BOARD_STARTS`). Each start other than
-  `template` needs a `canvas_*` layout, else 422 `menu_board_invalid`. The template and
+  `price_list`, `leaflet`, `night_market`, `journal` and `slip` (`MENU_BOARD_STARTS`).
+  Each start other than `template` needs a `canvas_*` layout, and `journal` and `slip`
+  need `canvas_tablet`, else 422 `menu_board_start_unfit`. The template and
   the designs fill the board from the menu draft. The heading of a start has the title of
   the board and no small line above it: a person or Sous Chef writes one in the editor.
   Each designed menu shows the heading
@@ -196,11 +218,12 @@ orders through the order queue and mark items "sold out today" on one Portal pag
     order allows. The height of a section follows its number of items. A long menu takes
     more columns, each at least 290 units wide, and shows no photos when it is still too
     long.
-  - Leaflet: the first half of the sections in bands of round photos, and the others as
+  - Leaflet: the first half of the sections in bands of square photos, and the others as
     `compact` lists: in a column at the right of a landscape or tablet board, or side by
     side at the foot of a portrait board. A menu with too many items for photos has
     `compact` lists only.
   - Night market: the order codes and the QR code.
+  - Journal and Slip: see "The two tablet designs".
 
   The start `template` sets the sections in columns in the same way. A menu with more than
   14 items for each list column takes the side column too: the board then has no featured
@@ -216,7 +239,7 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   row of each start. A row with a photo for each item needs more room: in `thumbnail`, a
   fixed layout shows 24 items whole and cuts 48 off, and `three_columns` cuts 24 off.
 
-  The Portal start screen makes only landscape boards.
+  The Portal start screen makes landscape boards, and tablet boards for Journal and Slip.
 
 - The Portal start screen asks **How do customers order in your shop?** A shop floor
   draws the four places where a customer meets the menu, each device with the menu
@@ -230,7 +253,7 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   at its corner. A press on the place's action opens its step, which shows the device
   of the place alone beside what the person does:
   - **Menu screen**: the styles of a new board, Poster, Catalogue, Gallery, Price list,
-    Leaflet, Night market and the plain `pickup_board` layout (**Pickup codes**). The
+    Leaflet, Journal, Slip, Night market and the plain `pickup_board` layout (**Pickup codes**). The
     device and each style row draw the board that the choice makes, with the typed name,
     the menu draft and the live prices, from the same template as the server. **Start from a
     blank canvas** stays as one choice. The screen does not offer the `template` start
@@ -247,6 +270,95 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   new tool for a step that makes no board: `google_profile_read` gives the order page
   address (`orderPageUrl`), and its description names kiosk mode.
 
+### Pages and tap targets
+
+A board with pages is a menu that a guest moves through on a tablet (Plan 230 phase 1).
+It shows the menu, and it takes no order: the order kiosk and the table tablet of the
+start screen have no board, and they open the QR order page in kiosk mode.
+
+- A board has 1 to 8 pages (`MENU_BOARD_PAGE_LIMIT`). A page has an id and a title for
+  people, and the pages have an order. Each page uses the layout, the style and the
+  screen shape of the board.
+- An element is on one page (`pageId`). The page that each board starts with is the root
+  page, with the fixed id `page_root` (`MENU_BOARD_ROOT_PAGE_ID`). An element that names
+  no page is on the root page, also when another page is the first one: the page of an
+  element never depends on the order of the pages. So a board from before the pages is
+  a board of one page, and it needs no migration: its one page is the root page with no
+  title, and its draft holds no page data. When a board has page data, each new element
+  names its page: the editor, the agent and the document itself write the key. When
+  the root page is removed, an element that names no page is on the unplaced list.
+- The rules of a board are the rules of each page: an element is placed in a frame of
+  the layout or on the canvas of its page, a stack and its elements are on one page, and
+  a page holds at most 48 elements (`MENU_BOARD_ELEMENT_LIMIT`). An element whose page
+  is gone is on the unplaced list, as an element whose frame is gone.
+- The whole board holds at most 88 elements (`MENU_BOARD_BOARD_ELEMENT_LIMIT`). A full
+  element is a heading with three texts of 280 Japanese characters, a page and a tap
+  target: 2,780 bytes of the stored state (measured on 31 December 2026). 88 of them and
+  8 pages with full titles are 252,562 bytes, under the state limit of 262,144 bytes
+  (256 KiB). A translation of each full text adds up to 2,900 bytes for an element: the
+  state limit then refuses the change, as it does for a board of one page.
+- An element can have a tap target (`tap`). One kind exists: `{ kind: "page", pageId }`,
+  a page of the same board. A later kind, such as the detail page of an item or the
+  order page, joins it with its own `kind`. The parsers refuse each other kind and each
+  other key. A release and a picture with a tap target or a `pageId` that names no page
+  of their page list do not parse. In a draft, a tap target whose page is gone opens
+  nothing, and no reader gets it.
+- A removed page takes its elements and each tap target that names it, in one change.
+  The undo of that change brings the page, the elements and the tap targets back. A
+  board keeps one page.
+- The renderer (`board-view.tsx`) draws one page: the page that the caller names, or
+  else the first page. When the caller gives a tap handler, an element with a tap target
+  gets a button over it (`board-tap.tsx`): it takes the keyboard focus, its name is
+  "Open" and the title of the page ("Open page 2" for a page with no title), and its
+  touch area is 44 CSS pixels or more on each side on each screen size, also for an
+  element in a stack: the button of a canvas element stands beside the element, so
+  nothing cuts it off. Two things limit the area: the edge of the board (and, in a fixed
+  layout, the edge of the column, with 12 units more), and an element in front of it.
+  With no handler the element is inert: the editor, the gallery and the screenshot give
+  none.
+- The start `journal` makes a board with pages. No other start does.
+
+### The two tablet designs
+
+The owner chose Journal and Slip from four concepts on 31 December 2026. Both are for a
+tablet that a guest touches, and both are made of parts that work on each free canvas
+board.
+
+- **Journal**: a page for each menu section that has items. A page shows the name of the
+  section very large, a quiet list, and one tall panel with a large photo. More than 8
+  sections share pages, in menu order, so that the pages are as even as the order allows.
+  The page of a board has no title of its own: its name is the name of its sections
+  (`menuBoardPageName`), so a new section name reaches the page bar.
+  - The item row `journal` sets the name of the section above the list. The first such
+    section of a page also shows the title of the board and the place of the page
+    ("02 / 05"). A list has one column up to 5 items, two up to 14, and three above
+    (`journalColumns`). Up to 3 items show their descriptions, and
+    the panel beside the one list of a page then does not repeat it.
+  - The look `story` is the panel. It shows the item of the page that a guest taps. With
+    no tap it shows its own item, and when that item is not served, the first item of
+    the page. An item with no photo keeps the panel, with its words at the top.
+- **Slip**: the whole menu side by side in one strip that a guest slides (`strip`). Each
+  section stands behind its name in tall capitals. A section holds up to 8 items in a
+  column, with small square photos. One item alone gets a large photo. The end of the
+  strip has the QR code of the order page, with the title and the detail of the element.
+  A section with no item that is served is not in the strip.
+- `contents` is the bar of the names. On a board with a `strip` it shows the sections:
+  a tap slides the strip to one, and the bar follows the strip. On each other board it
+  shows the pages, and a tap opens one. The bar is not a tap target of the document, so
+  a new page needs no new target.
+- The tapped item and the place of the strip are state of the player, as the page is.
+  After 60 s with no touch the player shows the first page, its first item and the start
+  of the strip.
+- In the editor, a click selects and nothing opens. The drawer of a strip has a button for
+  each section, to look at that part of the strip.
+- The picture of `menu_board_screenshot` shows the start of a strip. `sectionId` moves
+  the strip to that section. The fault report covers the whole strip: a part that the
+  strip can slide to is not cut off (`data-scrolls`).
+- An older player knows none of these parts. A feed read with no pages header gets
+  `menuBoardPlainContent`: a `strip` becomes its sections in up to 3 columns, `contents`
+  becomes its text or nothing, a `story` becomes a `card`, the row `journal` becomes
+  `stacked`, and `condensed` becomes `sans`.
+
 ### The board editor
 
 Menu Designer and the Devices touchscreen designer share the geometry, resize
@@ -255,6 +367,18 @@ handles, guides and rulers in `foundation/ui/canvas-geometry.ts` and
 for pan, zoom and fit. Café supplies menu bounds and owns the board
 document, collaboration and publication.
 
+- A page strip under the canvas (`board-pages.tsx`) shows the pages. A person selects a
+  page, adds one, names it, moves it one place earlier or later, and removes it. The
+  editor shows and edits one page: a new element goes on that page. A removal of a page
+  with elements asks a second time in place and names the number of elements; the
+  person's undo brings the page and its elements back. The undo of a new page removes
+  the page only while it is empty and no tap target names it: when another person or
+  the agent uses the page, that step does nothing, and the editor says "Undo kept the
+  page" in one line. With more than one page, the
+  drawer of an element has **Page**, which moves the element (a stack with its
+  elements), and **On tap**: Nothing, or one of the pages. A layout is for the whole
+  board. On a change from a fixed layout to the free canvas, the elements of the other
+  pages get places in a list, because the browser drew only the page that shows.
 - On the free canvas, a person selects, moves and resizes elements. Edges and centres snap
   to other elements and to the board, else to an 8-unit grid. Alt stops the snap, Shift
   keeps the ratio, and the arrow keys nudge by 1 (10 with Shift).
@@ -320,17 +444,31 @@ document, collaboration and publication.
   `menu_board.publish` (FND-12). When an agent asks, the gate first draws the draft in a
   browser as each screen of the board shows it: with the languages of its screens (at
   most three different sets; the language of the menu when no screen plays the board)
-  and with the live prices (`menu-board-draft-look.ts`). A draft that cuts text off gets
+  and with the live prices (`menu-board-draft-look.ts`). The gate draws each page of a
+  board with pages: a board of 8 pages on screens with three language sets takes 24
+  pictures. The bounds: at most three pictures at one time (`LOOKS_AT_ONE_TIME`), each
+  picture gets only the elements and the images of its page, one picture has 15 s, and
+  the check starts no picture after 45 s (`CHECK_DEADLINE_MS`), so it ends within 60 s.
+  A page whose picture failed or did not start has no verdict, and the cut text of each
+  other page still counts: the refusal and the card name the number of such pages
+  (`pagesNotChecked`, "Pages that the check did not draw"). The cut texts are the sum of
+  each page's worst screen. A draft that cuts text off gets
   `menu_board_text_cut_off` (422) with the IDs of the elements and the number of texts,
   and nobody gets a card: the agent corrects the draft first. With `publishCutText` the
   card names the number of cut texts, and the person decides. A press in the board
   editor has no such check, because the person has the board in front of them. If the
-  browser gives no answer, the publication goes on without the check. The release
-  freezes the title, the layout, the style, the elements and the menu copy that they
-  name, with a SHA-256 digest of its canonical JSON. When the same person repeats the
+  browser gives no picture at all, the publication goes on without the check. The release
+  freezes the title, the layout, the style, the pages, the elements and the menu copy that
+  they name, with a SHA-256 digest of its canonical JSON. A board of one page gives a
+  release with no page data, as before the pages: no `pages`, no `pageId` and no `tap`,
+  also when its page has a title or an element has a tap target to that page. A board
+  with more pages gives `pages` (each id and title, in order); an element of the root
+  page names no page. A release from before the pages has no page data, and each reader
+  reads it as a board of one page. When the same person repeats the
   publish of the same document and release revision, the answer is the release again. A repeat by another member gets `menu_board_release_conflict`. A stale draft
   gets `menu_board_changed`, and a stale release revision `menu_board_release_conflict`
-  (409). An empty board gets `menu_board_empty` (422). A product or section element that
+  (409). An empty board gets `menu_board_empty` (422), and so does a board with an empty
+  page: a guest who opens it sees nothing. A product or section element that
   names a menu item or section that is gone gets `menu_board_binding_missing` (422, with
   the `elementIds`). If the media address is not available, the publish gets
   `menu_board_media_unavailable` (503).
@@ -385,6 +523,23 @@ document, collaboration and publication.
    that copy and says that the prices and the sold-out marks are not verified.
 5. A removed screen's token stops at once. Its socket closes with 4403, and the TV goes
    back to a new code.
+6. A board with pages: the player shows the first page. A tap on an element with a tap
+   target opens its page. After 60 s with no touch and no key (`FIRST_PAGE_AFTER_MS`),
+   the player shows the first page again. The page is the player's own state: it reads
+   no route for it, saves nothing and sets no timer on the first page. A new release
+   keeps the page that a guest reads when the release still has that page, else the
+   player shows the first page.
+7. A player that draws pages sends the header `x-pantry-screen-pages: 1` with its feed
+   read (`MENU_SCREEN_PAGES_HEADER`). A feed read with no such header gets the first
+   page alone, as a board of one page with no tap target
+   (`menuBoardPlainRelease`), with the digest of the whole release. The reason: the
+   player of a TV stays open for days, and the service worker (`tv-sw.js`) starts the
+   kept player when the TV has no network. A player from before the pages refuses a
+   feed with a key that it does not know: it would keep its saved copy and say "not
+   verified" until a person reloads it. With the header rule it shows the first page,
+   and a board of one page is not affected at all. A player with pages reads a feed that
+   an older player saved in `localStorage`. An older player that finds a saved feed with
+   pages drops it and reads the feed again.
 
 The Screens sheet lists each screen with its board, the last time that it was seen and an
 open socket. It reads the list every 15 s. While a screen's socket is open, the list shows
@@ -810,9 +965,25 @@ to 20 changes, each with a kind and the fields of its kind. Either each change i
 or none: the answer names the change that the board refused, by its place in the list.
 The answer holds the id of the edit and the id of the element of each change, and no
 text of the board. `menu_board.edit_undo` takes the whole call back from its record
-(FND-10): each later change of a person stays. The kinds are the 15 kinds of an edit
-(from `rename_board` and `set_text` to `set_image_style` and `set_layer`) and the 4 kinds
-of a stack (`stack_elements`, `set_stack`, `move_in_stack`, `unstack`).
+(FND-10): each later change of a person stays. The kinds are the 16 kinds of an edit
+(from `rename_board` and `set_text` to `set_image_style` and `set_layer`), the 4 kinds
+of a stack (`stack_elements`, `set_stack`, `move_in_stack`, `unstack`) and the 7 kinds
+of the pages (`menu-board-pages.ts`): `add_page`, `rename_page`, `move_page`,
+`remove_page`, `move_to_page`, `set_tap_target` and `clear_tap_target`. Each add
+(`add_text`, `add_item`, `add_image`, `add_part`) takes a `pageId`, the page of its new element;
+with none, the element is on the root page. So a full page does not stop an add on
+another page. `add_part` adds a `section` (`itemId` names the menu section), an
+`order_qr`, a `contents` or a `strip`: so Sous Chef makes a whole page of a Journal. A
+part with a menu section that does not exist gets `menu_board_edit_invalid`. The answer
+also holds `pages`, the id of the page of each change of a
+page. In one call, `new:<n>` names the record of an earlier change of the list: as
+`pageId` the page that `add_page` made, and as `elementId` the element of that change.
+So one call adds a page, fills it and links it, and one undo takes all of it back. The
+id of a new page comes from the call and the place of its change: the same call a
+second time (the same key) makes no page, and a new call makes a new page, also with
+the same title. An element on such a new page takes its id from that page too. A page that the board does not have gets
+`menu_board_page_missing` (409). A ninth page, the removal of the last page, and an
+element of a stack that moves alone get `menu_board_edit_invalid` (422).
 
 Four reads (`areas/cafe/server/reads/`, FND-12) give what the pages show:
 `shop_hours.read` gives the shop hours to each member. `roster.read` gives the roster of
@@ -829,11 +1000,11 @@ or restore a person.
 | `menu_draft_edit`              | `commerce.menu_draft.edit`        | Operation | The changes of one request, as a list of 1 to 20: `rename_menu`, `add_section`, `add_item`, `rename_item`, `describe_item`, `move_item`, `remove_item`, and the option operations `add_option_group`, `edit_option_group`, `remove_option_group`, `add_option`, `edit_option`, `remove_option`, `set_item_option_groups`, `set_option_stock` (the whole stock effect, with each quantity as a decimal text in the item's unit). Level 1: the answer names the edit and each new record, and `menu_draft_edit_undo` takes the call back |
 | `menu_draft_edit_undo`         | `commerce.menu_draft.edit`        | Operation | Takes back one call of `menu_draft_edit` by its id, with each change of its list: it removes what the call added and puts back what it replaced or removed. Each later change of a person stays. The answer names a new edit, so a second call makes the first change again. Level 1                                                                                                                                                                                                                                                   |
 | `cafe_menu_publish`            | `commerce.menu_draft.edit`        | Operation | Publishes a draft revision. An operator asks, and an owner or an admin decides it on a card that names each new item, each item that leaves and each option price change. Level 3                                                                                                                                                                                                                                                                                                                                                      |
-| `menu_board_read`              | `commerce.menu_draft.read`        | Read      | Boards, `canvasRects`, comments, the newest 20 versions, releases, screen counts, archived boards, images, and every menu item with its live price, `wasPrice` and availability; each board's `texts` with their translation states (Plan 103)                                                                                                                                                                                                                                                                                         |
-| `menu_board_screenshot`        | `commerce.menu_draft.read`        | Read      | A picture of the draft of one board, as a screen shows it, and the faults that the page measured. Only the model calls it: a script cannot look at a picture                                                                                                                                                                                                                                                                                                                                                                           |
+| `menu_board_read`              | `commerce.menu_draft.read`        | Read      | Boards, their `pages`, each element's `pageId` (on a board with more than one page) and `tap`, `canvasRects`, comments, the newest 20 versions, releases, screen counts, archived boards, images, and every menu item with its live price, `wasPrice` and availability; each board's `texts` with their translation states (Plan 103)                                                                                                                                                                                                                                       |
+| `menu_board_screenshot`        | `commerce.menu_draft.read`        | Read      | A picture of the draft of one board, as a screen shows it, and the faults that the page measured. With `pageId`, the picture shows that page, else the first page. With `sectionId`, a strip shows that section. Only the model calls it: a script cannot look at a picture                                                                                                                                                                                                                                                                                                          |
 | `menu_translation_write`       | `commerce.menu_draft.edit`        | Operation | Up to 200 translations of the texts of the menu in one change, with `option_group_name` and `option_name` targets (an option's id is `groupId/optionId`); never a source text. Level 1: `menu_draft_edit_undo` takes the call back                                                                                                                                                                                                                                                                                                     |
 | `menu_board_translation_write` | `commerce.menu_draft.edit`        | Operation | Up to 200 translations of the texts of one board in one change: each names an element and a text prop; never a source text. Level 1: `menu_board_edit_undo` takes the call back                                                                                                                                                                                                                                                                                                                                                        |
-| `menu_board_edit`              | `commerce.menu_draft.edit`        | Operation | The changes of one request in one board's draft, as a list of 1 to 20: the 15 kinds from `rename_board` and `set_text` to `set_image_style` and `set_layer`, and the stack kinds `stack_elements` (2 to 12), `set_stack`, `move_in_stack` and `unstack`. Either each change is made, or none. The answer names the edit and the element of each change. Level 1                                                                                                                                                                        |
+| `menu_board_edit`              | `commerce.menu_draft.edit`        | Operation | The changes of one request in one board's draft, as a list of 1 to 20: the 15 kinds from `rename_board` and `set_text` to `set_image_style` and `set_layer`, the stack kinds `stack_elements` (2 to 12), `set_stack`, `move_in_stack` and `unstack`, and the page kinds from `add_page` to `clear_tap_target`. Either each change is made, or none. The answer names the edit and the element of each change. Level 1                                                                                                                  |
 | `menu_board_edit_undo`         | `commerce.menu_draft.edit`        | Operation | Takes back one call of `menu_board_edit` by its id, with each change of its list. Each later change of a person stays. Level 1                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `menu_board_comment_add`       | `commerce.menu_draft.edit`        | Operation | A comment on an element, or a reply to a thread. Level 1: `menu_board_comment_delete` takes it away                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `menu_board_comment_resolve`   | `commerce.menu_draft.edit`        | Operation | Resolves a thread, or opens it again. Level 1: the other state is the undo                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -916,8 +1087,8 @@ what is wrong and to look again, before it says that the menu is ready.
 - Each font choice names its fonts in one place (`board-view.css`): a Latin font, then a
   Japanese font, which also holds the signs that the Latin font lacks. `serif` is Fraunces
   and Noto Serif JP, `sans` is Inter and Noto Sans JP, `rounded` is Zen Maru Gothic and
-  Noto Sans JP, `mono` is JetBrains Mono and Noto Sans JP, and the condensed capitals of a
-  price list are Roboto Condensed and Noto Sans JP. The fonts of the device come after
+  Noto Sans JP, `mono` is JetBrains Mono and Noto Sans JP, and `condensed` is Roboto
+  Condensed and Noto Sans JP, as the condensed capitals of a price list are. The fonts of the device come after
   them: a text shows in one of them while its font loads (`font-display: swap`), and when
   the Portal gave no font.
 - A board with 24 items loads 40 to 120 KB of fonts in English, and 250 to 550 KB in
@@ -964,10 +1135,17 @@ checks of its page, and it writes nothing: a read starts no menu draft and pairs
 ## Contracts
 
 - Packages: `@kiji-kinetics/menu-draft-crdt` (`menu_draft_crdt.v2`),
-  `@kiji-kinetics/menu-board-crdt` (`menu_board_crdt.v1`, with `board.ts` and
+  `@kiji-kinetics/menu-board-crdt` (`menu_board_crdt.v1`, with `board.ts`, `pages.ts` and
   `protocol.ts`), and `@kiji-kinetics/cafe-control-api` (`menu-boards.ts`: releases,
   summaries, the feed, facts, pairing shapes and the parsers). The order queue, sold-out,
   pickup, comment and version shapes are in `@kiji-kinetics/control-api`.
+- The pages are a fourth root of the board document, `pages`, beside `board`, `elements`
+  and `style`: one map for each page, with its title and its ordering key. An element
+  names its page with the key `page` and its tap target with the key `tap`. The schema
+  name stays `menu_board_crdt.v1`, and the `menu_board` table and each stored state stay
+  as they are: a state with no page data is a valid board of one page. A board editor
+  that a browser loaded before the pages stops with `invalid_document_shape` on a
+  board that gets page data, until the person reloads the page.
 - `OrganisationDO` (`workers/platform/src/actors/organisation.ts`) holds the rooms
   through `cafe-collaboration-rooms.ts`. Its SQLite tables:
 
@@ -1021,7 +1199,7 @@ Screen routes (`control/routes/menu-screens.ts`), with no Portal session:
 | ------------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `POST /v1/screens/pairings`                      | None                                                          | A new code: 429 `menu_screen_pairing_limit` or `menu_screen_pairing_busy` |
 | `GET /v1/screens/pairings/:pairingId`            | The pairing secret                                            | `waiting`, or `paired` with the token                                     |
-| `GET /v1/screens/feed`                           | The token                                                     | The screen, the newest release and the facts                              |
+| `GET /v1/screens/feed`                           | The token; `x-pantry-screen-pages: 1` for the pages           | The screen, the newest release and the facts                              |
 | `GET /v1/screens/pickup`                         | The token                                                     | The pickup codes                                                          |
 | `GET /v1/screens/socket`                         | The token, as the second subprotocol after `pantry-screen.v1` | The signal socket                                                         |
 | `GET /v1/screens/media/:organisationId/:mediaId` | None                                                          | A published board's image                                                 |
@@ -1055,7 +1233,7 @@ from the screen and types it on the Screens page, so no chat and no agent gets a
 | Archive or restore a board                                    | No     | No       | Yes              | `menu_board_archive`, on a card, if the person is an admin or owner                                        |
 | Add a library image                                           | No     | Yes      | Yes              | No; `add_image` places a library image                                                                     |
 | Delete a library image                                        | No     | No       | Yes              | No                                                                                                         |
-| Move an order, mark sold out                                  | No     | Yes      | Yes              | Operators can start, mark ready or mark sold out directly. Hand-over needs confirmation.                       |
+| Move an order, mark sold out                                  | No     | Yes      | Yes              | Operators can start, mark ready or mark sold out directly. Hand-over needs confirmation.                   |
 | Pause order ahead for today, or end the pause                 | No     | Yes      | Yes              | `order_ahead_pause`, as an operator or higher                                                              |
 | Change the order-ahead settings                               | No     | No       | Yes              | `order_ahead_set`, on a card, if the person is an admin or owner                                           |
 | Read the shop hours                                           | Yes    | Yes      | Yes              | `shop_hours_read`                                                                                          |
@@ -1067,7 +1245,9 @@ from the screen and types it on the Screens page, so no chat and no agent gets a
 | Limit                                                                                                               | Value                     | Constant                                                     |
 | ------------------------------------------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------ |
 | Active boards for each Organisation                                                                                 | 12                        | `BOARD_LIMIT`                                                |
-| Elements on a board; text prop                                                                                      | 48; 280 characters        | `MENU_BOARD_ELEMENT_LIMIT`, `MENU_BOARD_TEXT_LIMIT`          |
+| Elements on a page; text prop                                                                                       | 48; 280 characters        | `MENU_BOARD_ELEMENT_LIMIT`, `MENU_BOARD_TEXT_LIMIT`          |
+| Pages of a board; elements on all pages of a board                                                                  | 8; 88                     | `MENU_BOARD_PAGE_LIMIT`, `MENU_BOARD_BOARD_ELEMENT_LIMIT`    |
+| A screen with no touch goes back to its first page                                                                  | After 60 s                | `FIRST_PAGE_AFTER_MS`                                        |
 | Menu sections, items, text                                                                                          | 20, 200, 1,000 characters | `MENU_SECTION_LIMIT`, `MENU_ITEM_LIMIT`, `MENU_TEXT_LIMIT`   |
 | Paired screens; sockets for each screen                                                                             | 40; 3                     | `SCREEN_LIMIT`, `SOCKETS_PER_SCREEN`                         |
 | Pairing code life                                                                                                   | 10 minutes                | `PAIRING_MS`                                                 |
@@ -1116,7 +1296,9 @@ in `collaboration_draft_edit`, the table of the room module (FND-10).
 - **FND-10** owns the shared draft rooms. **FND-09** owns the read of the page that prompt
   to edit uses. **FND-07** owns the flow check. **DEV-01** reads the screen list.
 - **Out of scope:** merchant websites, a vector pen, code components, several agents from
-  one request and a replay of the board history.
+  one request and a replay of the board history. Of Plan 230: a tap target to the detail
+  page of an item or to the order page, a translation of a page title, and a mark of a
+  tap target in the editor's canvas.
 
 ## Open work
 
@@ -1167,7 +1349,12 @@ in `collaboration_draft_edit`, the table of the room module (FND-10).
   `cafe-menu-roles.test.ts`,
   `order-queue.test.ts`, `kitchen-order-screen.test.ts`, `kitchen-order-signal.test.ts`,
   `chat-agent-order-queue.test.ts`, `order-queue-operation.test.ts`, `menu-draft-operation.test.ts`, `menu-board-operation.test.ts`,
-  `menu-board-publish-check.test.ts`, `order-ahead.test.ts`, `cafe-shop-hours.test.ts`,
+  `menu-board-publish-check.test.ts`, `menu-board-pages.test.ts` (three pages through the
+  operations, the check of each page, the feed for a player with and without pages, and
+  the Portal's player in a local Chrome: a tap, the keyboard and the minute with no
+  touch), `menu-board-tablet-designs.test.ts` (Journal and Slip from their starts, a page
+  that Sous Chef completes, the taps and the slide of a guest, and the form for an older
+  player), `order-ahead.test.ts`, `cafe-shop-hours.test.ts`,
   `cafe-shop-hours-order-page.test.ts`, `cafe-roster.test.ts`,
   the `pi-menu-board-*.test.ts` journeys
   (together, price, style, rows, comments, history, stacks, create, products, image,

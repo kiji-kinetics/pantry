@@ -45,6 +45,7 @@ const NOTICE: Record<ApprovalOutcome, string> = {
   expired: chatText(
     "The approval card expired with no decision. Nothing changed.",
   ),
+  undone: chatText("A person undid the change that the approval card made."),
 };
 
 const WAKE_NOTICE: Record<WatchEventKind, string> = {
@@ -81,7 +82,7 @@ export function startConversationApprovalFollowUp(
     ...followUp,
     turnKey: followUp.followUpId,
     requestId: approvalFollowUpRequestId(followUp),
-    afterRunningTurn: false,
+    afterRunningTurn: followUp.outcome === "undone",
   });
 }
 

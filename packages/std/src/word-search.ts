@@ -1,10 +1,10 @@
-type SearchedTool = Readonly<{
+type Searched = Readonly<{
   name: string;
   description: string;
   search: string | null;
 }>;
 
-export function rankTools<Tool extends SearchedTool>(
+export function rankByWords<Tool extends Searched>(
   query: string,
   tools: readonly Tool[],
   limit: number,

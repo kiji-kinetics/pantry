@@ -8,11 +8,12 @@ async (page) => {
     after,
     ...more,
   });
-  const decision = (order, title, level, minutes, facts) => ({
+  const decision = (order, title, level, minutes, facts, subject) => ({
     kind: "operation",
     id: `dec_${String(order).padStart(32, "0")}`,
     operation: `journey.step_${order}`,
     title: words(title),
+    ...(subject === undefined ? {} : { subject }),
     facts,
     level,
     digest: `digest_${order}`,
@@ -32,9 +33,30 @@ async (page) => {
   const stop = decision(4, "Stop a discount", 3, 40, [
     fact("Code", "SPRING10"),
   ]);
+  const bakeLevel = (order, id, name) =>
+    decision(
+      order,
+      "Set a counter stock level",
+      2,
+      30,
+      [
+        fact("Product", name, { before: name, written: true }),
+        fact("Counter level", words("60 pieces"), {
+          before: words("48 pieces"),
+        }),
+      ],
+      { type: "bake_level", id },
+    );
+  const financier = bakeLevel(5, "item_brown_butter", "Brown butter financier");
+  const noPicture = bakeLevel(6, "item_matcha", "Matcha financier");
 
   let waiting = [];
   let valueChanged = false;
+  let undoFails = false;
+  const undone = {
+    [discount.id]: "The discount is off.",
+    [financier.id]: "The counter level is 48 pieces now.",
+  };
   const sent = [];
   let reads = 0;
   const sockets = new Set();
@@ -49,6 +71,11 @@ async (page) => {
       contentType: "application/json",
       body: JSON.stringify(body),
     });
+  await context.route(/financier_matcha/u, (route) =>
+    route.request().resourceType() === "image"
+      ? route.abort()
+      : route.continue(),
+  );
   await context.routeWebSocket(/\/decisions\/socket$/u, (socket) => {
     sockets.add(socket);
     socket.onClose(() => sockets.delete(socket));
@@ -58,12 +85,27 @@ async (page) => {
     return json(route, { decisions: waiting });
   });
   await context.route(
-    /\/operation-decisions\/[^/]+\/(allow|refuse)$/u,
+    /\/operation-decisions\/[^/]+\/(allow|refuse|undo)$/u,
     (route) => {
       const [, id, answer] =
-        /\/operation-decisions\/([^/]+)\/(allow|refuse)$/u.exec(
+        /\/operation-decisions\/([^/]+)\/(allow|refuse|undo)$/u.exec(
           route.request().url(),
         );
+      if (answer === "undo") {
+        sent.push(`undo ${Number(id.slice(4))}`);
+        if (!undoFails)
+          return json(route, { ok: true, said: words(undone[id]) });
+        undoFails = false;
+        return json(
+          route,
+          {
+            ok: false,
+            error: "operation_undo_ended",
+            words: words("This cannot be undone here now."),
+          },
+          409,
+        );
+      }
       const { digest } = route.request().postDataJSON();
       sent.push(`${answer} ${Number(id.slice(4))} ${digest}`);
       if (valueChanged) {
@@ -85,7 +127,15 @@ async (page) => {
       return json(
         route,
         answer === "allow"
-          ? { ok: true, said: words("The discount works now.") }
+          ? {
+              ok: true,
+              said: words(
+                id === financier.id
+                  ? "The counter level is 60 pieces now."
+                  : "The discount works now.",
+              ),
+              undo: id in undone,
+            }
           : { ok: true, state: "denied" },
       );
     },
@@ -158,8 +208,8 @@ async (page) => {
     "the quiet screen shows the five tiles of Today, and no tile is a link",
   );
   check(
-    (await status()).includes("Signed in: Mei."),
-    "the top line names the signed-in member",
+    (await wall.innerText()).includes("Signed in: Mei"),
+    "the bar names the signed-in member",
   );
   await shot("1-quiet");
 
@@ -179,6 +229,10 @@ async (page) => {
   );
   check(reads > readsBefore, "the signal makes the screen read its decisions");
   check((await notes()) > notesBefore, "a new decision sounds");
+  check(
+    (await wall.locator(".kitchen-mode-photo").count()) === 0,
+    "a decision that names no product shows no photo",
+  );
   await shot("2-decision");
 
   await button("Change it").click();
@@ -192,7 +246,33 @@ async (page) => {
       (await wall.innerText()).includes("Mei approved it at"),
     "the outcome says the sentence of the change and who approved it",
   );
+  check(
+    await button("Undo").isDisabled(),
+    "Undo takes no tap at first, so a double tap does not undo the change",
+  );
   await shot("3-outcome");
+  undoFails = true;
+  await button("Undo").click();
+  await wall.getByText("This cannot be undone here now.").waitFor();
+  check(
+    (await headlineIs("The discount works now.")) &&
+      (await button("Undo").isEnabled()),
+    "an undo that Pantry refuses shows the reason, and the outcome stays",
+  );
+  await button("Undo").click();
+  await wall.getByText("Undone", { exact: true }).waitFor();
+  check(
+    sent.slice(1).join("|") === "undo 2|undo 2" &&
+      (await headlineIs("The discount is off.")) &&
+      (await wall.innerText()).includes("Mei took it back at"),
+    `Undo sends the undo of this card and says what stands now (${sent.join("|")})`,
+  );
+  check(
+    (await button("Undo").count()) === 0,
+    "an undone change has no second Undo",
+  );
+  await shot("9-undone");
+  sent.length = 1;
 
   await button("Next decision").click();
   await view("decision");
@@ -251,14 +331,38 @@ async (page) => {
     sent.at(-1) === "allow 3 digest_3_new",
     `the next answer names the new values (${sent.at(-1)})`,
   );
-  waiting = [board];
+  check(
+    (await button("Undo").count()) === 0,
+    "a change with no undo shows no Undo button",
+  );
+  waiting = [financier];
   signal();
   await wall.locator(".kitchen-mode-answers button").click();
   await view("decision");
+  await wall.getByText(/^Wed|^Thu|^Fri|^Sat|^Sun|^Mon|^Tue/u).waitFor();
+  const photo = wall.locator(".kitchen-mode-photo");
+  const bakeText = (await wall.innerText()).replaceAll(/\s+/gu, " ");
+  check(
+    (await photo.getAttribute("alt")) === "Brown butter financier" &&
+      (await photo.evaluate((each) => each.decode().then(() => each.width))) >
+        300,
+    "a decision about a product shows the photo of the product",
+  );
+  check(
+    bakeText.includes("Product Brown butter financier") &&
+      !bakeText.includes("It is on your own screen."),
+    "a product name of the catalogue shows on the wall",
+  );
+  check(
+    /On the counter 50 of 48 Last sold out \w{3} 11:40/u.test(bakeText),
+    `the screen adds the live counter and the last sell-out (${bakeText})`,
+  );
+  await shot("7-bake-decision");
 
   await page.setViewportSize({ width: 320, height: 690 });
   const fit = await wall.evaluate((node) => ({
     wide: node.scrollWidth > node.clientWidth,
+    tall: node.scrollHeight > node.clientHeight,
     columns: new Set(
       [...node.querySelectorAll(".kitchen-mode-answers button")].map(
         (each) => each.getBoundingClientRect().left,
@@ -266,11 +370,98 @@ async (page) => {
     ).size,
   }));
   check(
-    !fit.wide && fit.columns === 1,
-    "at 320 px the answers are one column, and nothing is cut",
+    !fit.wide && !fit.tall && fit.columns === 1,
+    "at 320 px the photo, the facts and one column of answers fit",
   );
   await shot("6-phone");
   await page.setViewportSize({ width: 1194, height: 834 });
+  waiting = [noPicture, financier];
+  await button("Change it").click();
+  await view("outcome");
+  check(
+    sent.at(-1) === "allow 5 digest_5" && (await photo.count()) === 1,
+    `the live facts are not a part of the answer, and the outcome keeps the photo (${sent.at(-1)})`,
+  );
+  await shot("8-bake-outcome");
+  await button("Undo").click();
+  await wall.getByText("Undone", { exact: true }).waitFor();
+  check(
+    sent.at(-1) === "undo 5" &&
+      (await headlineIs("The counter level is 48 pieces now.")) &&
+      (await photo.count()) === 1,
+    `Undo puts a counter level back, and the photo stays (${sent.at(-1)})`,
+  );
+  await shot("10-bake-undone");
+  await button("Next decision").click();
+  await view("decision");
+  await wall.getByText("Matcha financier").waitFor();
+  await page.waitForTimeout(500);
+  check(
+    (await photo.count()) === 0,
+    "a photo that does not load leaves no broken picture",
+  );
+
+  const beforePad = sent.length;
+  const keys = () => wall.locator(".kitchen-mode-answers kbd").allInnerTexts();
+  check((await keys()).length === 0, "with no pad, the buttons name no key");
+  waiting = [discount, soldOut];
+  signal();
+  await headlineIs("Create a discount");
+  await page.waitForTimeout(900);
+  await page.keyboard.press("PageUp");
+  await wall.getByText("Left key").waitFor();
+  check(
+    sent.length === beforePad &&
+      (await keys()).join("|") === "Left key|Right key",
+    "the first key of a pad answers nothing, and the buttons then name the keys",
+  );
+  await shot("17-pad");
+  await page.setViewportSize({ width: 320, height: 690 });
+  check(
+    await wall.evaluate((node) => node.scrollHeight <= node.clientHeight),
+    "at 320 px the names of the keys fit",
+  );
+  await page.setViewportSize({ width: 1194, height: 834 });
+  await page.keyboard.press("Shift+ArrowLeft");
+  await page.keyboard.press("PageUp");
+  await view("outcome");
+  check(
+    sent.slice(beforePad).join("|") === "allow 2 digest_2",
+    `the left key allows the decision one time (${sent.slice(beforePad).join("|")})`,
+  );
+  await page.keyboard.press("PageDown");
+  await page.keyboard.press("ArrowLeft");
+  check(
+    (await page.locator('.kitchen-mode[data-view="outcome"]').count()) === 1 &&
+      sent.length === beforePad + 1,
+    "no key undoes a change or leaves the outcome",
+  );
+  await button("Next decision").click();
+  await view("decision");
+  await page.keyboard.press("ArrowRight");
+  check(
+    sent.length === beforePad + 1,
+    "a key takes no answer for a decision that just arrived",
+  );
+  await page.waitForTimeout(900);
+  await page.keyboard.down("ArrowRight");
+  await page.keyboard.down("ArrowRight");
+  await page.keyboard.up("ArrowRight");
+  await view("quiet");
+  check(
+    sent.slice(beforePad + 1).join("|") === "refuse 1 digest_1",
+    `the right key refuses the decision, and a key that stays down answers one time (${sent.slice(beforePad + 1).join("|")})`,
+  );
+  waiting = [stop];
+  signal();
+  await view("decision");
+  await page.waitForTimeout(900);
+  await page.keyboard.press("ArrowLeft");
+  await page.waitForTimeout(300);
+  check(
+    sent.length === beforePad + 2 && (await keys()).length === 0,
+    "a key answers no level 3 decision",
+  );
 
   await button("Exit").click();
   await page.locator(".operation-card").waitFor();

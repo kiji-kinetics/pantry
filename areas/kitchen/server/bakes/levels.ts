@@ -1,20 +1,24 @@
-import type { BakeLevelChange } from "@kiji-kinetics/kitchen-control-api";
-import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
+import type {
+  BakeLevelChange,
+  ReplacedDayLevels,
+} from "@kiji-kinetics/kitchen-control-api";
 import { readAppliedWorkflowHead } from "../bakery/workflow-revisions";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { localDate } from "@kiji-kinetics/contract-schema/time-zone";
 import {
-  acceptLevelStep,
+  acceptLevelSteps,
   levelOnDate,
   weekdayOf,
   type BakePlanStep,
+  type LevelStepInput,
 } from "./plan-records";
 import {
   holdsLevel,
   isRobotLevel,
   readBakeStockLevel,
+  readBakeStockLevelsOf,
   writeBakeStockLevel,
   type BakeLevelBaker,
   type BakeStockLevel,
@@ -40,19 +44,13 @@ export type BakeLevelPlan = Readonly<{
     | Readonly<{ kind: "level"; write: BakeStockLevelWrite }>
     | Readonly<{
         kind: "day";
+        inventoryItemId: string;
         day: NonNullable<BakeLevelChange["day"]>;
         nowPieces: number;
         toPieces: number;
       }>;
   unchanged: boolean;
 }>;
-
-export type BakeStockLevelError = Readonly<{
-  code: "bake_level_invalid" | "bake_recipe_missing" | "bake_level_stale";
-  message: string;
-}>;
-
-const bakeText = BAKE_TEXTS.text;
 
 export async function planBakeLevel(
   db: OrganisationDatabase,
@@ -95,7 +93,13 @@ export async function planBakeLevel(
       ok: true,
       value: {
         current,
-        change: { kind: "day", day, nowPieces, toPieces: levelPieces },
+        change: {
+          kind: "day",
+          inventoryItemId: current.inventoryItemId,
+          day,
+          nowPieces,
+          toPieces: levelPieces,
+        },
         unchanged: nowPieces === levelPieces,
       },
     };
@@ -170,6 +174,11 @@ export async function planBakeLevel(
   return planned;
 }
 
+type WrittenBakeLevel = Readonly<{
+  level: BakeStockLevel;
+  replacedDays: ReplacedDayLevels | null;
+}>;
+
 export async function writeBakeLevel(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -177,37 +186,29 @@ export async function writeBakeLevel(
   stepId: string,
   setBy: string,
   now: number,
-): Promise<Result<BakeStockLevel, BakeLevelRefusal>> {
+): Promise<Result<WrittenBakeLevel, BakeLevelRefusal>> {
   const { current, change } = plan;
-  if (plan.unchanged && current !== null) return { ok: true, value: current };
+  if (plan.unchanged && current !== null)
+    return { ok: true, value: { level: current, replacedDays: null } };
   if (change.kind === "day") {
-    const set = await setWeekdayLevel(
+    const { inventoryItemId } = change;
+    const set = await setWeekdayLevels(
       db,
       organisationId,
-      {
-        stepId,
-        inventoryItemId: current?.inventoryItemId ?? "",
-        weekday: change.day.weekday,
-        firstDate: change.day.firstDate,
-        timeZone: change.day.timeZone,
-        fromPieces: change.day.fromPieces,
-        toPieces: change.toPieces,
-        reasonText: change.day.reasonText,
-      },
+      [{ ...change.day, stepId, inventoryItemId, toPieces: change.toPieces }],
       setBy,
       now,
     );
-    return set.ok
-      ? { ok: true, value: set.value.level }
-      : {
-          ok: false,
-          error: {
-            code:
-              set.error.code === "bake_level_stale"
-                ? "bake_level_day_stale"
-                : "bake_level_day_invalid",
-          },
-        };
+    if (!set.ok) return set;
+    const level = await readBakeStockLevel(
+      db,
+      organisationId,
+      inventoryItemId,
+      now,
+    );
+    return level === null
+      ? { ok: false, error: { code: "bake_level_missing" } }
+      : { ok: true, value: { level, replacedDays: set.value.replaced } };
   }
   const written = await writeBakeStockLevel(
     db,
@@ -225,13 +226,20 @@ export async function writeBakeLevel(
           detail: { revision: written.current?.revision ?? 0 },
         },
       }
-    : { ok: true, value: written.level };
+    : { ok: true, value: { level: written.level, replacedDays: null } };
 }
 
-export async function setWeekdayLevel(
+type WeekdayLevelRefusal = Readonly<{
+  code: Extract<
+    BakeLevelRefusal["code"],
+    "bake_level_missing" | "bake_level_day_invalid" | "bake_level_day_stale"
+  >;
+}>;
+
+export async function setWeekdayLevels(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
-  change: Readonly<{
+  changes: readonly Readonly<{
     stepId: string;
     inventoryItemId: string;
     weekday: number;
@@ -240,92 +248,56 @@ export async function setWeekdayLevel(
     fromPieces: number;
     toPieces: number;
     reasonText: string;
-  }>,
+  }>[],
   setBy: string,
   now: number,
 ): Promise<
   Result<
-    Readonly<{ step: BakePlanStep; level: BakeStockLevel }>,
-    BakeStockLevelError
+    Readonly<{
+      steps: readonly BakePlanStep[];
+      replaced: ReplacedDayLevels | null;
+    }>,
+    WeekdayLevelRefusal
   >
 > {
-  const current = await readBakeStockLevel(
+  const refused = (code: WeekdayLevelRefusal["code"]) => ({
+    ok: false as const,
+    error: { code },
+  });
+  const levels = await readBakeStockLevelsOf(
     db,
     organisationId,
-    change.inventoryItemId,
+    changes.map(({ inventoryItemId }) => inventoryItemId),
     now,
   );
-  if (current === null)
-    return {
-      ok: false,
-      error: {
-        code: "bake_level_invalid",
-        message: bakeText(
-          "The product has no level yet. Set its one level before the level of a weekday.",
-        ),
-      },
-    };
-  if (
-    weekdayOf(change.firstDate) !== change.weekday ||
-    change.firstDate < localDate(now, change.timeZone) ||
-    change.toPieces < current.piecesPerGroup
-  )
-    return {
-      ok: false,
-      error: {
-        code: "bake_level_invalid",
-        message: bakeText(
-          "The first date must be today or later and on that weekday, and a level holds at least one tray.",
-        ),
-      },
-    };
-  const written = await acceptLevelStep(
+  const inputs: LevelStepInput[] = [];
+  for (const { toPieces, reasonText, ...change } of changes) {
+    const current = levels.find(
+      ({ inventoryItemId }) => inventoryItemId === change.inventoryItemId,
+    );
+    if (current === undefined) return refused("bake_level_missing");
+    if (
+      weekdayOf(change.firstDate) !== change.weekday ||
+      change.firstDate < localDate(now, change.timeZone) ||
+      toPieces < current.piecesPerGroup
+    )
+      return refused("bake_level_day_invalid");
+    inputs.push({
+      ...change,
+      toPieces,
+      productName: current.productName,
+      basePieces: current.baseLevelPieces,
+      reason: reasonText,
+    });
+  }
+  const written = await acceptLevelSteps(
     db,
     organisationId,
-    {
-      stepId: change.stepId,
-      inventoryItemId: current.inventoryItemId,
-      productName: current.productName,
-      weekday: change.weekday,
-      fromPieces: change.fromPieces,
-      toPieces: change.toPieces,
-      basePieces: current.baseLevelPieces,
-      firstDate: change.firstDate,
-      timeZone: change.timeZone,
-      marginMinor: null,
-      reason: change.reasonText,
-    },
+    inputs,
     setBy,
     now,
   );
-  if (written.kind === "stale")
-    return {
-      ok: false,
-      error: {
-        code: "bake_level_stale",
-        message: bakeText(
-          "The level of {product} on that day is {current} now, not {from}. Read it again.",
-          {
-            product: current.productName,
-            current: written.currentPieces,
-            from: change.fromPieces,
-          },
-        ),
-      },
-    };
-  const level = await readBakeStockLevel(
-    db,
-    organisationId,
-    change.inventoryItemId,
-    now,
-  );
-  return level === null
-    ? {
-        ok: false,
-        error: {
-          code: "bake_level_stale",
-          message: bakeText("The level was removed."),
-        },
-      }
-    : { ok: true, value: { step: written.step, level } };
+  return written.kind === "stale"
+    ? refused("bake_level_day_stale")
+    : { ok: true, value: written };
 }

@@ -106,6 +106,10 @@ export const MENU_BOARD_LAYOUTS: Readonly<
 
 type MenuBoardPickupStage = "preparing" | "ready";
 
+export function isMenuBoardPickupLayout(layout: MenuBoardLayout): boolean {
+  return layout === "pickup_board" || layout === "portrait_pickup";
+}
+
 export type MenuBoardRect = Readonly<{
   x: number;
   y: number;
@@ -155,10 +159,16 @@ export type MenuBoardPlacement =
 export const MENU_BOARD_MIN_SIDE = 16;
 export const MENU_BOARD_MAX_COORDINATE = 4000;
 
+export type MenuBoardTapTarget = Readonly<{ kind: "page"; pageId: string }>;
+
+export type MenuBoardPage = Readonly<{ id: string; title: string }>;
+
 type ElementBase = Readonly<{
   id: string;
   placement: MenuBoardPlacement;
   translations?: MenuTranslations<string>;
+  pageId?: string;
+  tap?: MenuBoardTapTarget;
 }>;
 
 export type MenuBoardElementProps =
@@ -198,7 +208,9 @@ export type MenuBoardElementProps =
       gap: string;
       padding: string;
       align: MenuBoardStackAlign;
-    }>;
+    }>
+  | Readonly<{ kind: "contents"; title: string; detail: string }>
+  | Readonly<{ kind: "strip"; title: string; detail: string }>;
 
 export type MenuBoardImageFit = "cover" | "contain";
 
@@ -273,6 +285,7 @@ export type MenuBoardSnapshot = Readonly<{
   title: string;
   layout: MenuBoardLayout;
   style: MenuBoardStyle;
+  pages: readonly MenuBoardPage[];
   elements: readonly MenuBoardElement[];
   unplaced: readonly MenuBoardElement[];
 }>;
@@ -288,6 +301,8 @@ export const MENU_BOARD_TEXT_PROPS: Readonly<
   text: ["text"],
   image: ["altText"],
   stack: [],
+  contents: ["title", "detail"],
+  strip: ["title", "detail"],
 };
 
 export const MENU_BOARD_ID_PROPS: Readonly<
@@ -301,6 +316,8 @@ export const MENU_BOARD_ID_PROPS: Readonly<
   text: [],
   image: ["mediaId", "fit"],
   stack: ["direction", "gap", "padding", "align"],
+  contents: [],
+  strip: [],
 };
 
 export const MENU_BOARD_ITEM_ROWS = [
@@ -315,6 +332,7 @@ export const MENU_BOARD_ITEM_ROWS = [
   "thumbnail",
   "round",
   "compact",
+  "journal",
 ] as const;
 export type MenuBoardItemRow = (typeof MENU_BOARD_ITEM_ROWS)[number];
 
@@ -433,6 +451,8 @@ export const MENU_BOARD_OPTIONAL_PROPS: Readonly<
   text: [],
   image: ["opacity", "radius"],
   stack: [],
+  contents: [],
+  strip: [],
 };
 
 export function isMenuBoardOptionalValue(key: string, value: unknown): boolean {
@@ -443,7 +463,7 @@ export function isMenuBoardOptionalValue(key: string, value: unknown): boolean {
     (key === "radius" && isWholeText(value, 0, MENU_BOARD_IMAGE_RADIUS_LIMIT));
 }
 
-export const MENU_BOARD_PRODUCT_LOOKS = ["card", "row", "tile", "price"] as const;
+export const MENU_BOARD_PRODUCT_LOOKS = ["card", "row", "tile", "price", "story"] as const;
 export type MenuBoardProductLook = (typeof MENU_BOARD_PRODUCT_LOOKS)[number];
 
 export function isMenuBoardProductLook(value: unknown): value is MenuBoardProductLook {
@@ -722,16 +742,7 @@ function resolveAxis(
 export function isMenuBoardElementKind(
   value: unknown,
 ): value is MenuBoardElementKind {
-  return (
-    value === "heading" ||
-    value === "section" ||
-    value === "featured" ||
-    value === "order_qr" ||
-    value === "pickup_codes" ||
-    value === "text" ||
-    value === "image" ||
-    value === "stack"
-  );
+  return typeof value === "string" && Object.hasOwn(MENU_BOARD_TEXT_PROPS, value);
 }
 
 export function isMenuBoardPickupStage(
@@ -742,6 +753,17 @@ export function isMenuBoardPickupStage(
 
 export function isMenuBoardId(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_:-]{1,128}$/u.test(value);
+}
+
+function parseMenuBoardTapTarget(
+  value: unknown,
+): MenuBoardTapTarget | null {
+  return isRecord(value) &&
+    Object.keys(value).length === 2 &&
+    value.kind === "page" &&
+    isMenuBoardId(value.pageId)
+    ? { kind: "page", pageId: value.pageId }
+    : null;
 }
 
 export function isMenuBoardText(value: unknown): value is string {
@@ -844,6 +866,13 @@ export function menuBoardElementProps(
         padding: element.padding,
         align: element.align,
       };
+    case "contents":
+    case "strip":
+      return {
+        kind: element.kind,
+        title: element.title,
+        detail: element.detail,
+      };
     default:
       return element satisfies never;
   }
@@ -861,6 +890,7 @@ export function parseMenuBoardElement(value: unknown): MenuBoardElement | null {
   const translations = Object.hasOwn(value, "translations")
     ? parseMenuTranslationsJson(value.translations, text)
     : undefined;
+  const paging = ["pageId", "tap"].filter((key) => Object.hasOwn(value, key));
   if (
     translations === null ||
     Object.keys(value).length !==
@@ -868,8 +898,12 @@ export function parseMenuBoardElement(value: unknown): MenuBoardElement | null {
         text.length +
         ids.length +
         optional.length +
+        paging.length +
         (translations === undefined ? 0 : 1)
   )
+    return null;
+  if (paging.includes("pageId") && !isMenuBoardId(value.pageId)) return null;
+  if (paging.includes("tap") && parseMenuBoardTapTarget(value.tap) === null)
     return null;
   for (const key of text) if (!isMenuBoardText(value[key])) return null;
   for (const key of ids) if (!isMenuBoardId(value[key])) return null;
@@ -882,7 +916,14 @@ export function parseMenuBoardElement(value: unknown): MenuBoardElement | null {
   return { ...value, placement } as MenuBoardElement;
 }
 
-export type MenuBoardFontFamily = "serif" | "sans" | "rounded" | "mono";
+const MENU_BOARD_FONT_FAMILIES = [
+  "serif",
+  "sans",
+  "rounded",
+  "mono",
+  "condensed",
+] as const;
+export type MenuBoardFontFamily = (typeof MENU_BOARD_FONT_FAMILIES)[number];
 
 export const MENU_BOARD_TYPE_RATIOS = [
   "1.125",
@@ -947,10 +988,8 @@ function isMenuBoardFontFamily(
   value: unknown,
 ): value is MenuBoardFontFamily {
   return (
-    value === "serif" ||
-    value === "sans" ||
-    value === "rounded" ||
-    value === "mono"
+    typeof value === "string" &&
+    (MENU_BOARD_FONT_FAMILIES as readonly string[]).includes(value)
   );
 }
 
@@ -999,7 +1038,7 @@ export function parseMenuBoardStyle(value: unknown): MenuBoardStyle | null {
 
 export const MENU_BOARD_STYLE_PRESETS: Readonly<
   Record<
-    "paper" | "forest" | "studio" | "linen" | "gallery" | "newsprint" | "white" | "night_market",
+    "paper" | "forest" | "studio" | "linen" | "gallery" | "newsprint" | "white" | "night_market" | "journal" | "slip",
     Readonly<{ name: string; style: Required<Omit<MenuBoardStyle, "itemRow">> }>
   >
 > = {
@@ -1107,6 +1146,32 @@ export const MENU_BOARD_STYLE_PRESETS: Readonly<
       typeRatio: "1.333",
     },
   },
+  journal: {
+    name: "Journal",
+    style: {
+      background: "#f3ecdf",
+      surface: "#eadfcc",
+      ink: "#241a12",
+      accent: "#96481b",
+      fontDisplay: "serif",
+      fontBody: "sans",
+      typeBase: 17,
+      typeRatio: "1.333",
+    },
+  },
+  slip: {
+    name: "Slip",
+    style: {
+      background: "#edeae3",
+      surface: "#e8e4db",
+      ink: "#191817",
+      accent: "#b13f18",
+      fontDisplay: "condensed",
+      fontBody: "condensed",
+      typeBase: 16,
+      typeRatio: "1.25",
+    },
+  },
 };
 
 export const MENU_BOARD_DEFAULT_STYLE = MENU_BOARD_STYLE_PRESETS.paper.style;
@@ -1136,6 +1201,8 @@ export const MENU_BOARD_STARTS = [
   "price_list",
   "leaflet",
   "night_market",
+  "journal",
+  "slip",
 ] as const;
 export type MenuBoardStart = (typeof MENU_BOARD_STARTS)[number];
 export type MenuBoardDesign = Exclude<MenuBoardStart, "template" | "blank">;
@@ -1148,7 +1215,7 @@ export const MENU_BOARD_DESIGNS: Readonly<
       detail: string;
       preset: keyof typeof MENU_BOARD_STYLE_PRESETS;
       itemRow: MenuBoardItemRow;
-      arrangement: "bands" | "columns" | "leaflet" | "pickup";
+      arrangement: "bands" | "columns" | "leaflet" | "pickup" | "journal" | "strip";
     }>
   >
 > = {
@@ -1156,12 +1223,22 @@ export const MENU_BOARD_DESIGNS: Readonly<
   catalogue: { name: "Catalogue", detail: "Photos with a number and notes", preset: "linen", itemRow: "catalogue", arrangement: "bands" },
   gallery: { name: "Gallery", detail: "Rows of photos by section", preset: "gallery", itemRow: "gallery", arrangement: "bands" },
   price_list: { name: "Price list", detail: "Columns with small photos", preset: "newsprint", itemRow: "thumbnail", arrangement: "columns" },
-  leaflet: { name: "Leaflet", detail: "Round photos, then lists", preset: "white", itemRow: "round", arrangement: "leaflet" },
+  leaflet: { name: "Leaflet", detail: "Square photos, then lists", preset: "white", itemRow: "round", arrangement: "leaflet" },
   night_market: { name: "Night market", detail: "Pickup codes and the QR code", preset: "night_market", itemRow: "line", arrangement: "pickup" },
+  journal: { name: "Journal", detail: "A tablet page for each section", preset: "journal", itemRow: "journal", arrangement: "journal" },
+  slip: { name: "Slip", detail: "One tablet strip that slides", preset: "slip", itemRow: "line", arrangement: "strip" },
 };
 
+export function isMenuBoardTabletDesign(start: MenuBoardStart): boolean {
+  if (start === "template" || start === "blank") return false;
+  const { arrangement } = MENU_BOARD_DESIGNS[start];
+  return arrangement === "journal" || arrangement === "strip";
+}
+
 export function menuBoardStartFits(start: MenuBoardStart, layout: MenuBoardLayout): boolean {
-  return start === "template" || MENU_BOARD_LAYOUTS[layout].canvas;
+  return isMenuBoardTabletDesign(start)
+    ? layout === "canvas_tablet"
+    : start === "template" || MENU_BOARD_LAYOUTS[layout].canvas;
 }
 
 export function menuBoardStartStyle(start: MenuBoardStart): MenuBoardStyleChanges | null {

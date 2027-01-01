@@ -25,7 +25,8 @@ const TIERS = ["quick", "affected", "full"];
 const SHARD_SECONDS = 100;
 const MAX_SHARDS = 8;
 const MAX_ROBOT_SHARDS = 3;
-const MUJOCO_MARKER = /SIMULATION_CONTAINER_ADAPTERS|adapters\/cobot\/|`cobot\//u;
+const MUJOCO_MARKER =
+  /SIMULATION_CONTAINER_ADAPTERS|adapters\/cobot\/|`cobot\//u;
 const FILE_START_SECONDS = 5;
 const OTHER_FILE_SECONDS = 4;
 
@@ -54,6 +55,7 @@ function indexFaults() {
       group.journeys.map((pattern) => [`group ${name}`, pattern]),
     ),
     ...index.smoke.journeys.map((name) => ["smoke", name]),
+    ...index.drawnPages.journeys.map((name) => ["drawnPages", name]),
     ...Object.keys(index.seconds)
       .filter((name) => name !== "about")
       .map((name) => ["seconds", name]),
@@ -133,6 +135,11 @@ function select({ path, deleted }) {
   }
   if (index.everyJourney.paths.some((prefix) => path.startsWith(prefix)))
     return { all: true };
+  if (index.drawnPages.paths.some((prefix) => path.startsWith(prefix)))
+    return {
+      names: journeysOf(index.drawnPages.journeys),
+      group: "drawnPages",
+    };
   if (noJourney.some((expression) => expression.test(path)))
     return { names: [] };
   let found;

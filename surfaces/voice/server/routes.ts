@@ -24,6 +24,7 @@ import {
 } from "@kiji-kinetics/control/worker/authorization";
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import { roleMayConfigure } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   parseOrganisationId,
   type OrganisationId,
@@ -108,6 +109,8 @@ function voiceRouteRole(target: VoiceRoute["target"]): "operator" | "admin" {
     case "grants":
     case "transcriptions":
     case "vocabulary":
+    case "confirmations":
+    case "confirmationCheck":
       return "operator";
     default:
       return "admin";
@@ -291,6 +294,11 @@ async function issueConfirmation(
   );
   if (body === null || !isConversationId(body.conversationId))
     return controlError("voice_confirmation_invalid", 400);
+  if (
+    body.target.kind !== "operation" &&
+    !roleMayConfigure(authorized.membership.role)
+  )
+    return controlError("organisation_role_insufficient", 404);
   return controlJson(
     (await issueVoiceConfirmation(db, {
       organisationId: authorized.organisationId,
