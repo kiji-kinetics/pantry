@@ -728,7 +728,6 @@ function degrees(radians: number) {
 }
 
 function HeadAngle({ arm, text }: { arm: Frame[Arm]; text: Text }) {
-  // Show the view from the tab. Positive roll raises the left jaw.
   const scale = (40 * 180) / Math.PI;
   return (
     <div className="overhead-angle">

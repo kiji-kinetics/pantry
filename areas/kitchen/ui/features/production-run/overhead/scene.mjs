@@ -220,8 +220,6 @@ function carriage(parent, robot, name, color) {
     mount.dark,
     mount.orange,
   );
-  // Tool +Z points along the guide's +Y axis in MuJoCo. This puts
-  // the local +X finger on the negative-X side of the tab.
   return {
     trolley,
     joints,
