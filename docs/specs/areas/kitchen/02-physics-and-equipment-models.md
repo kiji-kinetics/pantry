@@ -403,6 +403,12 @@ The Portal can exchange the tray after one or twelve prior cycles. The cold insp
 MuJoCo solves the gripper and support forces on the preconditioned tray. The 3D model shows the actual rotations, while the two diagrams magnify displacement.
 Heat transfer and fold properties are estimates. In-plane dimensions remain fixed during transfer. The model excludes local buckling and fatigue failure.
 The replay shows the torque that the pads apply about the tray’s front-to-back axis and the support force under each half.
+Each simulated gripper has a pivot that lets both jaws follow the tab. The controller samples pivot torque at 500 Hz.
+It adjusts the angle in proportion to the load on the supports. It holds the target in flight and recentres after the jaws clear the tab.
+The magnitude of filtered pivot torque must stay below 0.12 N·m for the 40 ms grip check and throughout set-down confirmation and release.
+Two stress tests add a local bracket bend to the twelve-cycle tray. A 0.25° bend permits pickup. A 1° bend stops the arm before lift.
+These bends are separate inputs. The heat model predicts the deformation of the tray panels only.
+The gripper camera shows the actual and commanded angles at 40× scale. The 3D scene retains the measured angles.
 Each side must transfer at least 10% of the tray weight to the destination before the gripper can release.
 The replay shows upward forces at the source, gripper and destination. Each arm can pause at the measured pickup and set-down.
 The controller checks destination contact, residual pad load, tilt and vertical speed for 40 ms before it reduces squeeze.

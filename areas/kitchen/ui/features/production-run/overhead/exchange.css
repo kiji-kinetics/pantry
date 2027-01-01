@@ -85,6 +85,38 @@
   height: 100%;
   touch-action: none;
 }
+.overhead-angle {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 164px;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  background: rgb(255 255 255 / 95%);
+  box-shadow: 0 2px 10px #10242124;
+  border-radius: 10px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #176f66;
+  pointer-events: none;
+}
+.overhead-angle div {
+  display: flex;
+  justify-content: space-between;
+}
+.overhead-angle svg {
+  display: block;
+  width: 100%;
+}
+.overhead-angle svg + div {
+  color: #99521c;
+}
+.overhead-angle small {
+  display: block;
+  text-align: center;
+  margin-top: 4px;
+  color: #52646a;
+}
 .overhead-heat {
   position: absolute;
   max-height: calc(100% - 20px);
@@ -392,6 +424,14 @@
   }
 }
 @media (max-width: 600px) {
+  .overhead-angle {
+    width: 134px;
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+  .overhead-stage:has(.overhead-temperature) .overhead-angle {
+    display: none;
+  }
   .overhead-view:has(.overhead-readings[data-expanded="true"]) nav {
     display: flex;
   }

@@ -20,6 +20,8 @@ pub enum TrayHeat {
     Ambient,
     Uniform,
     Uneven,
+    WarpedTab,
+    BentTab,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize, clap::ValueEnum)]
@@ -299,6 +301,8 @@ impl Assets {
             TrayHeat::Ambient => ("native.xml", "overhead-v1"),
             TrayHeat::Uniform => ("hot.xml", "overhead-hot-v1"),
             TrayHeat::Uneven => ("uneven.xml", "overhead-uneven-v1"),
+            TrayHeat::WarpedTab => ("warped-tab.xml", "overhead-warped-tab-v1"),
+            TrayHeat::BentTab => ("bent-tab.xml", "overhead-bent-tab-v1"),
         };
         let (model, setup, hash) = self.workcell_manifest(
             "assets/bakery-mujoco/overhead-workcell",

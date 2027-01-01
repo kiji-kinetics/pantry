@@ -80,6 +80,8 @@ const OverheadRequest = Type.Object({
         Type.Literal("uneven-heat"),
         Type.Literal("cycle-1"),
         Type.Literal("cycle-12"),
+        Type.Literal("warped-tab"),
+        Type.Literal("bent-tab"),
         Type.Literal("blocked-view"),
         Type.Literal("missed-latch"),
         Type.Literal("low-rack"),

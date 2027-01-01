@@ -27,6 +27,7 @@ STEP_HZ = 4000
 FRAME_HZ = 100
 CONFIRM = 0.04
 RELAX = 0.09
+SEATED_TORQUE_NM = 0.12
 KINDS = ("fresh", "baked")
 SECTIONS = ("tray", "front", "rear")
 SOURCES = (("prep",), SHELF)
@@ -80,6 +81,9 @@ class GripSensor:
     def __init__(self, model, i):
         self.pads = [model.geom(f"{ARMS[i]}_pad{side}").id for side in (-1, 1)]
         self.tab = model.geom(f"{KINDS[i]}_tab_core").id
+        self.trim_joint = model.joint(ARMS[i] + "_trim").qposadr[0]
+        self.trim_motor = model.actuator(ARMS[i] + "_trim").id
+        self.torque = 0.0
         self.state = 191 + i
         self.drift = 0.01 if i == 0 else -0.01
         self.delay = deque([(0.0, 0.0)] * 5)
@@ -111,6 +115,23 @@ class GripSensor:
 
     def squeeze(self):
         return 72 + 23 * min(1, max(0, (self.peak - 0.0001) / 0.00025))
+
+    def align(self, data, contact, support, gap):
+        # Filter motor reaction at 500 Hz. The applied torque must carry
+        # an eccentric payload in flight, so trim only under external support.
+        period = 0.002
+        self.torque += (
+            period
+            / (0.012 + period)
+            * (data.actuator_force[self.trim_motor] - self.torque)
+        )
+        target = data.ctrl[self.trim_motor]
+        if contact:
+            rate = -0.08 * self.torque * support
+            target += period * min(0.035, max(-0.035, rate))
+        elif gap > 0.055:
+            target -= min(0.035 * period, max(-0.035 * period, target))
+        data.ctrl[self.trim_motor] = min(0.008, max(-0.008, target))
 
 
 def contact_rules(names):
@@ -185,6 +206,7 @@ class ContactAudit:
         self.sensors = [GripSensor(model, i) for i in range(2)]
         self.touch = [0, 0]
         self.loaded = [0, 0]
+        self.aligned = [0, 0]
         self.stable = [0, 0]
         self.minimum = 2.0
         self.closest = None
@@ -265,18 +287,20 @@ class ContactAudit:
                 self.assist[i] += dt / (0.04 + dt) * (measured - self.assist[i])
             pinched = weakest >= 40
             self.loaded[i] = self.loaded[i] + 1 if pinched else 0
+            aligned = abs(sensor.torque) < SEATED_TORQUE_NM
+            self.aligned[i] = self.aligned[i] + 1 if pinched and aligned else 0
             still = (
                 abs(self.lift[i]) < 0.1 * weight
                 and tilt[i] < 0.1
                 and abs(data.cvel[trays[i], 5]) < 0.005
             )
-            for counts, surface in (
-                (self.source_steps, self.source),
-                (self.stable, self.support),
+            for counts, surface, settled in (
+                (self.source_steps, self.source, still),
+                (self.stable, self.support, still and aligned),
             ):
                 left, right = surface[i]
                 seated = (
-                    still
+                    settled
                     and min(left, right) >= 0.1 * weight
                     and abs(left + right - weight) < 0.1 * weight
                 )
@@ -378,9 +402,9 @@ def simulate(path, hz=STEP_HZ, *, payload="exchange"):
     profile = None
     if payload in ("hot-tray", "hot-offset"):
         profile = path["hot"]
-    elif payload in ("uneven-heat", "cycle-1", "cycle-12"):
+    elif payload in ("uneven-heat", "cycle-1", "cycle-12", *path["tabRolls"]):
         profile = path["uneven"]
-    model = build(path, hz, profile=profile)
+    model = build(path, hz, profile=profile, tab_roll=path["tabRolls"].get(payload, 0))
     data = mj.MjData(model)
     if payload == "off-centre":
         tin = model.body("fresh_pie2")
@@ -409,6 +433,7 @@ def simulate(path, hz=STEP_HZ, *, payload="exchange"):
         "uneven-heat",
         "cycle-1",
         "cycle-12",
+        *path["tabRolls"],
         "blocked-view",
         "retry-pickup",
         "missed-pickup",
@@ -525,7 +550,9 @@ def simulate(path, hz=STEP_HZ, *, payload="exchange"):
     if profile:
         settings = path["cooling"]
         cooling = TrayCooling(model, settings, profile["temperatures"])
-        cycles = {"cycle-1": 1, "cycle-12": 12}.get(payload, 0)
+        cycles = {"cycle-1": 1, "cycle-12": 12, "warped-tab": 12, "bent-tab": 12}.get(
+            payload, 0
+        )
         if cycles:
             bench = TrayCooling(model, settings, [settings["room"]] * 3)
             history = bench.condition(cycles)
@@ -638,6 +665,10 @@ def simulate(path, hz=STEP_HZ, *, payload="exchange"):
                 )
                 if grips[tick - 1, i] < 1 and audit.loaded[i] < confirm:
                     raise RuntimeError(f"{arm} grip force not established at {t:.4f} s")
+                if tick == pickup[i] and audit.aligned[i] < confirm:
+                    raise RuntimeError(
+                        f"{arm} could not align with tray tab at {t:.4f} s"
+                    )
             if tick == release[i] and (
                 not supported or audit.stable[i] < release_steps
             ):
@@ -667,6 +698,9 @@ def simulate(path, hz=STEP_HZ, *, payload="exchange"):
             for i, arm in enumerate(ARMS):
                 rail, *angles = data.qpos[servo.qpos[i]].round(8).tolist()
                 frame[arm] = {
+                    "trim": data.qpos[audit.sensors[i].trim_joint],
+                    "trimTarget": data.ctrl[audit.sensors[i].trim_motor],
+                    "trimTorqueNm": audit.sensors[i].torque,
                     "rail": rail,
                     "angles": angles,
                     "jaws": data.qpos[jaws[i]].round(8).tolist(),
@@ -690,6 +724,18 @@ def simulate(path, hz=STEP_HZ, *, payload="exchange"):
             centres = np.einsum("ij,ijk->ik", mass_fractions, data.xipos[payloads])
             servo.drive(target, velocity[tick], audit.assist, centres)
             for i in range(2):
+                if tick % (hz // 500) == 0:
+                    gripping = (
+                        approach[i] <= tick < release[i]
+                        and min(audit.pad_force[i]) >= 5
+                        and 0.043 < gaps[i] < 0.045
+                    )
+                    supported_load = (
+                        audit.source[i].sum() + audit.support[i].sum()
+                    ) / weights[i]
+                    audit.sensors[i].align(
+                        data, gripping, min(1.0, supported_load), gaps[i]
+                    )
                 data.ctrl[jaw_motors[i]] = jaw_command(
                     closing[i][tick],
                     gaps[i],

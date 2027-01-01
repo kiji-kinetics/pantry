@@ -33,6 +33,13 @@ function heatedTray(front, centre, rear) {
 export const hotTray = heatedTray(180, 180, 180);
 export const unevenTray = heatedTray(120, 160, 180);
 
+// Local damage at the bracket, in addition to the panel's thermal twist.
+// The controller only senses the resulting contacts.
+export const tabRolls = {
+  "warped-tab": (0.25 * Math.PI) / 180,
+  "bent-tab": Math.PI / 180,
+};
+
 export const cooling = {
   room: 22,
   specific_heat: 901,

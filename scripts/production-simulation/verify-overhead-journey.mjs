@@ -17,6 +17,7 @@ const faults = [
   ["missed-latch", /Missed latch/],
   ["missed-pickup", /Missed tray/],
   ["blocked-view", /Insufficient fresh tab observations/],
+  ["bent-tab", /Gripper could not align with tray tab/],
   ["slipping-tray", /Tray slip limit/],
   ["low-rack", /Tray not supported at release/],
   ["missing-rack", /Tray not supported at release/],
@@ -101,7 +102,8 @@ function checkTransfer(run, arm, mass, pickup, release) {
   assert.ok(landing >= hz * 0.08, "Gripper unloaded abruptly");
   assert.ok(report[arm].peakSupportN < 2 * weight, "Excessive landing impact");
   for (let i = end - Math.round(0.12 * hz); i <= end; i++) {
-    const { liftN, supportN, sourceForceN } = frames[i][arm];
+    const { liftN, supportN, sourceForceN, trimTorqueNm } = frames[i][arm];
+    assert.ok(Math.abs(trimTorqueNm) < 0.12, "Guide still loaded at release");
     assert.ok(
       sourceForceN === 0 &&
         Math.abs(liftN) < weight * 0.1 &&
@@ -154,6 +156,42 @@ function bowMm([front, rear]) {
 
 function twistMm({ twist: [front, rear] }) {
   return 400 * (Math.sin(front) - Math.sin(rear));
+}
+
+async function checkWarpedTab(host, name, steps) {
+  const trial = await run(host, "warped-tab", steps);
+  assert.equal(trial.kind, "completed", trial.reason);
+  checkTransfer(trial, "unloader", 2.255, 14, 22.16);
+  const { frames, hz } = trial;
+  const pickup = frames[14 * hz].unloader;
+  const carry = frames[18 * hz].unloader;
+  const release = frames[Math.round(22.16 * hz)].unloader;
+  const clear = frames[23 * hz].unloader;
+  const bend = Math.PI / 720;
+  assert.ok(
+    Math.abs(pickup.trim - bend) < 0.0004,
+    "Head missed the sloping tab",
+  );
+  assert.ok(
+    Math.min(...pickup.padForceN) > 40 && Math.abs(pickup.rollTorqueNm) < 0.12,
+  );
+  assert.ok(
+    Math.abs(release.trimTarget - carry.trimTarget) > 0.0001,
+    "No trim on landing",
+  );
+  assert.ok(
+    Math.abs(release.rollTorqueNm) < 0.12 && Math.min(...release.padForceN) > 5,
+  );
+  assert.ok(gapMm(clear) > 75 && Math.abs(clear.trim) < 0.00005);
+  for (const frame of frames.slice(16 * hz, 21 * hz)) {
+    assert.equal(
+      frame.unloader.trimTarget,
+      carry.trimTarget,
+      "Trim drifted in flight",
+    );
+  }
+  writeFileSync(join(output, name + "-warped-tab.json"), JSON.stringify(trial));
+  return trial.report;
 }
 
 async function checkCycles(host, name, steps, fresh) {
@@ -274,7 +312,10 @@ async function checkOvenPickups(host, name, steps, standard) {
   );
   writeFileSync(join(output, name + "-uneven.json"), JSON.stringify(uneven));
   const { once, aged } = await checkCycles(host, name, steps, uneven);
+  const warped = await checkWarpedTab(host, name, steps);
+  assert.deepEqual(warped.cycles, aged.cycles);
   return {
+    warped,
     once,
     aged,
     uneven: uneven.report,
@@ -300,6 +341,15 @@ async function check(host, name, steps) {
       const result = await run(host, scenario, steps);
       assert.equal(result.kind, "stopped");
       assert.match(result.reason, reason);
+      if (scenario === "bent-tab") {
+        const held = result.frames.at(-1).unloader;
+        assert.ok(held.sourceForceN > 18 && Math.min(...held.padForceN) > 40);
+        assert.ok(Math.abs(held.trimTorqueNm) > 1);
+        writeFileSync(
+          join(output, name + "-bent-tab.json"),
+          JSON.stringify(result),
+        );
+      }
       if (scenario === "blocked-view") {
         const last = result.frames.at(-1);
         const held = last.unloader;
@@ -491,16 +541,11 @@ function open(stroke) {
   return Math.abs(stroke) < 0.001;
 }
 
-const native = await check(
-  new NativeHost(process.cwd(), binary, output),
-  "overhead",
-  1597,
-);
-const browser = await check(
-  new WasmHost(await runtimeModule(resolve(process.argv[3]))),
-  "browser",
-  2000,
-);
+const runtime = await runtimeModule(resolve(process.argv[3]));
+const [native, browser] = await Promise.all([
+  check(new NativeHost(process.cwd(), binary, output), "overhead", 1597),
+  check(new WasmHost(runtime), "browser", 2000),
+]);
 assert.equal(native.modelHash, browser.modelHash);
 assert.deepEqual(native.stops, browser.stops);
 for (const [i, temperature] of native.oven.cooling.deckC.entries())
@@ -518,12 +563,20 @@ function compareReports(run, localReport, webReport) {
 }
 for (const run of ["report", "heavy", "lowFriction", "offCentre"])
   compareReports(run, native[run], browser[run]);
-for (const run of ["retry", "hot", "combined", "uneven", "once", "aged"])
+for (const run of [
+  "retry",
+  "hot",
+  "combined",
+  "uneven",
+  "once",
+  "aged",
+  "warped",
+])
   compareReports(run, native.oven[run], browser.oven[run]);
 writeFileSync(
   join(output, "report.json"),
   JSON.stringify({ native, browser }, null, 2) + "\n",
 );
 console.log(
-  "Passed ten tray exchanges, an interrupted run and nine fault cases on both targets.",
+  "Passed eleven tray exchanges, an interrupted run and ten fault cases on both targets.",
 );

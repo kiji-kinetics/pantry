@@ -98,6 +98,11 @@ Its mass and inertia use an estimated 25 g metal disk and wall of uniform thickn
 After the run, use the purple slider to inspect the cold, unloaded tray after each cycle. Zero shows the original flat sheet.
 The slider changes the inspection only. Use the replay time to see how the gripper, rails and rack change the loaded shape.
 Use **Unloader · Set-down** to inspect the first transfer of weight to the rack. Seek forward to see the supported tray cool.
+**Warped tab** adds a 0.25° bend at the pickup bracket after twelve heat cycles. The bend is a separate test input.
+Select **Review alignment** to see the head roll as the pads close. The green line shows measured roll. The dashed amber line shows the target.
+The diagram magnifies angles 40 times. The values and 3D motion use the true angles.
+At 14.00 s the oven rails still support the tray. At 22.16 s both sides of the rack should carry the load.
+**Bent tab** increases the bend to 1°. The gripper must stop before lift even when both pads reach the required force.
 **Retry pickup · blocked camera** hides the tab after a miss. The jaws stay open and the tray stays on the oven rails.
 The other fault scenarios show a missed latch, a wrist collision, a low rack and a missing rack.
 With **Cooling rack 1 mm too low**, the tray touches the rack while the gripper still carries part of its weight.
@@ -257,6 +262,16 @@ Vertical flex has a separate 30 kN/m spring, 65 N·s/m of damping and ±1.5 mm o
 Both motions move the same contact face in MuJoCo and the replay.
 Each finger slows near the 44 mm tab. When both inserts register at least 5 N, the 80 ms squeeze ramp starts.
 Both pads must sustain at least 40 N for 40 ms before the arm can lift or turn the latch.
+The simulated gripper has a pivot along the tab's front-to-back axis. Both linked jaws turn together.
+The guide uses 0.30 kg of the existing 1.05 kg tool mass. Its assumed stiffness is 650 N·m/rad and damping is 1.9 N·m·s/rad.
+The drive limits torque to ±2.4 N·m and the target angle to ±0.008 rad. The joint stops are at ±0.012 rad.
+At 500 Hz the controller filters the pivot motor torque with a 12 ms time constant.
+When both pads register 5 N inside the grip window, the controller adjusts the target to reduce torque.
+The rate is 0.08 rad/s per N·m times the fraction of the weight on the supports, limited to 0.035 rad/s.
+In flight the target stays fixed so that the gripper can carry an off-centre load.
+For tray pickup the filtered torque must stay below 0.12 N·m in magnitude throughout the 40 ms grip check.
+At set-down this limit applies throughout the support check and squeeze reduction. The head returns to centre after the gap exceeds 55 mm.
+The controller has no input for tab angle or prior damage. The pivot and its limits are design assumptions that need bench measurements.
 The tray grip starts at 72 N per pad. The controller samples tab displacement with the same 10 ms delay as the lift sensor.
 The controller projects the last 10 ms of downward travel over the 30 ms sensor and motor response interval.
 As the largest projected drop grows from 0.10 to 0.35 mm, the squeeze command rises linearly from 72 to 95 N per pad.
@@ -291,9 +306,9 @@ The tray must stay supported after release for the last 0.25 seconds. Tin moveme
 Rust returns 100 measured samples each second. The Portal streams those samples directly. Blender reads the exported recording.
 The overlay shows the current tilt and load transfer of each tray. Blender checks the export against measured positions at eight points in the cycle.
 
-[The native and browser check](../../production-simulation/verify-overhead-journey.mjs) covers interrupted runs, ten successful exchanges and nine faults.
+[The native and browser check](../../production-simulation/verify-overhead-journey.mjs) covers interrupted runs, eleven successful exchanges and ten faults.
 It checks that the pad torque during carry agrees with the difference in rail reactions after release for the off-centre load.
-The faults cover overlapping carriages, wrist contact, a 10 mm gap between carriages, a missed latch, a 6 mm pickup error, a blocked camera, excessive slip, a low rack and a missing rack.
+The faults cover overlapping carriages, wrist contact, a 10 mm gap between carriages, a missed latch, a 6 mm pickup error, a blocked camera, a bent tab, excessive slip, a low rack and a missing rack.
 The check compares the raw force peaks from both engines for each successful exchange. The allowed difference is less than 2 N per destination.
 The [independent reference](verify_overhead.py) runs the sibling Reflex controller at 4 and 8 kHz.
 It also tests a shelf 60 mm above the landing surface, a jaw command delayed by 130 ms and a rack that ends 5 mm beyond the tray centre.
