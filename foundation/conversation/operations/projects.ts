@@ -20,7 +20,6 @@ import {
   type OperationContext,
   type OperationFact,
   type OperationRefusal,
-  type OperationRun,
 } from "@kiji-kinetics/operations/operation";
 import { oneOf, orNull, RECORD_ID } from "@kiji-kinetics/operations/read";
 import { sha256Hex, uuidOfHex } from "@kiji-kinetics/std";
@@ -40,7 +39,9 @@ import { observeProjectReference } from "../projects/references";
 import {
   askerOf,
   LABELS,
+  lookAgain,
   NONE,
+  OVERTAKEN,
   PROJECT_ID,
   PROJECT_MISSING,
   PROJECT_RECORD_CLOSED,
@@ -50,6 +51,7 @@ import {
   placeFact,
   writtenChange,
   writtenFact,
+  type NotDone,
   type StepContext,
 } from "./parts";
 
@@ -178,12 +180,10 @@ const PROJECT_STEP = {
   readBack: "project_read",
 } as const;
 
-type NotDone = Exclude<OperationRun<never, Refusal>, { kind: "done" }>;
-
 async function sendCommand(
   context: OperationContext<Env>,
   command: ProjectCommand,
-): Promise<NotDone | null> {
+): Promise<NotDone<Refusal> | null> {
   const { env, scope, actor, now } = context;
   const sent = await mutateProject(
     env,
@@ -201,9 +201,9 @@ async function sendCommand(
 
 function notSent(
   code: Variant<ProjectCommandResult, "rejected">["code"],
-): NotDone {
-  return code === "project_operation_conflict"
-    ? { kind: "unavailable" }
+): NotDone<Refusal> {
+  return code === "project_conflict" || code === "project_operation_conflict"
+    ? OVERTAKEN
     : refused(code);
 }
 
@@ -242,8 +242,6 @@ function recordsFact(
     ? { label: LABELS.records, before: now, after: NONE, written: true }
     : { label: LABELS.records, before: now, after: next, written: true };
 }
-
-type Created = Readonly<{ projectId: ProjectId }>;
 
 export const projectCreate = defineOperation({
   id: "project.create",
@@ -300,10 +298,7 @@ export const projectCreate = defineOperation({
     en: () => "The project is ready.",
     ja: () => "プロジェクトを作成しました。",
   },
-  run: async (
-    context: OperationContext<Env>,
-    input,
-  ): Promise<OperationRun<Created, Refusal>> => {
+  run: lookAgain(async (context, input) => {
     const content = contentOf(input);
     if (await closedReference(context, content, []))
       return refused("project_reference_unavailable");
@@ -322,7 +317,7 @@ export const projectCreate = defineOperation({
       content,
     });
     return stop ?? { kind: "done", outcome: { projectId } };
-  },
+  }),
 });
 
 function contentOf(
@@ -444,10 +439,7 @@ export const projectEdit = defineOperation({
         ? "プロジェクトを変更しました。"
         : "プロジェクトはすでにこの内容です。",
   },
-  run: async (
-    context: OperationContext<Env>,
-    input,
-  ): Promise<OperationRun<Edited, Refusal>> => {
+  run: lookAgain(async (context, input) => {
     const opened = await openEdit(context, input);
     if (opened.kind === "refused") return opened;
     const { project, content, unchanged } = opened;
@@ -466,7 +458,7 @@ export const projectEdit = defineOperation({
         outcome: { projectId: project.id, changed: !unchanged },
       }
     );
-  },
+  }),
 });
 
 async function openDeletion(context: StepContext, projectId: ProjectId) {
@@ -475,7 +467,7 @@ async function openDeletion(context: StepContext, projectId: ProjectId) {
   if (project === null || (project.access.role ?? "owner") !== "owner")
     return refused("project_unavailable");
   const block = await readDeletionBlock(database, organisationId, projectId);
-  return block === null ? ({ kind: "open", project } as const) : notSent(block);
+  return block === null ? ({ kind: "open", project } as const) : refused(block);
 }
 
 export const projectDelete = defineOperation({
@@ -504,7 +496,6 @@ export const projectDelete = defineOperation({
     { projectId },
   ): Promise<OperationCard<Refusal>> => {
     const opened = await openDeletion(context, projectId);
-    if (opened.kind === "unavailable") throw new Error("project_not_read");
     return opened.kind === "refused"
       ? opened
       : {
@@ -526,10 +517,7 @@ export const projectDelete = defineOperation({
     en: () => "The project is deleted.",
     ja: () => "プロジェクトを削除しました。",
   },
-  run: async (
-    context: OperationContext<Env>,
-    { projectId },
-  ): Promise<OperationRun<Created, Refusal>> => {
+  run: lookAgain(async (context, { projectId }) => {
     const opened = await openDeletion(context, projectId);
     if (opened.kind !== "open") return opened;
     const { revision, access } = opened.project;
@@ -541,7 +529,7 @@ export const projectDelete = defineOperation({
       expectedAccessRevision: access.accessRevision,
     });
     return stop ?? { kind: "done", outcome: { projectId } };
-  },
+  }),
 });
 
 type DefaultSet = Readonly<{
@@ -624,10 +612,7 @@ export const projectSetDefault = defineOperation({
         ? "新しいチャットはこのプロジェクトに入ります。"
         : "すでに既定のプロジェクトです。",
   },
-  run: async (
-    context: OperationContext<Env>,
-    { projectId },
-  ): Promise<OperationRun<DefaultSet, Refusal>> => {
+  run: lookAgain(async (context, { projectId }) => {
     const opened = await openDefault(context, projectId);
     if (opened.kind === "refused") return opened;
     const pointer = await readDefaultProject(
@@ -652,7 +637,7 @@ export const projectSetDefault = defineOperation({
         },
       }
     );
-  },
+  }),
 });
 
 const CASE_REFUSALS = {
@@ -663,13 +648,6 @@ const CASE_REFUSALS = {
       ja: "このケースは開けません。変更していません。",
     },
     agent: "Use a caseId of project_read or agent_work_read.",
-  },
-  case_project_conflict: {
-    status: 409,
-    words: {
-      en: "The Case moved in the meantime. Nothing changed. Look at its project and try again.",
-      ja: "ケースはすでに移動しています。変更していません。確認してからもう一度お試しください。",
-    },
   },
   case_running: {
     status: 409,
@@ -820,10 +798,7 @@ export const caseMove = defineOperation({
         ? "ケースを別のプロジェクトに移動しました。"
         : "ケースはすでにこのプロジェクトにあります。",
   },
-  run: async (
-    context: OperationContext<Env>,
-    input,
-  ): Promise<OperationRun<CaseMoved, CaseRefusal>> => {
+  run: lookAgain(async (context, input) => {
     const opened = await openCase(context, input);
     if (opened.kind === "refused") return opened;
     const { id, revision, outcome } = opened;
@@ -844,13 +819,13 @@ export const caseMove = defineOperation({
     if (moved.kind === "rejected") return notMoved(moved.code);
     signalChat(scope, { kind: "organisation" });
     return { kind: "done", outcome };
-  },
+  }),
 });
 
 function notMoved(
   code: Variant<CaseProjectResult, "rejected">["code"],
-): Exclude<OperationRun<never, CaseRefusal>, { kind: "done" }> {
-  return code === "case_operation_conflict"
-    ? { kind: "unavailable" }
+): NotDone<CaseRefusal> {
+  return code === "case_project_conflict" || code === "case_operation_conflict"
+    ? OVERTAKEN
     : refused(code);
 }

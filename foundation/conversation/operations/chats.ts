@@ -46,7 +46,9 @@ import {
   CHAT_VIEW_ONLY,
   chatReaders,
   LABELS,
+  lookAgain,
   NO,
+  OVERTAKEN,
   PROJECT_ID,
   readOpenChat,
   stepId,
@@ -54,6 +56,8 @@ import {
   writtenChange,
   writtenFact,
   YES,
+  type Attempt,
+  type NotDone,
   type StepContext,
 } from "./parts";
 
@@ -194,10 +198,7 @@ export const chatRename = defineOperation({
         ? `チャットの名前を「${spacedOnce(title)}」に変更しました。`
         : "チャットはすでにこの名前です。",
   },
-  run: async (
-    context: OperationContext<Env>,
-    { chatId, title, from },
-  ): Promise<OperationRun<ChatChange, RenameRefusal>> => {
+  run: lookAgain(async (context, { chatId, title, from }) => {
     const { scope, now } = context;
     const stored = await readOpenChat(context, chatId);
     if (stored === null) return refused("chat_not_found");
@@ -221,9 +222,9 @@ export const chatRename = defineOperation({
       case "chat_capacity_reached":
         return refused("chat_full");
       case "chat_revision_conflict":
-        return { kind: "unavailable" };
+        return OVERTAKEN;
     }
-  },
+  }),
 });
 
 const STATE_REFUSALS = {
@@ -244,7 +245,7 @@ async function changeMetadata(
   context: OperationContext<Env>,
   chatId: ConversationId,
   action: Parameters<typeof updateConversationMetadata>[3],
-): Promise<OperationRun<ChatChange, StateRefusal>> {
+): Promise<Attempt<ChatChange, StateRefusal>> {
   const updated = await updateConversationMetadata(
     context.scope,
     askerOf(context).userId,
@@ -255,7 +256,7 @@ async function changeMetadata(
   if (updated.ok) return { kind: "done", outcome: { chatId, changed: true } };
   return updated.code === "chat_not_found" || updated.code === "chat_archived"
     ? refused(updated.code)
-    : { kind: "unavailable" };
+    : OVERTAKEN;
 }
 
 export const chatSetArchived = defineOperation({
@@ -310,10 +311,7 @@ export const chatSetArchived = defineOperation({
         ? "チャットはアーカイブにあります。"
         : "チャットは一覧にあります。",
   },
-  run: async (
-    context: OperationContext<Env>,
-    { chatId, archived },
-  ): Promise<OperationRun<ChatChange, StateRefusal>> => {
+  run: lookAgain(async (context, { chatId, archived }) => {
     const stored = await readOpenChat(context, chatId);
     if (stored === null) return refused("chat_not_found");
     return isArchived(stored) === archived
@@ -322,7 +320,7 @@ export const chatSetArchived = defineOperation({
           kind: archived ? "archive" : "restore",
           expectedRevision: stored.revision,
         });
-  },
+  }),
 });
 
 export const chatSetPinned = defineOperation({
@@ -374,16 +372,13 @@ export const chatSetPinned = defineOperation({
     ja: (_outcome, { pinned }) =>
       pinned ? "チャットを固定しています。" : "チャットは固定されていません。",
   },
-  run: async (
-    context: OperationContext<Env>,
-    { chatId, pinned },
-  ): Promise<OperationRun<ChatChange, StateRefusal>> => {
+  run: lookAgain(async (context, { chatId, pinned }) => {
     const stored = await readOpenChat(context, chatId);
     if (stored === null) return refused("chat_not_found");
     return isPinned(stored) === pinned
       ? sameChat(chatId)
       : changeMetadata(context, chatId, { kind: pinned ? "pin" : "unpin" });
-  },
+  }),
 });
 
 const MOVE_REFUSALS = {
@@ -507,10 +502,7 @@ export const chatMove = defineOperation({
           ? "プロジェクト内でチャットの位置を変えました。"
           : "チャットを別のプロジェクトに移動しました。",
   },
-  run: async (
-    context: OperationContext<Env>,
-    input,
-  ): Promise<OperationRun<Moved, MoveRefusal>> => {
+  run: lookAgain(async (context, input) => {
     const { scope, now, key } = context;
     const asker = askerOf(context);
     const stored = await readOpenChat(context, input.chatId);
@@ -540,20 +532,21 @@ export const chatMove = defineOperation({
     if (moved.kind === "rejected") return notMoved(moved.code);
     signalChat(scope, { kind: "organisation" });
     return { kind: "done", outcome };
-  },
+  }),
 });
 
 function notMoved(
   code: Variant<ChatDirectoryResult, "rejected">["code"],
-): Exclude<OperationRun<never, MoveRefusal>, { kind: "done" }> {
+): NotDone<MoveRefusal> {
   switch (code) {
     case "chat_not_found":
     case "chat_running":
     case "chat_work_unfinished":
     case "chat_destination_unavailable":
       return refused(code);
-    default:
-      return { kind: "unavailable" };
+    case "chat_directory_conflict":
+    case "chat_operation_conflict":
+      return OVERTAKEN;
   }
 }
 
@@ -790,10 +783,7 @@ export const chatDelete = defineOperation({
     en: () => "The chat is deleted.",
     ja: () => "チャットを削除しました。",
   },
-  run: async (
-    context: OperationContext<Env>,
-    { chatId },
-  ): Promise<OperationRun<Deleted, DeleteRefusal>> => {
+  run: lookAgain(async (context, { chatId }) => {
     const { env, scope, key } = context;
     const asker = askerOf(context);
     const deletion = await readChatDeletion(scope.database, asker, chatId);
@@ -816,15 +806,12 @@ export const chatDelete = defineOperation({
       operationId,
       expectedRevision,
     });
-    if (deleted.kind === "rejected")
-      return deleted.code === "chat_not_found"
-        ? refused(deleted.code)
-        : { kind: "unavailable" };
+    if (deleted.kind === "rejected") return OVERTAKEN;
     signalChat(scope, { kind: "organisation" });
     return deleted.kind === "deleted"
       ? { kind: "done", outcome: { chatId } }
       : refused("chat_delete_unfinished");
-  },
+  }),
 });
 
 async function deletionStop(

@@ -1,6 +1,7 @@
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   projectRoleAllows,
+  type ChatDisclosureFailure,
   type ConversationId,
   type Project,
   type ProjectId,
@@ -17,10 +18,9 @@ import {
   type OperationFact,
   type OperationRefusal,
   type OperationRefused,
-  type OperationRun,
 } from "@kiji-kinetics/operations/operation";
 import { oneOf, orNull } from "@kiji-kinetics/operations/read";
-import { Type } from "typebox";
+import { Type, type Static } from "typebox";
 import { authorizeConversation } from "../chat/conversation-access";
 import { shareConversation, shareRefusal } from "../chat/conversation-sharing";
 import { signalChat } from "../chat/signals";
@@ -36,7 +36,9 @@ import {
   HISTORY_CLOSED,
   LABELS,
   listMembers,
+  lookAgain,
   NONE,
+  OVERTAKEN,
   PERSON_ID,
   PROJECT_ID,
   PROJECT_MISSING,
@@ -47,6 +49,7 @@ import {
   REVISION,
   stepId,
   writtenFact,
+  type NotDone,
   type StepContext,
 } from "./parts";
 
@@ -152,6 +155,12 @@ async function openShare(
       };
 }
 
+function lostRace(
+  rejected: Readonly<{ code: string }> | ChatDisclosureFailure,
+): boolean {
+  return "reason" in rejected && rejected.reason === "access_changed";
+}
+
 function shareCommand({ shared, revision, project }: ShareStep) {
   return {
     kind: shared ? "move_shared_conversation" : "share_conversation",
@@ -242,10 +251,7 @@ export const chatShare = defineOperation({
         ? "プロジェクトのメンバーがチャットを読めるようになりました。"
         : "チャットはすでにこのプロジェクトで共有されています。",
   },
-  run: async (
-    context: OperationContext<Env>,
-    input,
-  ): Promise<OperationRun<Shared, ChatShareRefusal>> => {
+  run: lookAgain(async (context, input) => {
     const { env, scope, key } = context;
     const { chatId, projectId } = input;
     const { userId } = askerOf(context);
@@ -262,13 +268,16 @@ export const chatShare = defineOperation({
       signalChat(scope, { kind: "organisation" });
       return { kind: "done", outcome: { chatId, projectId, changed: true } };
     }
-    const now = await openShare(context, input);
-    if (now.kind === "open" && now.there)
-      return { kind: "done", outcome: { chatId, projectId, changed: false } };
-    return isShareRefusal(shared.code)
-      ? refused(shared.code)
-      : { kind: "unavailable" };
-  },
+    switch (shared.code) {
+      case "chat_not_found":
+      case "chat_destination_unavailable":
+      case "chat_share_conflict":
+      case "idempotency_key_conflict":
+        return OVERTAKEN;
+      default:
+        return lostRace(shared) ? OVERTAKEN : refused(shared.code);
+    }
+  }),
 });
 
 const PROJECT_SHARE_REFUSALS = {
@@ -348,10 +357,7 @@ async function changeAccess(
   context: OperationContext<Env>,
   projectId: ProjectId,
   command: Parameters<typeof mutateProjectAccess>[4],
-): Promise<Exclude<
-  OperationRun<never, ProjectShareRefusal>,
-  { kind: "done" }
-> | null> {
+): Promise<NotDone<ProjectShareRefusal> | null> {
   const { env, scope } = context;
   const { userId } = askerOf(context);
   const changed = await mutateProjectAccess(
@@ -365,9 +371,10 @@ async function changeAccess(
     signalChat(scope, { kind: "organisation" });
     return null;
   }
-  return changed.code === "project_access_conflict" ||
+  return lostRace(changed) ||
+    changed.code === "project_access_conflict" ||
     changed.code === "idempotency_key_conflict"
-    ? { kind: "unavailable" }
+    ? OVERTAKEN
     : refused(changed.code);
 }
 
@@ -377,6 +384,54 @@ const PROJECT_MEMBER = Type.Object(
 );
 
 type ProjectShared = Readonly<{ projectId: ProjectId; members: number }>;
+
+type ProjectShareInput = Readonly<{
+  projectId: ProjectId;
+  members: readonly Static<typeof PROJECT_MEMBER>[];
+}>;
+
+async function openProjectShare(
+  context: StepContext,
+  { projectId, members }: ProjectShareInput,
+) {
+  const [project, people] = await Promise.all([
+    readOwnProject(context, projectId),
+    listMembers(context),
+  ]);
+  if (project === null) return refused("project_unavailable");
+  const roles = new Map(members.map(({ personId, role }) => [personId, role]));
+  const given = people.flatMap(({ personId, userId, displayName }) => {
+    const role = roles.get(personId);
+    return role === undefined ? [] : [{ userId, role, displayName }];
+  });
+  const there = project.access.kind === "shared";
+  if (there && !(await hasMembers(context, projectId, given)))
+    return refused("project_shared_already");
+  return given.length === members.length
+    ? ({ kind: "open", project, given, there } as const)
+    : refused("project_member_unavailable");
+}
+
+async function hasMembers(
+  context: StepContext,
+  projectId: ProjectId,
+  given: readonly Pick<ProjectMember, "userId" | "role">[],
+): Promise<boolean> {
+  const asker = askerOf(context);
+  const now = await listProjectMembers(
+    context.scope.database,
+    asker,
+    projectId,
+  );
+  const wanted = new Map<ProjectMember["userId"], ProjectRole>([
+    [asker.userId, "owner"],
+    ...given.map(({ userId, role }) => [userId, role] as const),
+  ]);
+  return (
+    now?.length === wanted.size &&
+    now.every(({ userId, role }) => wanted.get(userId) === role)
+  );
+}
 
 export const projectShare = defineOperation({
   id: "project.share",
@@ -411,23 +466,13 @@ export const projectShare = defineOperation({
       : "project_member_unavailable",
   card: async (
     context: StepContext,
-    { projectId, members },
+    input,
   ): Promise<OperationCard<ProjectShareRefusal, ProjectShared>> => {
-    const [project, people] = await Promise.all([
-      readOwnProject(context, projectId),
-      listMembers(context),
-    ]);
-    if (project === null) return refused("project_unavailable");
-    if (project.access.kind === "shared")
-      return refused("project_shared_already");
-    const roles = new Map(
-      members.map(({ personId, role }) => [personId, role]),
-    );
-    const found = people.filter(({ personId }) => roles.has(personId));
-    if (found.length !== members.length)
-      return refused("project_member_unavailable");
+    const opened = await openProjectShare(context, input);
+    if (opened.kind === "refused") return opened;
+    const { project, given, there } = opened;
     const withRole = (role: ProjectRole): readonly OperationFact[] => {
-      const list = found.filter(({ personId }) => roles.get(personId) === role);
+      const list = given.filter((member) => member.role === role);
       return list.length === 0
         ? []
         : [
@@ -437,53 +482,43 @@ export const projectShare = defineOperation({
             ),
           ];
     };
-    return {
-      kind: "card",
-      facts: [
-        writtenFact(LABELS.project, project.name),
-        ...withRole("owner"),
-        ...withRole("editor"),
-        ...withRole("viewer"),
-      ],
-    };
+    const facts = [
+      writtenFact(LABELS.project, project.name),
+      ...withRole("owner"),
+      ...withRole("editor"),
+      ...withRole("viewer"),
+    ];
+    return there
+      ? {
+          kind: "unchanged",
+          facts,
+          outcome: { projectId: project.id, members: given.length },
+        }
+      : { kind: "card", facts };
   },
   say: {
     en: () => "The project is shared now.",
     ja: () => "プロジェクトを共有しました。",
   },
-  run: async (
-    context: OperationContext<Env>,
-    { projectId, members },
-  ): Promise<OperationRun<ProjectShared, ProjectShareRefusal>> => {
-    const [project, people] = await Promise.all([
-      readOwnProject(context, projectId),
-      listMembers(context),
-    ]);
-    if (project === null) return refused("project_unavailable");
-    if (project.access.kind === "shared")
-      return refused("project_shared_already");
-    const users = new Map(
-      people.map(({ personId, userId }) => [personId, userId]),
-    );
-    const given = members.flatMap(({ personId, role }) => {
-      const userId = users.get(personId);
-      return userId === undefined ? [] : [{ userId, role }];
-    });
-    if (given.length !== members.length)
-      return refused("project_member_unavailable");
-    const stop = await changeAccess(context, projectId, {
-      kind: "share_project",
-      operationId: await stepId(context.key),
-      expectedAccessRevision: project.access.accessRevision,
-      members: given,
-    });
+  run: lookAgain(async (context, input) => {
+    const opened = await openProjectShare(context, input);
+    if (opened.kind === "refused") return opened;
+    const { project, given, there } = opened;
+    const stop = there
+      ? null
+      : await changeAccess(context, project.id, {
+          kind: "share_project",
+          operationId: await stepId(context.key),
+          expectedAccessRevision: project.access.accessRevision,
+          members: given.map(({ userId, role }) => ({ userId, role })),
+        });
     return (
       stop ?? {
         kind: "done",
-        outcome: { projectId, members: given.length },
+        outcome: { projectId: project.id, members: given.length },
       }
     );
-  },
+  }),
 });
 
 type MemberSet = Readonly<{
@@ -567,10 +602,7 @@ export const projectMemberSet = defineOperation({
           ? "この人をプロジェクトから外しました。"
           : `この人をプロジェクトの${PROJECT_ROLE_WORDS[role].ja}にしました。`,
   },
-  run: async (
-    context: OperationContext<Env>,
-    input,
-  ): Promise<OperationRun<MemberSet, ProjectShareRefusal>> => {
+  run: lookAgain(async (context, input) => {
     const opened = await openMember(context, input);
     if (opened.kind === "refused") return opened;
     const { project, before, userId } = opened;
@@ -590,7 +622,7 @@ export const projectMemberSet = defineOperation({
               : { kind: "set_project_member", ...step, role: input.role },
           );
     return stop ?? { kind: "done", outcome: { ...input, before } };
-  },
+  }),
 });
 
 async function openMember(

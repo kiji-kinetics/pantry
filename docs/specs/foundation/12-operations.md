@@ -825,6 +825,13 @@ the change, and the store writes nothing when it has that value.
   after the change. If not, a `key` step stays `unknown`, and the agent tells the person
   what the record shows. A `value` step gets a new card.
 - **A run with no person** recovers nothing by itself: a person decides.
+- **Two equal calls at the same moment** have two keys, for example from two tabs, or from a
+  person and the agent. The store accepts one of them. An operation of a chat, a project, a
+  Case or a goal then reads the record again and runs one more time (`lookAgain` of
+  `foundation/conversation/operations/parts.ts`). So the second caller gets `changed: false`,
+  or the refusal that is true now. If the store refuses two times, the answer is
+  `unavailable`. `project.share` with the members that the project has already is done, not
+  refused.
 
 ### The callers of a change
 

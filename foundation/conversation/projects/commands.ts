@@ -370,11 +370,19 @@ async function prepareCommand(
   }
 }
 
+type DeletionBlock = Extract<
+  Rejection,
+  | "project_unavailable"
+  | "project_is_default"
+  | "project_contains_shared_chats"
+  | "project_contains_cases"
+>;
+
 export async function readDeletionBlock(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   projectId: ProjectId,
-): Promise<Rejection | null> {
+): Promise<DeletionBlock | null> {
   const row = await db
     .prepare(
       `SELECT
