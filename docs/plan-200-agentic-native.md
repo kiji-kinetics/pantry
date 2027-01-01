@@ -1144,6 +1144,39 @@ the Integrations page starts it alone when the data is late.
 - Each connect, each key and each secret stays with a person on the page, as a route.
 - New reads: `integration_accounts.read` and `slack_direct_messages.read`.
 
+**The members and the access: five operations.**
+
+| Operation               | Level | Who decides |
+| ----------------------- | ----: | ----------- |
+| `member.invite`         |     4 | An admin    |
+| `invitation.revoke`     |     3 | An admin    |
+| `access.change`         |     4 | An admin    |
+| `access_defaults.apply` |     4 | An admin    |
+| `ai_budget.set`         |     3 | An admin    |
+
+- The owner invites a person, sets a role and changes the access with the agent, with one
+  sign-in for each level 4 step.
+- One save of the access is one list and one decision. The card names each permission and each
+  holder, in both languages.
+- The agent never sees the link of an invitation. A person makes the link on the page.
+- On a page, each change of the access needs the tap now, and so does an invitation.
+
+**The agents: 17 operations.**
+
+| Operation                                                                        | Level |
+| -------------------------------------------------------------------------------- | ----: |
+| `agent.permissions_set`, `agent.start_with_permissions`                          |     4 |
+| `agent.create`, `.change`, `.start`, `.version_use`, `.budget_set`               |     3 |
+| `agent_area.create`, `.scope_add`; `agent_skill.create`, `.change`, `.attach`    |     3 |
+| `agent_proposal.accept`                                                          |     3 |
+| `agent_schedule.set`, `agent_cue.set`, `agent_proposal.dismiss`, `agent.run_now` |     2 |
+
+- An admin decides each of them, with one capability (`organisation.agent.manage`).
+- An agent gets a new permission only after a person signs in again. To start an agent that
+  brings new permissions is an operation of its own, because a level belongs to an operation.
+- New read: `agent_skill.read`. The draft tool of the configuration proposes only a price
+  allowance now.
+
 **What stays in the action ledger.** The refund, the cancel of an order, the release of a
 capture, the refund at a provider, the tracking number, the listing, the price and the price
 allowance do not move to an operation. The agent proposes them today, and a person approves

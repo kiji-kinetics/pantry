@@ -137,14 +137,14 @@ owner can read and restore it. A D1 fault answers `authority_unavailable`.
 
 ### Capabilities, policy and grants
 
-- **Catalogue.** `CAPABILITY_CATALOGUE` has 103 capabilities, each at version 1. A
+- **Catalogue.** `CAPABILITY_CATALOGUE` has 109 capabilities, each at version 1. A
   capability has a label, a description, a category, a risk (`read`, `propose` or
   `external_effect`), a target kind, a provider dependency and its policy modes.
 - **Policy mode.** Each Organisation has one `organisation_capability_policy` row for
   each capability: `enabled`, `approval_required` or `disabled`. The catalogue gives the
-  modes that a capability accepts (`access_mode_unsupported`). 40
+  modes that a capability accepts (`access_mode_unsupported`). 39
   capabilities accept `enabled` or `disabled`, 7 accept `approval_required` or
-  `disabled`, and 56 accept each mode. The capability of an operation accepts each mode:
+  `disabled`, and 63 accept each mode. The capability of an operation accepts each mode:
   `approval_required` raises its operations to level 3 (FND-12).
 - **A change of the access.** `access.change` (level 4) takes one list of policy modes,
   new grants and revokes, so that one save needs one sign-in. The card names each
