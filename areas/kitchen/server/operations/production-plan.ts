@@ -175,7 +175,25 @@ async function planLines(
   return lines;
 }
 
-async function planActor({ env, scope }: OperationCardContext<Env>) {
+export async function plannedQuantities(
+  context: Pick<OperationCardContext<Env>, "env" | "scope">,
+  locationId: string,
+) {
+  const organisation = await planActor(context);
+  const plan = await organisation.readProductionPlan({
+    organisationId: context.scope.organisationId,
+    locationId,
+  });
+  if (!plan.ok) throw new Error("The production plan could not be read");
+  return new Map(
+    plan.value.lines.map((line) => [line.requestId, line.quantity]),
+  );
+}
+
+async function planActor({
+  env,
+  scope,
+}: Pick<OperationCardContext<Env>, "env" | "scope">) {
   return requireActiveOrganisationActor<KitchenOrganisationActor>({
     env,
     organisationId: scope.organisationId,
@@ -258,15 +276,7 @@ export const productionPlanEdit = defineOperation({
     const lines = desk === null ? null : await planLines(desk, input);
     if (lines === null) throw new Error("Commerce gave no production request");
     if ("kind" in lines) return lines;
-    const organisation = await planActor(context);
-    const plan = await organisation.readProductionPlan({
-      organisationId: context.scope.organisationId,
-      locationId: input.locationId,
-    });
-    if (!plan.ok) throw new Error("The production plan could not be read");
-    const planned = new Map(
-      plan.value.lines.map((line) => [line.requestId, line.quantity]),
-    );
+    const planned = await plannedQuantities(context, input.locationId);
     const items = lines.map(({ item }) => item);
     return {
       kind: "card",

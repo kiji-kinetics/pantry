@@ -403,10 +403,10 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
 | `costs_plan_save`                                                                | `commerce.supply_cost.save` | Operation | The operation `costs_plan.save`: labor, rent, the weekday units, the spoilage, the forecast  |
 | `costs_sheet_edit`                                                               | `commerce.supply_cost.save` | Operation | The operation `costs_sheet.edit`: 1 to 100 draft cells of one request, each set or none      |
 | `costs_sheet_edit_undo`                                                          | `commerce.supply_cost.save` | Operation | The operation `costs_sheet.edit_undo`: takes one such call back (FND-10)                     |
-| `costs_google_sheet_push`                                                        | `commerce.supply_cost.save` | Operation | The operation `costs_google_sheet.push`: the saved model goes to the linked Google Sheet     |
+| `costs_google_sheet_push`                                                        | `commerce.costs.export`     | Operation | The operation `costs_google_sheet.push`: the saved model goes to the linked Google Sheet     |
 | `costs_google_sheet_pull`                                                        | `commerce.supply_cost.save` | Operation | The operation `costs_google_sheet.pull`: the edited cells of the Sheet go into the draft     |
-| `costs_google_sheet_link`, `costs_google_sheet_unlink`                           | `commerce.supply_cost.save` | Operation | A new Sheet or a Sheet that the person names, and the end of the link                        |
-| `costs_google_sheet_auto_push_set`                                               | `commerce.supply_cost.save` | Operation | The switch **Push on Save changes**                                                          |
+| `costs_google_sheet_link`, `costs_google_sheet_unlink`                           | `commerce.costs.export`     | Operation | A new Sheet or a Sheet that the person names, and the end of the link                        |
+| `costs_google_sheet_auto_push_set`                                               | `commerce.costs.export`     | Operation | The switch **Push on Save changes**                                                          |
 | `market_indicator_link`                                                          | `commerce.supply_cost.save` | Operation | The operation `market_indicator.link`: the market price of one stock item, or none           |
 | `costs_view_open_tab`, `costs_view_filter_category`, `costs_view_select_product` | The `costs` page surface    | Surface   | Open a tab, filter by category or select a product on the person's screen. They save nothing |
 
@@ -524,7 +524,7 @@ The control routes are under `/v1/control/organisations/:id/commerce/costs`
 - **Google Sheets sync.** An Organisation with an active `google_drive` (`drive.file`)
   connection can create a live 7-tab Google Sheet (`Income_Statement`, `Assumptions`,
   `Menu`, `Weekly`, `Supplies`, `BOM`, `Forecast_12w`) or link an existing Sheet from the
-  **Sheets** popover. Each step of the popover is an operation of an operator (FND-12,
+  **Sheets** popover. Each step uses the same operation on the page and in chat (FND-12,
   `areas/kitchen/server/operations/costs-google-sheet.ts`): `costs_google_sheet.link`,
   `.unlink`, `.auto_push_set`, `.push` and `.pull`.
   `Income_Statement` opens first with a traditional vertical P&L (Gross Sales,
@@ -535,7 +535,12 @@ The control routes are under `/v1/control/organisations/:id/commerce/costs`
   saved model with live formulas, and a pull brings the edited Sheet cells back into
   the shared Yjs draft for review, undo and **Save changes**. The link metadata lives
   in `OrganisationDO` Actor SQLite (`costs_google_sheet_link`, one row). `GET` adds
-  `googleSheet`: whether Drive is connected, its account name and the link.
+  `googleSheet` with the Drive connection, its account name, export access and the link.
+  An admin or owner selects the destination and controls automatic exports.
+  Linking an existing Sheet starts with both overwrite switches off. Creating a new
+  Sheet enables automatic export. Operators can save costs and pull edits. Manual
+  export requires the operator grant `commerce.costs.export`. Chat needs this
+  capability for export and settings. Each save uses the configured automatic export.
 - With `drive.file`, Pantry reaches only a Sheet that it created or that the person
   opened with Pantry. A link to another Sheet gets 404 from Google, and the operation
   refuses with `google_sheet_no_access`. Each other refusal of Google is
@@ -555,7 +560,7 @@ The control routes are under `/v1/control/organisations/:id/commerce/costs`
   call makes no second Sheet. The same Sheet again changes nothing. An answer holds the
   id of the Sheet, counts and times: no token, no address and no text of the Sheet. The
   card of a link shows the address that the person gave, and each other card names the
-  Sheet by its title, in a value. A push and a link wait for the person who asked,
+  Sheet by its title and URL. A push and a link wait for the person who asked,
   because the costs of the shop go into a document and a push replaces its tabs. A pull
   writes a draft that each member reads: in a private chat the person who asked allows
   one card, and the server then makes the pull.
@@ -595,8 +600,9 @@ saved rows.
 | Save pack terms, lot costs, labor, rent, units | No                    | Yes               | Yes             | The save tools, if the person is an operator or higher                       |
 | Save recipe quantities                         | No                    | Yes               | Yes             | `recipe_save`, which the person who asked confirms, with the rules of KIT-03 |
 | Save a buyer-facing price                      | No                    | No (what-if only) | Yes             | No; a proposal only                                                          |
-| Push to or pull from the linked Google Sheet   | No                    | Yes               | Yes             | `costs_google_sheet_push` (a card), `costs_google_sheet_pull`                |
-| Create, link or unlink a Sheet; auto-push      | No                    | Yes               | Yes             | The operations; a link and an unlink wait for the person who asked           |
+| Push to the linked Google Sheet                | No                    | With export grant | Yes             | `costs_google_sheet_push` (a card)                                            |
+| Pull from the linked Google Sheet              | No                    | Yes               | Yes             | `costs_google_sheet_pull`                                                     |
+| Create, link or unlink a Sheet; auto-push      | No                    | No                | Yes             | The operations; a link and an unlink wait for the person who asked           |
 | Read actuals                                   | Yes                   | Yes               | Yes             | With the `order` read of the turn                                            |
 
 | Limit                    | Value                                    | Constant                                              |

@@ -273,7 +273,7 @@ export const DEVICES_MESSAGES = defineMessages({
         label: "Resume…",
         question: (name: string) => `Resume ${name}?`,
         consequence:
-          "Check that the area around it is clear. Kiji Pantry can send it new tasks after this.",
+          "Check that the area is clear. This clears the pause. Other restrictions stay in place.",
         confirm: "Resume",
         done: (name: string) => `${name} resumed.`,
       },
@@ -690,7 +690,7 @@ export const DEVICES_MESSAGES = defineMessages({
         label: "再開…",
         question: (name) => `${name}を再開しますか？`,
         consequence:
-          "周囲に人や物がないことを確認してください。この後、Kiji Pantry は新しいタスクを送れます。",
+          "周囲に人や物がないことを確認してください。一時停止を解除しても、ほかの制限は残ります。",
         confirm: "再開",
         done: (name) => `${name}を再開しました。`,
       },

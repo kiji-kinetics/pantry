@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
-import { http, type HttpResponseResolver } from "msw";
+import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
 
@@ -90,6 +90,12 @@ async function slackPlanJourney({ task }: TestContext): Promise<void> {
     http.post(
       "https://openrouter.ai/api/v1/chat/completions",
       replyToModel.bind(null, recorded, first, second),
+    ),
+    http.get("https://slack.com/api/conversations.info", () =>
+      HttpResponse.json({
+        ok: true,
+        channel: { is_private: false, is_ext_shared: false },
+      }),
     ),
     slack.handler,
   );

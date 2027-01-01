@@ -16,6 +16,7 @@ import {
 } from "@kiji-kinetics/agent/provider-workflows/file-context-credential";
 import type {
   CostsGoogleSheetLink,
+  CostsGoogleSheetStatus,
   CostsOverview,
 } from "@kiji-kinetics/kitchen-control-api";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -130,6 +131,7 @@ type LinkedAccess = Readonly<{
 
 export async function readCostsPage(
   input: Readonly<{
+    exportAccess: CostsGoogleSheetStatus["exportAccess"];
     env: Env;
     scope: OrganisationExecutionScope;
     overview: CostsOverviewSource;
@@ -149,6 +151,7 @@ export async function readCostsPage(
     value: {
       ...overview.value,
       googleSheet: {
+        exportAccess: input.exportAccess,
         driveConnected: driveAccount !== null,
         driveAccountEmail: driveAccount?.displayName ?? null,
         link: link.ok ? publicLink(link.value) : null,

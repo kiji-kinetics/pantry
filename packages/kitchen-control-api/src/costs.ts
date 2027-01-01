@@ -323,6 +323,11 @@ const costsGoogleSheetLinkSchema = Type.Object({
 export type CostsGoogleSheetLink = Static<typeof costsGoogleSheetLinkSchema>;
 
 const costsGoogleSheetStatusSchema = Type.Object({
+  exportAccess: Type.Union([
+    Type.Literal("none"),
+    Type.Literal("push"),
+    Type.Literal("manage"),
+  ]),
   driveConnected: Type.Boolean(),
   driveAccountEmail: nullableText,
   link: Type.Union([costsGoogleSheetLinkSchema, Type.Null()]),

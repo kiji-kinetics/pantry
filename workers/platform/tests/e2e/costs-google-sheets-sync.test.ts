@@ -38,11 +38,18 @@ import {
 } from "./bake-support";
 import { publishCafeMenu } from "./cafe-order-support";
 import { commerceHeaders, connectCommerceFixture } from "./commerce-support";
+import { chatAtRegister } from "./chat-journey-support";
 import { fetchCosts } from "./costs-support";
-import { installMemoryFixture, type Member } from "./memory-support";
+import {
+  installMemoryFixture,
+  joinMember,
+  type Member,
+} from "./memory-support";
 import { network } from "./network";
 import {
   allowWaitingOperation,
+  decideOperation,
+  grantToRoles,
   operate,
   waitingOperations,
 } from "./operation-support";
@@ -93,7 +100,7 @@ function agentScripts(): Readonly<Record<string, Script>> {
     PUSHSHEET: {
       tool: "costs_google_sheet_push",
       args: () => ({}),
-      ask: ["commerce.supply_cost.save"],
+      ask: ["commerce.costs.export"],
     },
   };
 }
@@ -316,6 +323,20 @@ it(
     }
     expect(writeCalls).toBe(0);
 
+    const operator = await joinMember(
+      fixture.organisationId,
+      "sheet-baker",
+      "operator",
+    );
+    const deniedLink = await operate(
+      shop,
+      operator,
+      "costs_google_sheet.link",
+      NEW_SHEET,
+    );
+    expect(deniedLink.body).toMatchObject({
+      error: "organisation_role_insufficient",
+    });
     const created = await operate(
       shop,
       fixture.author,
@@ -374,6 +395,7 @@ it(
     const linkedOverviewRes = await fetchCosts(fixture.author, orgPath, "GET");
     const linkedOverview = parseCostsOverview(await linkedOverviewRes.json());
     expect(linkedOverview.googleSheet).toMatchObject({
+      exportAccess: "manage",
       driveConnected: true,
       driveAccountEmail: "bakery@kiji.sh",
       link: {
@@ -382,6 +404,21 @@ it(
         lastSyncError: null,
       },
     });
+
+    const deniedExport = await operate(
+      shop,
+      operator,
+      "costs_google_sheet.push",
+      {},
+    );
+    expect(deniedExport.body).toMatchObject({
+      error: "operation_grant_required",
+    });
+    const beforeGrant = parseCostsOverview(
+      await (await fetchCosts(operator, orgPath, "GET")).json(),
+    );
+    expect(beforeGrant.googleSheet?.exportAccess).toBe("none");
+    expect(writeCalls).toBe(1);
 
     const assumptionsRows = structuredClone(writtenTabs.Assumptions!);
     assumptionsRows[5]![1] = 45_000;
@@ -459,7 +496,7 @@ it(
     );
 
     const writeCallsBeforeSave = writeCalls;
-    const saveRes = await fetchCosts(fixture.author, orgPath, "POST", {
+    const saveRes = await fetchCosts(operator, orgPath, "POST", {
       kind: "save_sheet",
       merchantRevision: linkedOverview.merchantRevision,
       requestedAt: new Date().toISOString(),
@@ -516,21 +553,32 @@ it(
     expect(await rentCell()).toBe("21000");
 
     const writesBeforeAgentPush = writeCalls;
-    const pushChat = await chatDirect(fixture, fixture.author, "PUSHSHEET");
+    await grantToRoles(fixture.author, ["commerce.costs.export"], ["operator"]);
+    const afterGrant = parseCostsOverview(
+      await (await fetchCosts(operator, orgPath, "GET")).json(),
+    );
+    expect(afterGrant.googleSheet?.exportAccess).toBe("push");
+    for (const [operation, input] of [
+      ["costs_google_sheet.auto_push_set", { autoPushOnSave: false }],
+      ["costs_google_sheet.unlink", {}],
+    ] as const) {
+      const denied = await operate(shop, operator, operation, input);
+      expect(denied.body).toMatchObject({
+        error: "organisation_role_insufficient",
+      });
+    }
+    await chatAtRegister(fixture, operator, "PUSHSHEET");
     expect(toolValue(lastOutput(journey, "PUSHSHEET"))).toMatchObject({
       kind: "operation_staged",
     });
     expect(writeCalls).toBe(writesBeforeAgentPush);
-    const [pushCard] = await waitingOperations(shop, fixture.author);
+    const [pushCard] = await waitingOperations(shop, operator);
     expect(pushCard).toMatchObject({
       operation: "costs_google_sheet.push",
       level: 2,
     });
-    const agentPush = await allowWaitingOperation(
-      shop,
-      fixture.author,
-      pushChat,
-    );
+    if (!pushCard) throw new Error("Missing export decision");
+    const agentPush = await decideOperation(shop, operator, pushCard, "allow");
     expect(agentPush.status, JSON.stringify(agentPush.body)).toBe(200);
     expect(writeCalls).toBe(writesBeforeAgentPush + 1);
     expect(writtenTabs.Assumptions?.[6]?.[1]).toBe(20_000);
@@ -581,7 +629,7 @@ it(
     ).toMatchObject({ outcome: { changed: false } });
 
     const writesAfterUnlink = writeCalls;
-    await chatDirect(fixture, fixture.author, "PUSHSHEET");
+    await chatAtRegister(fixture, operator, "PUSHSHEET");
     expect(lastOutput(journey, "PUSHSHEET")).toContain(
       "No Google Sheet is linked",
     );
@@ -593,6 +641,8 @@ it(
       personPull: pullBody,
       agentPull,
       agentPush: agentPush.body,
+      deniedExport: deniedExport.body,
+      deniedLink: deniedLink.body,
       googleCalls: { createCalls, writeCalls, formatCalls, clearCalls },
     });
   },

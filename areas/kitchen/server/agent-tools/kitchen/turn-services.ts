@@ -30,7 +30,6 @@ import {
 } from "./costs-handlers";
 import { readRecipeWorkflowForEmbeddedHarness } from "./handlers";
 import { readSuppliersForEmbeddedHarness } from "./supplier-handlers";
-import { readProductionPlanForEmbeddedHarness } from "./production-plan-handlers";
 import type { KitchenToolServices } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import {
   moveWorkflowCanvasForEmbeddedHarness,
@@ -79,7 +78,6 @@ export function kitchenToolServices(
 ): KitchenToolServices {
   const tool = withToolContext({ ...turn, commerce: costsCommerce });
   return {
-    readProductionPlan: tool(readProductionPlanForEmbeddedHarness),
     readWorkflowCanvas: tool(readWorkflowCanvasForEmbeddedHarness),
     moveWorkflowCanvasObject: tool(moveWorkflowCanvasForEmbeddedHarness),
     readSavedBakeryRun: readSavedBakeryRunForHarness.bind(

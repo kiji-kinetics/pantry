@@ -113,8 +113,11 @@ const REQUESTABLE = {
   [CAPABILITY_KEYS.commerceRecipeSave]: {
     when: "When the work adds or edits a recipe",
   },
+  [CAPABILITY_KEYS.commerceCostsExport]: {
+    when: "When the work exports costs to Google Sheets or manages the export destination and automatic exports",
+  },
   [CAPABILITY_KEYS.commerceSupplyCostSave]: {
-    when: "When the work saves supplier pack prices, bulk tiers, fixed daily labor or rent, or Mon-Sun unit plans on Costs & margins, or pushes to or pulls from its linked Google Sheet",
+    when: "When the work saves supplier pack prices, bulk tiers, fixed daily labor or rent, or Mon-Sun unit plans on Costs & margins, or pulls from its linked Google Sheet",
   },
   [CAPABILITY_KEYS.commerceSupplierCreate]: {
     when: "When the work adds a supplier",
@@ -123,23 +126,26 @@ const REQUESTABLE = {
     when: "When the work records a delivery, a count, waste, damage or a correction of stock",
   },
   [CAPABILITY_KEYS.commerceProductionRequestAdvance]: {
-    when: "When the kitchen accepts, schedules or completes a production request",
-    note: "; the person who asked confirms completion",
+    when: "When the kitchen accepts a plan or accepts, schedules or completes a production request",
+    note: "; the person who asked confirms the plan or completion",
   },
   [CAPABILITY_KEYS.commercePurchasingManage]: {
     when: "When the work records an order, refreshes the purchase list or sets up purchasing",
   },
   [CAPABILITY_KEYS.commerceStockRequestChange]: {
-    when: "When the work asks the kitchen to make a product, accepts a production plan or sets up production requests",
+    when: "When the work asks the kitchen to make a product or sets up production requests",
   },
   [CAPABILITY_KEYS.deviceRead]: {
     when: "When the work reads the shop's devices",
+  },
+  [CAPABILITY_KEYS.deviceResume]: {
+    when: "When the work resumes a paused device after a person confirms it",
   },
   [CAPABILITY_KEYS.devicePause]: {
     when: "When the work pauses a shop device",
   },
   [CAPABILITY_KEYS.deviceChange]: {
-    when: "When the work resumes, restricts, renames, moves, confirms or removes a shop device, sets the limits of a sensor, or changes the alert times or the camera switch",
+    when: "When the work restricts, renames, moves, confirms or removes a shop device, sets the limits of a sensor, or changes the alert times or the camera switch",
     note: "; a person still confirms each change",
   },
   [CAPABILITY_KEYS.deviceCameraCapture]: {

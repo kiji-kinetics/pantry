@@ -1,6 +1,9 @@
+import { memberHasCapability } from "@kiji-kinetics/control/worker/authorization";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   parseCostsSheetWrite,
   type CostsSheetSaved,
+  type CostsGoogleSheetStatus,
 } from "@kiji-kinetics/kitchen-control-api";
 import type { CostsSaveRefusal } from "../../costs-sheet-save";
 import {
@@ -12,7 +15,11 @@ import {
 import { controlSessionCostsSheetSettlement } from "../../costs-sheet-settlement";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { createCommerceEntityPlaneClient } from "@kiji-kinetics/area-commerce-contract/server/client";
-import { controlError, controlJson, readJsonRecord } from "@kiji-kinetics/control/worker/http";
+import {
+  controlError,
+  controlJson,
+  readJsonRecord,
+} from "@kiji-kinetics/control/worker/http";
 import {
   finishInventoryOperation,
   resolveInventoryAccess,
@@ -53,7 +60,20 @@ export async function handleCosts(
   }
 
   if (request.method === "GET") {
+    let exportAccess: CostsGoogleSheetStatus["exportAccess"] = "none";
+    if (role === "owner" || role === "admin") {
+      exportAccess = "manage";
+    } else if (
+      role === "operator" &&
+      (await memberHasCapability(
+        access.value.authorized,
+        CAPABILITY_KEYS.commerceCostsExport,
+      ))
+    ) {
+      exportAccess = "push";
+    }
     const page = await readCostsPage({
+      exportAccess,
       env,
       scope: access.value.authorized.executionScope,
       overview: {
@@ -81,7 +101,11 @@ export async function handleCosts(
     try {
       sheet = parseCostsSheetWrite(body.value);
     } catch (error) {
-      return invalidBody("cost_sheet_invalid", error, "The cost sheet changes are invalid.");
+      return invalidBody(
+        "cost_sheet_invalid",
+        error,
+        "The cost sheet changes are invalid.",
+      );
     }
     const mutation = await resolveInventoryMutation(
       request,

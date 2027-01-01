@@ -220,6 +220,8 @@ it holds the capability.
 | `commerce_merchant_report`                                | `commerce.entity_plane.context` | Read      | `open_orders`, `low_stock_exposure`, `payment_failures`, `fulfillment_exceptions`, `product_sales`. `low_stock_exposure` uses the rows of the inventory views                                 |
 | `stock_receive`                                           | `commerce.stock.change`         | Operation | A delivery of one item: the quantity, the lot code and the expiry, the slip number and the purchase request. The person who asked confirms it on a card (FND-12)                              |
 | `stock_count`, `stock_adjust`                             | `commerce.stock.change`         | Operation | A count of an item or of one lot by its code; waste, damage or a correction by a quantity. The card shows the quantity before and after                                                       |
+| `production_plan_read` | `portal.pages.read` | Read | Review the quantities and revisions of waiting requests at one location. |
+| `production_plan_accept` | `commerce.production_request.advance` | Operation | Confirm all lines on one card. |
 | `production_request_create` | `commerce.stock_request.change` | Operation | Request a finished good. The server finds the position, recipe and revision. |
 | `production_request_advance` | `commerce.production_request.advance` | Operation | Accept, schedule or complete one request from `production_requests_read`. Only completion normally requires the operator to confirm in chat. |
 | `purchase_request_update`                                 | `commerce.purchasing.manage` | Operation | The order of a purchase request: who ordered, the delivery day and notes. The request keeps its number. It sends nothing to the supplier                                                      |
@@ -302,10 +304,10 @@ An insufficient role on an inventory route or operation gives 404.
   accepts the request. One line can fail while the others pass, so the outcome has one
   result for each line: `accepted`, `refused` with `request_missing`, `request_changed`
   or `quantity_invalid`, or `not_reached` when the engine gave no answer before a
-  command of that line. The page sends the revision of each request that it showed: a
-  request that another writer changed since is refused, unless it has the planned
-  quantity already. The agent sends no revision, and its card shows each request of
-  now. Each command has an id from the key of the call, and a request that is accepted
+  command of that line. The page and chat send the revision of each request they read.
+  Chat uses `commerce.production_request.advance`. The card shows all waiting lines.
+  A change to a planned quantity during review requires another confirmation.
+  A changed request must be read again before it can be updated. Purchasing stays separate. Each command has an id from the key of the call, and a request that is accepted
   with the planned quantity counts as accepted, so a second run accepts no request two
   times. When the engine gives no answer to a command, the end is not known, and the
   same call again finishes it. Accepted lines and lines of requests that are gone leave

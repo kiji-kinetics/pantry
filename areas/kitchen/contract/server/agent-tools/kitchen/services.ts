@@ -199,29 +199,6 @@ type RecipeWorkflowProposeTool = (
 
 export class RecipeWorkflowRequestError extends ToolRequestError {}
 
-export type HarnessProductionPlanRead = Readonly<{
-  readonly locationId: string;
-}>;
-
-export type HarnessProductionPlan = Readonly<{
-  readonly locationId: string;
-  readonly requests: readonly Readonly<{
-    readonly requestId: string;
-    readonly inventoryItemId: string;
-    readonly itemName: string | null;
-    readonly recipeId: string;
-    readonly requestedQuantity: string;
-    readonly unit: string;
-    readonly neededBy: string;
-    readonly plannedQuantity: string | null;
-  }>[];
-  readonly truncated: boolean;
-}>;
-
-type ProductionPlanReadTool = (
-  request: HarnessProductionPlanRead,
-) => Promise<HarnessProductionPlan>;
-
 export type PageViewExecute = (
   command: PageViewCommand,
   callId: string,
@@ -318,7 +295,6 @@ export type KitchenToolServices = {
   readonly readSuppliers: SupplierReadTool;
   readonly readRecipeWorkflow: RecipeWorkflowReadTool;
   readonly proposeRecipeWorkflow: RecipeWorkflowProposeTool;
-  readonly readProductionPlan?: ProductionPlanReadTool;
   readonly readWorkflowCanvas: WorkflowCanvasReadTool;
   readonly moveWorkflowCanvasObject: WorkflowCanvasMoveTool;
   readonly readBakes: BakeReadTool;

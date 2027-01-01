@@ -438,6 +438,8 @@ export function requiredMemberGrant(
   role: ControlRole,
 ): CapabilityKey | null {
   switch (operation.authority.capability) {
+    case CAPABILITY_KEYS.commerceCostsExport:
+      return role === "operator" ? CAPABILITY_KEYS.commerceCostsExport : null;
     case CAPABILITY_KEYS.deviceCameraCapture:
       return role === "operator" ? CAPABILITY_KEYS.deviceCameraRead : null;
     case CAPABILITY_KEYS.commercePurchasingManage:

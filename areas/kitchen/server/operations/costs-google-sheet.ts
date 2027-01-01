@@ -41,9 +41,9 @@ import { TIME } from "./stock-parts";
 
 const SHEET_ID = "^[A-Za-z0-9_-]{10,200}$";
 
-const AUTHORITY = {
-  capability: CAPABILITY_KEYS.commerceSupplyCostSave,
-  role: "operator",
+const MANAGE_EXPORT = {
+  capability: CAPABILITY_KEYS.commerceCostsExport,
+  role: "admin",
   readRole: "viewer",
 } as const;
 
@@ -187,7 +187,7 @@ function sheetFact(link: CostsGoogleSheetLink): OperationFact {
   return {
     label: LABELS.sheet,
     before: null,
-    after: link.title,
+    after: link.title + " · " + link.spreadsheetUrl,
     written: true,
   };
 }
@@ -270,7 +270,7 @@ export const costsGoogleSheetLink = defineOperation({
   ),
   refusals: LINK_REFUSALS,
   subject: () => ({ type: "costs_google_sheet", id: null }),
-  authority: AUTHORITY,
+  authority: MANAGE_EXPORT,
   content: { ...CONTENT, readers: "every_member" },
   level: 2,
   repeat: "value",
@@ -386,7 +386,7 @@ export const costsGoogleSheetUnlink = defineOperation({
   ),
   refusals: SHEET_REFUSALS,
   subject: () => ({ type: "costs_google_sheet", id: null }),
-  authority: AUTHORITY,
+  authority: MANAGE_EXPORT,
   content: CONTENT,
   level: 2,
   repeat: "value",
@@ -466,7 +466,7 @@ export const costsGoogleSheetAutoPushSet = defineOperation({
   ),
   refusals: SHEET_REFUSALS,
   subject: () => ({ type: "costs_google_sheet", id: null }),
-  authority: AUTHORITY,
+  authority: MANAGE_EXPORT,
   content: CONTENT,
   level: 1,
   repeat: "value",
@@ -522,8 +522,8 @@ type Pushed = Readonly<{ pushedAt: string }>;
 export const costsGoogleSheetPush = defineOperation({
   id: "costs_google_sheet.push",
   title: {
-    en: "Send Costs & margins to the Google Sheet",
-    ja: "コストと利益をGoogleスプレッドシートへ送信",
+    en: "Overwrite the linked Google Sheet with saved costs",
+    ja: "保存済みの原価でリンク先のシートを上書き",
   },
   description:
     "Send the saved Costs & margins model (assumptions, menu, weekly units, supplies, the bill of materials and the 12-week forecast, with live formulas) to the linked Google Sheet, as Push to Sheet does. It takes no input. " +
@@ -535,7 +535,11 @@ export const costsGoogleSheetPush = defineOperation({
   ),
   refusals: SHEET_REFUSALS,
   subject: () => ({ type: "costs_google_sheet", id: null }),
-  authority: AUTHORITY,
+  authority: {
+    capability: CAPABILITY_KEYS.commerceCostsExport,
+    role: "operator",
+    readRole: "viewer",
+  },
   content: CONTENT,
   level: 2,
   repeat: "value",
@@ -628,7 +632,11 @@ export const costsGoogleSheetPull = defineOperation({
   outcome: pulledSchema,
   refusals: SHEET_REFUSALS,
   subject: () => ({ type: "costs_google_sheet", id: null }),
-  authority: AUTHORITY,
+  authority: {
+    capability: CAPABILITY_KEYS.commerceSupplyCostSave,
+    role: "operator",
+    readRole: "viewer",
+  },
   content: { ...CONTENT, scope: "costs-sheet:shop", readers: "every_member" },
   level: 1,
   repeat: "value",
