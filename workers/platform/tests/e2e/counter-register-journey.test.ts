@@ -66,7 +66,7 @@ import {
   type Member,
 } from "./memory-support";
 import { network } from "./network";
-import { operate } from "./operation-support";
+import { expectOperatorDirectory, operate } from "./operation-support";
 import { openRouterText, openRouterToolCall } from "./slack-journey-support";
 import { offeredToolNames } from "./model-request-support";
 import { createSharedProject, openSharedChat } from "./project-support";
@@ -188,7 +188,6 @@ async function operatorRegisterChatJourney(): Promise<void> {
   const thread = (await read.json()) as {
     conversation: { timeline: readonly Record<string, unknown>[] };
     conversations: readonly { id: string }[];
-    projectDirectory: readonly unknown[];
   };
   expect(
     thread.conversation.timeline.flatMap((event) =>
@@ -196,7 +195,7 @@ async function operatorRegisterChatJourney(): Promise<void> {
     ),
   ).toEqual([FINANCIERS_STAGED]);
   expect(thread.conversations.map((summary) => summary.id)).toEqual([chat]);
-  expect(thread.projectDirectory).toEqual([]);
+  expectOperatorDirectory(thread);
 
   const ownerChat = newConversationId();
   await createConversation(author, ownerChat, route);
