@@ -30,6 +30,8 @@ export function tvPage(): string {
       "workers/platform/tests/build-tv-page.mjs",
       "apps/portal/src/tv",
       "surfaces/portal/ui/tv",
+      "areas/devices/ui/features/devices",
+      "packages/control-api/src/portal/touchscreen.ts",
       "packages/collaboration/src",
       ...BOARD_PAGE_SOURCES,
     ],

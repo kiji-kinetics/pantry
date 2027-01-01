@@ -1,4 +1,4 @@
-import { PanelDisplay } from "../page-code";
+import { PanelDisplay } from "./page-code";
 import { forgetPanelTimers } from "@kiji-kinetics/area-devices/ui/features/devices/panel-timers";
 import {
   parsePanelFeed,

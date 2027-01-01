@@ -124,8 +124,11 @@
     "packages/production-plan-crdt"
   ],
   "wiring": {
-    "about": "The wiring of a surface, which scripts/check-layer-debts.mjs does not count as surface-nonpublic (decision of the owner, 2026-11-27). pageTables: the one list of the pages of a surface; it may load the page of an area with import(), and a static import there still counts. previews: folders of pages that only a developer opens; no production build has one as an input (apps/portal/vite.config.ts), and no file outside the folder may import one. developmentLoads: the exceptions, each with its reason: a product file that loads a preview file only in development.",
-    "pageTables": ["surfaces/portal/ui/page-code.ts"],
+    "about": "The wiring of a surface, which scripts/check-layer-debts.mjs does not count as surface-nonpublic (decision of the owner, 2026-11-27). pageTables: the one list of the pages of each page entry of a surface (the Portal, and the screen player at /tv, which loads no Portal page); it may load the page of an area with import(), and a static import there still counts. previews: folders of pages that only a developer opens; no production build has one as an input (apps/portal/vite.config.ts), and no file outside the folder may import one. developmentLoads: the exceptions, each with its reason: a product file that loads a preview file only in development.",
+    "pageTables": [
+      "surfaces/portal/ui/page-code.ts",
+      "surfaces/portal/ui/tv/page-code.ts"
+    ],
     "previews": ["apps/portal/src/dev/"],
     "developmentLoads": {
       "apps/portal/src/bootstrap.tsx -> apps/portal/src/dev/chat-preview-data.ts": "The workflow demo answers its chat from the chat preview data in development. The import() is inside `if (import.meta.env.DEV)`, so a production build drops it: the built files hold no installChatPreviewFetch."
