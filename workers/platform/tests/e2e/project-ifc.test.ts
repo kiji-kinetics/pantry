@@ -9,7 +9,6 @@ import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import {
-  newProjectId,
   newConversationId,
   newUserId,
   type ConversationId,
@@ -69,6 +68,7 @@ import {
 import { network } from "./network";
 import { revokeAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
+import { createProject, refusalOf } from "./project-support";
 
 const SOURCE_NAME = "Restricted P54B supplier.pdf";
 const SOURCE_ID = "id:p54b-supplier";
@@ -85,6 +85,7 @@ const BASE = `/v1/control/organisations/${ORGANISATION_ID}/chat`;
 const PROJECTS = `/v1/control/organisations/${ORGANISATION_ID}/projects`;
 
 type Member = Readonly<{
+  organisationId: typeof ORGANISATION_ID;
   userId: UserId;
   personId: string;
   session: IssuedControlSession;
@@ -281,21 +282,11 @@ async function projectInformationFlowJourney(
     )
     .toBe(SOURCE_NAME);
 
-  const projectId = newProjectId();
-  expect(
-    (
-      await request(owner, PROJECTS, {
-        kind: "create_project",
-        operationId: crypto.randomUUID(),
-        projectId,
-        content: {
-          name: "P54B source project",
-          brief: BRIEF,
-          references: [{ kind: "file", ...reference, label: SOURCE_NAME }],
-        },
-      })
-    ).status,
-  ).toBe(200);
+  const projectId = await createProject(owner, {
+    name: "P54B source project",
+    brief: BRIEF,
+    references: [{ kind: "file", ...reference, label: SOURCE_NAME }],
+  });
   const conversationId = newConversationId();
   expect(
     (
@@ -388,22 +379,19 @@ async function projectInformationFlowJourney(
   );
   expect(restored).toEqual(before);
 
-  const share = await request(owner, `${PROJECTS}/${projectId}/access`, {
-    kind: "share_project",
-    operationId: crypto.randomUUID(),
-    expectedAccessRevision: 0,
+  const shareBody = await refusalOf(owner, "project.share", {
+    projectId,
     members: [
-      { userId: editor.userId, role: "editor" },
-      { userId: viewer.userId, role: "viewer" },
+      { personId: editor.personId, role: "editor" },
+      { personId: viewer.personId, role: "viewer" },
     ],
   });
-  const shareBody: unknown = await share.json();
   expect
     .soft(
       shareBody,
       "A prospective member's unrelated file grant cannot authorize restricted project metadata",
     )
-    .toMatchObject({ kind: "rejected" });
+    .toBe("project_reference_unavailable");
   const peerDirectory = await get(editor, `${BASE}/projects`);
   expect
     .soft(
@@ -411,21 +399,14 @@ async function projectInformationFlowJourney(
       "Denied member admission must leave metadata inaccessible",
     )
     .not.toContain(SOURCE_NAME);
-  const shareConversation = await request(
-    owner,
-    `${BASE}/conversations/${conversationId}/access`,
-    {
-      kind: "share_conversation",
-      operationId: crypto.randomUUID(),
-      expectedRevision: stored.revision,
-      projectId,
-      expectedProjectAccessRevision: 1,
-    },
-  );
-  const disclosure: unknown = await shareConversation.json();
+  const disclosure = await refusalOf(owner, "chat.share", {
+    chatId: conversationId,
+    projectId,
+    readersRevision: null,
+  });
   expect
-    .soft(disclosure, "Source restrictions must constrain history sharing")
-    .toMatchObject({ kind: "rejected" });
+    .soft(disclosure, "A chat cannot be shared in a project that stays private")
+    .toBe("chat_destination_unavailable");
   const peerReplay = await get(
     editor,
     `${BASE}?conversation=${conversationId}&observe=true`,
@@ -600,6 +581,7 @@ async function joinOrganisation(
       ),
   ]);
   return {
+    organisationId: ORGANISATION_ID,
     userId: joining.client.identity.userId,
     personId: joining.personId,
     session: joining.client.session,
@@ -631,6 +613,7 @@ async function member(
       .bind(organisationId, userId, personId, now),
   ]);
   return {
+    organisationId,
     userId,
     personId,
     session: await issueControlSession({

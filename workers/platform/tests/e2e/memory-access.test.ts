@@ -1,7 +1,6 @@
 import { expect, it, type TestContext } from "vitest";
 import {
   newConversationId,
-  newProjectId,
   type MemoryCommand,
   type MemoryContent,
 } from "@kiji-kinetics/control-api";
@@ -23,8 +22,12 @@ import {
   post,
   postJson,
   receiptMemoryId,
-  storedConversation,
 } from "./memory-support";
+import {
+  createSharedProject,
+  openSharedChat,
+  setProjectMember,
+} from "./project-support";
 
 it(
   "releases a Memory only to people who can read its author and every cited record, and withholds it when a source is revoked",
@@ -43,48 +46,13 @@ async function memoryAccessJourney({ task }: TestContext): Promise<void> {
     route,
     paths,
   } = await installMemoryFixture();
-  const { chat: CHAT, projects: PROJECTS, memories: MEMORIES } = paths;
-  const projectId = newProjectId();
-  expect(
-    (
-      await post(author, PROJECTS, {
-        kind: "create_project",
-        operationId: crypto.randomUUID(),
-        projectId,
-        content: {
-          name: "Supplier operations",
-          brief: "Supplier ordering notes.",
-          references: [],
-        },
-      })
-    ).status,
-  ).toBe(200);
-  const projectAccess = `${PROJECTS}/${projectId}/access`;
-  expect(
-    await postJson(author, projectAccess, {
-      kind: "share_project",
-      operationId: crypto.randomUUID(),
-      expectedAccessRevision: 0,
-      members: [{ userId: reviewer.userId, role: "editor" }],
-    }),
-  ).toMatchObject({ status: 200 });
-  const sharedConversationId = newConversationId();
-  await createConversation(author, sharedConversationId, route);
-  const unshared = await storedConversation(author, sharedConversationId);
-  if (unshared === null) throw new Error("conversation missing");
-  expect(
-    await postJson(
-      author,
-      `${CHAT}/conversations/${sharedConversationId}/access`,
-      {
-        kind: "share_conversation",
-        operationId: crypto.randomUUID(),
-        expectedRevision: unshared.revision,
-        projectId,
-        expectedProjectAccessRevision: 1,
-      },
-    ),
-  ).toMatchObject({ status: 200, body: { kind: "accepted" } });
+  const { memories: MEMORIES } = paths;
+  const projectId = await createSharedProject(
+    author,
+    { name: "Supplier operations", brief: "Supplier ordering notes." },
+    [{ userId: reviewer.userId, role: "editor" }],
+  );
+  const sharedConversationId = await openSharedChat(author, route, projectId);
   await instruct(author, sharedConversationId, "memory_access_shared");
   const sharedEntry = await instructionEntry(author, sharedConversationId);
 
@@ -519,14 +487,7 @@ async function memoryAccessJourney({ task }: TestContext): Promise<void> {
   };
   expect(beforeRevocation).toEqual({ reviewer: 2, author: 0 });
 
-  const revoked = await postJson(author, projectAccess, {
-    kind: "remove_project_member",
-    operationId: crypto.randomUUID(),
-    expectedAccessRevision: 1,
-    userId: reviewer.userId,
-  });
-  expect(revoked).toMatchObject({ status: 200 });
-  expect(revoked.body).not.toMatchObject({ kind: "rejected" });
+  await setProjectMember(author, projectId, reviewer.userId, null);
   expect(await list(reviewer)).toEqual([]);
   expect((await brainSummary(reviewer)).text).toBe(nothingWaits);
   expect(

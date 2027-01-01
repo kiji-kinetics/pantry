@@ -1,27 +1,22 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
-import type { ConversationId } from "@kiji-kinetics/control-api";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { commerceClient, commerceHeaders } from "./commerce-support";
-import {
-  installMemoryFixture,
-  storedConversation,
-  type MemoryFixture,
-} from "./memory-support";
+import { installMemoryFixture } from "./memory-support";
 import {
   chatActors,
   chatIds,
   chatWithTurn,
   lifecycles,
-  patchChat,
 } from "./chat-page-support";
 import {
   archiveAsOwner,
   deleteAndRunPurge,
   erasedTableResidue,
 } from "./purge-support";
+import { deleteArchivedChat } from "./project-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -44,7 +39,7 @@ async function purgeAfterMoveJourney({ task }: TestContext): Promise<void> {
   const deleted = await chatWithTurn(fixture, "purge_move_deleted");
   const keptActors = await chatActors(organisationId, kept);
   const deletedActors = await chatActors(organisationId, deleted);
-  await deleteChat(fixture, deleted);
+  await deleteArchivedChat(fixture.author, deleted);
   expect(await chatIds(organisationId)).toEqual([kept]);
   expect(
     await lifecycles(organisationId, deletedActors.sessionRegistryIds),
@@ -158,25 +153,6 @@ async function purgeAfterMoveJourney({ task }: TestContext): Promise<void> {
     { method: "PUT", body: JSON.stringify(result, null, 2) },
   );
   expect(written.status).toBe(200);
-}
-
-async function deleteChat(
-  fixture: MemoryFixture,
-  id: ConversationId,
-): Promise<void> {
-  const current = await storedConversation(fixture.author, id);
-  if (current === null) throw new Error("chat missing before the delete");
-  const archived = await patchChat(fixture, id, {
-    action: "archive",
-    expectedRevision: current.revision,
-  });
-  expect(archived.status, await archived.clone().text()).toBe(200);
-  const removed = await patchChat(fixture, id, {
-    action: "delete",
-    operationId: crypto.randomUUID(),
-    expectedRevision: current.revision,
-  });
-  expect(removed.status, await removed.clone().text()).toBe(200);
 }
 
 type Staff = Awaited<ReturnType<typeof commerceClient>>;

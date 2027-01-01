@@ -360,6 +360,9 @@ viewer, as its page is, and changes nothing.
   one agent with its instructions, its permissions and its versions.
 - `preferences_read` gives the language and the look of Pantry for the person who asks, and
   only for that person. A person who chose nothing gets the defaults, and no row is stored.
+- `preferences_set` changes the language, the mode, the theme, the kitchen scene and the
+  recipe view for that person (`preferences.set`, FND-12). It writes only the values that
+  differ, and the open pages of that person read them again (PRT-01).
 - `support_reference_read` says what failed behind one number that starts with `PANTRY-`,
   and whether to try again.
 

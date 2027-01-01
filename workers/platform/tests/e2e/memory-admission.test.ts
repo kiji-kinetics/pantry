@@ -3,7 +3,6 @@ import { fixtureDatabase } from "./organisation-database";
 import { expect, it, type TestContext } from "vitest";
 import {
   newConversationId,
-  newProjectId,
   type ConversationId,
   type MemoryCommand,
   type MemoryContent,
@@ -71,11 +70,10 @@ import {
   installMemoryFixture,
   instruct,
   instructionEntry,
-  postJson,
   receiptMemoryId,
-  storedConversation,
   type Member,
 } from "./memory-support";
+import { createSharedProject, openSharedChat } from "./project-support";
 
 const QUESTION = "When does the primary supplier close next-day orders?";
 const SHARED_FACT = "Next-day orders for the primary supplier close at noon.";
@@ -94,49 +92,16 @@ it(
 );
 
 async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
-  const { organisationId, organisation, author, reviewer, route, paths } =
+  const { organisationId, organisation, author, reviewer, route } =
     await installMemoryFixture();
-  const { chat: CHAT, projects: PROJECTS } = paths;
   const authorScope = { organisationId, userId: author.userId };
 
-  const projectId = newProjectId();
-  expect(
-    await postJson(author, PROJECTS, {
-      kind: "create_project",
-      operationId: crypto.randomUUID(),
-      projectId,
-      content: {
-        name: "Supplier operations",
-        brief: "Supplier ordering notes.",
-        references: [],
-      },
-    }),
-  ).toMatchObject({ status: 200 });
-  expect(
-    await postJson(author, `${PROJECTS}/${projectId}/access`, {
-      kind: "share_project",
-      operationId: crypto.randomUUID(),
-      expectedAccessRevision: 0,
-      members: [{ userId: reviewer.userId, role: "editor" }],
-    }),
-  ).toMatchObject({ status: 200 });
-  const sharedConversationId = newConversationId();
-  await createConversation(author, sharedConversationId, route);
-  const unshared = await storedConversation(author, sharedConversationId);
-  if (unshared === null) throw new Error("conversation missing");
-  expect(
-    await postJson(
-      author,
-      `${CHAT}/conversations/${sharedConversationId}/access`,
-      {
-        kind: "share_conversation",
-        operationId: crypto.randomUUID(),
-        expectedRevision: unshared.revision,
-        projectId,
-        expectedProjectAccessRevision: 1,
-      },
-    ),
-  ).toMatchObject({ status: 200, body: { kind: "accepted" } });
+  const projectId = await createSharedProject(
+    author,
+    { name: "Supplier operations", brief: "Supplier ordering notes." },
+    [{ userId: reviewer.userId, role: "editor" }],
+  );
+  const sharedConversationId = await openSharedChat(author, route, projectId);
   await instruct(author, sharedConversationId, "memory_admission_shared");
   const sharedEntry = await instructionEntry(author, sharedConversationId);
   const privateConversationId = newConversationId();

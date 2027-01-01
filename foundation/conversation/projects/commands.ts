@@ -2,7 +2,6 @@ import { ACTIVE_PLACEMENT_SQL } from "@kiji-kinetics/tenancy/organisation-execut
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   isProjectId,
-  type ProjectCatalogue,
   type ProjectCommand,
   type ProjectCommandResult,
   type ProjectId,
@@ -24,8 +23,8 @@ import {
   type ProjectAccessScope,
 } from "./access";
 import { prepareReturnPrivateChatsToDefault } from "./case-project";
-import { VISIBLE_PROJECTS, parseProjectRecord, readProject } from "./records";
-import { observeProjectReference, observeProjects } from "./references";
+import { VISIBLE_PROJECTS, readProject } from "./records";
+import { observeProjectReference } from "./references";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 const ACTIVE_PLACEMENT = ACTIVE_PLACEMENT_SQL;
@@ -47,45 +46,19 @@ type CommandActor = Readonly<{
 
 type Rejection = Variant<ProjectCommandResult, "rejected">["code"];
 
-export async function readProjectCatalogue(
-  env: Env,
-  execution: OrganisationExecutionScope,
-  scope: ProjectAccessScope,
-): Promise<ProjectCatalogue> {
-  const db = execution.database;
-  const [pointer, rows] = await db.batch<Record<string, unknown>>([
-    db
-      .prepare(
-        "SELECT project_id, revision FROM organisation_default_project WHERE organisation_id = ?",
-      )
-      .bind(scope.organisationId),
-    db
-      .prepare(
-        `${VISIBLE_PROJECTS} ORDER BY p.created_at ASC, p.project_id ASC`,
-      )
-      .bind(scope.userId, scope.organisationId),
-  ]);
-  const designated = pointer?.results[0];
-  if (
-    designated === undefined ||
-    !isProjectId(designated.project_id) ||
-    !isPositiveInteger(designated.revision)
-  )
+export async function readDefaultProject(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+): Promise<Readonly<{ projectId: ProjectId; revision: number }>> {
+  const row = await db
+    .prepare(
+      "SELECT project_id, revision FROM organisation_default_project WHERE organisation_id = ?",
+    )
+    .bind(organisationId)
+    .first<Record<string, unknown>>();
+  if (!isProjectId(row?.project_id) || !isPositiveInteger(row.revision))
     throw new Error("default_project_unavailable");
-  const projects = await observeProjects(
-    env,
-    execution,
-    scope,
-    (rows?.results ?? []).map(parseProjectRecord),
-    Date.now(),
-  );
-  return {
-    defaultProject: {
-      projectId: designated.project_id,
-      revision: designated.revision,
-    },
-    projects,
-  };
+  return { projectId: row.project_id, revision: row.revision };
 }
 
 export async function mutateProject(
@@ -397,7 +370,7 @@ async function prepareCommand(
   }
 }
 
-async function readDeletionBlock(
+export async function readDeletionBlock(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   projectId: ProjectId,

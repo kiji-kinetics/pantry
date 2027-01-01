@@ -1,7 +1,7 @@
 import { signalChat } from "../../chat/signals";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { isConversationId, isProjectId } from "@kiji-kinetics/control-api";
-import { parseChatDirectoryCommand } from "@kiji-kinetics/control-api";
+import { parseProjectPlacementCommand } from "@kiji-kinetics/control-api";
 import {
   mutateChatDirectory,
   readAuthorizedProjectDirectory,
@@ -137,7 +137,7 @@ export async function handleChatDirectoryRoute(
     );
   const body = await readBoundedJsonRecord(request, 16 * 1024);
   if (body === null) return controlError("project_request_invalid", 422);
-  const command = parseChatDirectoryCommand(body);
+  const command = parseProjectPlacementCommand(body);
   if (command === null) return controlError("project_request_invalid", 422);
   const execution = await OrganisationExecutionScope.resolve(
     env,
@@ -151,11 +151,6 @@ export async function handleChatDirectoryRoute(
     Date.now(),
   );
   if (result.kind === "accepted")
-    signalChat(
-      execution.value,
-      command.kind === "move_chat"
-        ? { kind: "organisation" }
-        : { kind: "user", userId: scope.userId },
-    );
+    signalChat(execution.value, { kind: "user", userId: scope.userId });
   return controlJson(result, result.kind === "accepted" ? 200 : 409);
 }

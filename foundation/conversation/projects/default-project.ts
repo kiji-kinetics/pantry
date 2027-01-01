@@ -4,7 +4,7 @@ import {
   type ProjectRole,
 } from "@kiji-kinetics/control-api";
 import type { OnboardingControlRole } from "@kiji-kinetics/contracts";
-import { assertNever, sha256Hex } from "@kiji-kinetics/std";
+import { assertNever, sha256Hex, uuidOfHex } from "@kiji-kinetics/std";
 import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
@@ -15,9 +15,7 @@ export async function baseProjectId(
   organisationId: OrganisationId,
 ): Promise<ProjectId> {
   const digest = await sha256Hex(`base-project:${organisationId}`);
-  const parsed = parseProjectId(
-    `project_${digest.slice(0, 8)}-${digest.slice(8, 12)}-${digest.slice(12, 16)}-${digest.slice(16, 20)}-${digest.slice(20, 32)}`,
-  );
+  const parsed = parseProjectId(`project_${uuidOfHex(digest)}`);
   if (!parsed.ok) throw new Error("base_project_id_invalid");
   return parsed.value;
 }

@@ -59,6 +59,19 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Propose a change of the members": "メンバーの変更を提案する",
   "Propose the role of a member, the removal of a member, an invitation to the shop, or the end of an invitation, as an admin does on the Organisation settings. A person confirms each step: a change of a role or of the members needs a passkey or a new Google sign-in. Only for an admin or the owner who asked.":
     "管理者が組織の設定で行うように、メンバーの役割の変更、メンバーの削除、店舗への招待、招待の取り消しを提案します。各操作は人が確認します。役割やメンバーの変更には、パスキーまたはGoogleでの再ログインが必要です。依頼した管理者またはオーナーだけが使えます。",
+  "Keep the chats in order": "チャットを整理する",
+  "Rename, pin, archive, move, branch or delete a Portal chat of the person who asked, and set, pause, resume, clear or complete its goal. A person confirms a goal, a branch and a delete on a card. The agent reaches only a chat that this person can open.":
+    "依頼した人のポータルのチャットについて、名前の変更、固定、アーカイブ、移動、分岐、削除と、目標の設定、一時停止、再開、削除、完了を行います。目標、分岐、削除は人がカードで確認します。エージェントが扱えるのは、依頼した人が開けるチャットだけです。",
+  "Share a chat or a project": "チャットやプロジェクトを共有する",
+  "Share a Portal chat with the members of a shared project, share a project with other members of the shop, or change the members of a project. The person who asked confirms each step on a card that names who can read it.":
+    "ポータルのチャットを共有プロジェクトのメンバーに共有する、プロジェクトを店舗の他のメンバーに共有する、またはプロジェクトのメンバーを変更します。依頼した人が、誰が読めるかを示すカードで各操作を確認します。",
+  "Create and change projects": "プロジェクトを作成・変更する",
+  "Create, edit or delete a project of the person who asked, choose the default project, or move a Case to another project. A person confirms each change of a project on a card. The agent reaches only a project that this person can open.":
+    "依頼した人のプロジェクトの作成、編集、削除、既定のプロジェクトの選択、別のプロジェクトへのケースの移動を行います。プロジェクトの変更は人がカードで確認します。エージェントが扱えるのは、依頼した人が開けるプロジェクトだけです。",
+  "Change the display of the person who asked":
+    "依頼した人の表示設定を変更する",
+  "Change the language, the light or dark mode or the theme of Pantry for the person who asked. It changes nothing for other people, and each change has an Undo.":
+    "依頼した人のPantryの言語、ライトモードとダークモード、テーマを変更します。他の人の表示は変わらず、各変更は元に戻せます。",
   "Change the Google profile connection": "Googleプロフィールの接続を変更する",
   "Choose which location of the connected Google Business Profile the shop compares with, and end the connection, as an admin does in the Google Maps section of the Menu Designer page. A person confirms each change on a card. It changes nothing on Google, and it starts no connection: a person signs in with Google on the page. Only for a person who may do this on the page.":
     "管理者が「メニューデザイナー」のGoogleマップの欄で行うように、接続済みのGoogleビジネスプロフィールのうち店舗と比較する場所を選び、接続を終了します。各変更は人がカードで確認します。Google上の内容は変更せず、接続の開始も行いません。Googleへのサインインは人がページで行います。ページで同じ操作ができる人だけが対象です。",

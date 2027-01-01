@@ -7,6 +7,9 @@ import {
   isConversationId,
   parseChatSignal,
   SURFACE_EFFECT_SIGNAL,
+  type ConversationId,
+  type ProjectContent,
+  type ProjectId,
 } from "@kiji-kinetics/control-api";
 import { openSocket } from "./hibernatable-socket-support";
 import { parseStoredAttachment } from "@kiji-kinetics/agent/messages/stored-attachment";
@@ -112,7 +115,7 @@ import { SessionDO } from "../../src/actors/agent-session";
 import type { CaseDO } from "../../src/actors/case";
 import { readLatestHarnessCheckpoint } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
 import { ObservationEvidence } from "@kiji-kinetics/authority/policy/information-flow/oac";
-import { requireConversationId } from "../test-ids";
+import { requireConversationId, requireProjectId } from "../test-ids";
 import {
   installMerchantAgent,
   merchantAgentDefaultSkills,
@@ -123,6 +126,11 @@ import { readPortalOutput } from "./full-worker";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 import { runAlarmHandler, runArmedAlarm } from "./durable-object-alarm-support";
 import { offeredToolNames } from "./model-request-support";
+import { operate } from "./operation-support";
+import { archiveChat, forkChat, press, refusalOf } from "./project-support";
+import { forkChat as forkStoredChat } from "@kiji-kinetics/conversation/chat/forks";
+import { mutateProject } from "@kiji-kinetics/conversation/projects/commands";
+import { readChatControlAuthority } from "@kiji-kinetics/conversation/chat/information-flow";
 
 const CONVERSATION_ID = "conv_cc97400f-2eb9-52d3-b35e-56a9ef3e6085";
 const LONG_TEXT = 'Canonical long response: café, 焼き菓子, "quoted". '
@@ -732,17 +740,9 @@ it(
       projectId: "project_27797abb-e120-5e65-8935-80cc9f4e4149",
       brief: PROJECT_BAKERY_BRIEF,
     });
-    const busyMove = await moveProjectContextChat(
-      session,
-      scope,
-      conversationId,
-      "project_00000000-0000-4000-8000-000000000042",
-    );
-    expect(busyMove.status).toBe(409);
-    expect(await busyMove.json()).toEqual({
-      kind: "rejected",
-      code: "chat_running",
-    });
+    expect(
+      await moveProjectContextChat(session, conversationId, AUTUMN_PROJECT_ID),
+    ).toMatchObject({ status: 409, body: { error: "chat_running" } });
     await editAutumnProjectDuringTurn(session, scope, savedRunId);
     const actor = await resolveActiveSessionActor({
       env,
@@ -3616,87 +3616,76 @@ async function discoverableToolCall(
   );
 }
 
+const BAKERY_PROJECT_ID = requireProjectId(
+  "project_27797abb-e120-5e65-8935-80cc9f4e4149",
+);
+const AUTUMN_PROJECT_ID = requireProjectId(
+  "project_00000000-0000-4000-8000-000000000042",
+);
 const PROJECT_BAKERY_BRIEF =
   "BAKERY_INHERITANCE: cold tray capacity is six. Do not infer physical execution.";
 const PROJECT_AUTUMN_BRIEF =
   "AUTUMN_INHERITANCE: prepare the seasonal launch with a vegetarian menu.";
-async function projectContextMutation(
-  session: IssuedControlSession,
-  commandValue: unknown,
-): Promise<void> {
-  const result = await runEndpoint(
-    session,
-    `/v1/control/organisations/${ORGANISATION_ID}/projects`,
-    commandValue,
-  );
-  expect(result).toMatchObject({ kind: "accepted" });
-}
 async function prepareProjectContextJourney(
   session: IssuedControlSession,
   scope: ConversationScope,
   conversationId: string,
   savedRunId: string,
 ): Promise<void> {
-  for (const id of [
-    "project_27797abb-e120-5e65-8935-80cc9f4e4149",
-    "project_00000000-0000-4000-8000-000000000042",
-  ]) {
-    await projectContextMutation(session, {
-      kind: "create_project",
-      projectId: id,
-      operationId: `create_${id}`,
-      content: {
-        name:
-          id === "project_27797abb-e120-5e65-8935-80cc9f4e4149"
-            ? "Bakery capacity"
-            : "Autumn menu launch",
-        brief:
-          id === "project_27797abb-e120-5e65-8935-80cc9f4e4149"
-            ? PROJECT_BAKERY_BRIEF
-            : "AUTUMN_OLD: superseded before the next admission.",
-        references: [
-          { kind: "bakery_run", id: savedRunId, label: "Shared saved run" },
-        ],
-      },
-    });
-  }
+  const references = [
+    { kind: "bakery_run" as const, id: savedRunId, label: "Shared saved run" },
+  ];
+  await seedProject(scope, BAKERY_PROJECT_ID, {
+    name: "Bakery capacity",
+    brief: PROJECT_BAKERY_BRIEF,
+    references,
+  });
+  await seedProject(scope, AUTUMN_PROJECT_ID, {
+    name: "Autumn menu launch",
+    brief: "AUTUMN_OLD: superseded before the next admission.",
+    references,
+  });
   await runEndpoint(
     session,
     `/v1/control/organisations/${ORGANISATION_ID}/chat/projects/chats`,
-    {
-      projectId: "project_27797abb-e120-5e65-8935-80cc9f4e4149",
-      conversationId,
-    },
+    { projectId: BAKERY_PROJECT_ID, conversationId },
   );
+}
+async function seedProject(
+  scope: ConversationScope,
+  projectId: ProjectId,
+  content: ProjectContent,
+): Promise<void> {
+  expect(
+    await mutateProject(
+      env,
+      await requireOrganisationExecutionScope(env, scope.organisationId),
+      { userId: scope.userId, organisationRole: "admin" },
+      {
+        kind: "create_project",
+        projectId,
+        operationId: `create_${projectId}`,
+        content,
+      },
+      Date.now(),
+    ),
+  ).toMatchObject({ kind: "accepted" });
 }
 async function moveProjectContextChat(
   session: IssuedControlSession,
-  scope: ConversationScope,
   conversationId: string,
-  projectId: string | null,
-): Promise<Response> {
-  const directory = await readProjectDirectory(fixtureDatabase(), scope);
-  const stored = await readConversation(
-    fixtureDatabase(),
-    scope,
-    conversationId,
-  );
-  if (stored === null) throw new Error("Missing project chat");
-  return requestEndpoint(
-    session,
-    `/v1/control/organisations/${ORGANISATION_ID}/chat/projects`,
+  projectId: ProjectId | null,
+): ReturnType<typeof operate> {
+  return operate(
+    { organisationId: ORGANISATION_ID },
+    { session },
+    "chat.move",
     {
-      kind: "move_chat",
-      conversationId,
-      operationId: crypto.randomUUID(),
-      expectedDirectoryRevision: directory.revision,
-      expectedMembershipRevision: stored.placement.membershipRevision,
-      destination: {
-        projectId:
-          projectId ??
-          (await requireDefaultProjectId(fixtureDatabase(), ORGANISATION_ID)),
-      },
-      insertion: { kind: "end" },
+      chatId: conversationId,
+      projectId:
+        projectId ??
+        (await requireDefaultProjectId(fixtureDatabase(), ORGANISATION_ID)),
+      before: null,
     },
   );
 }
@@ -3713,18 +3702,12 @@ async function editAutumnProjectDuringTurn(
     ),
   );
   if (project === undefined) throw new Error("Missing autumn project");
-  await projectContextMutation(session, {
-    kind: "edit_project",
+  await press({ organisationId: ORGANISATION_ID, session }, "project.edit", {
     projectId: project.id,
-    operationId: "edit_autumn",
-    expectedProjectRevision: project.revision,
-    content: {
-      name: project.name,
-      brief: PROJECT_AUTUMN_BRIEF,
-      references: [
-        { kind: "bakery_run", id: savedRunId, label: "Shared saved run" },
-      ],
-    },
+    revision: project.revision,
+    name: null,
+    brief: PROJECT_AUTUMN_BRIEF,
+    references: null,
   });
 }
 function projectContextHasId(id: string, project: { id: string }): boolean {
@@ -3838,15 +3821,12 @@ async function finishProjectContextJourney(input: {
   }>
 > {
   expect(
-    (
-      await moveProjectContextChat(
-        input.session,
-        input.scope,
-        input.conversationId,
-        "project_00000000-0000-4000-8000-000000000042",
-      )
-    ).status,
-  ).toBe(200);
+    await moveProjectContextChat(
+      input.session,
+      input.conversationId,
+      AUTUMN_PROJECT_ID,
+    ),
+  ).toMatchObject({ status: 200 });
   const originalPrompts = JSON.stringify(input.model.requests);
   expect(originalPrompts).toContain(PROJECT_BAKERY_BRIEF);
   expect(originalPrompts).not.toContain(PROJECT_AUTUMN_BRIEF);
@@ -3914,13 +3894,9 @@ async function finishProjectContextJourney(input: {
   expect(evidence.prompts.join("\n")).toContain(PROJECT_AUTUMN_BRIEF);
   expect(evidence.prompts.join("\n")).not.toContain(PROJECT_BAKERY_BRIEF);
   expect(evidence.prompts.join("\n")).not.toContain("AUTUMN_OLD");
-  const ungroupedMove = await moveProjectContextChat(
-    input.session,
-    input.scope,
-    input.conversationId,
-    null,
-  );
-  expect(ungroupedMove.status).toBe(200);
+  expect(
+    await moveProjectContextChat(input.session, input.conversationId, null),
+  ).toMatchObject({ status: 200 });
   evidence.prompts.length = 0;
   expect(
     (
@@ -4139,25 +4115,6 @@ function allowProjectSessionErasure(
   Object.defineProperty(archive, "delete", fault.original);
   fault.original = null;
 }
-async function projectChatMetadata(
-  session: IssuedControlSession,
-  conversationId: string,
-  body: unknown,
-): Promise<Response> {
-  return exports.default.fetch(
-    `https://localhost/v1/control/organisations/${ORGANISATION_ID}/chat/conversations/${conversationId}`,
-    {
-      method: "PATCH",
-      headers: {
-        origin: "https://localhost",
-        "content-type": "application/json",
-        cookie: `pantry_session=${session.token}; pantry_csrf=${session.csrfToken}`,
-        "x-pantry-csrf": session.csrfToken,
-      },
-      body: JSON.stringify(body),
-    },
-  );
-}
 async function verifyProjectChatDeletion(
   session: IssuedControlSession,
   scope: ConversationScope,
@@ -4189,36 +4146,21 @@ async function verifyProjectChatDeletion(
     "plan52-shared-business-evidence",
     "Shared record retains its own owner.",
   );
-  expect(
-    (
-      await projectChatMetadata(session, conversationId, {
-        action: "archive",
-        expectedRevision: stored.revision,
-      })
-    ).status,
-  ).toBe(200);
+  const person = { organisationId: ORGANISATION_ID, session };
+  await archiveChat(person, conversationId);
   const erasureFault: ProjectSessionErasureFault = { original: null };
   await runInDurableObject(
     actor,
     denyProjectSessionErasure.bind(null, erasureFault),
   );
-  const deletion = {
-    action: "delete",
-    operationId: "delete_project_context",
-    expectedRevision: stored.revision,
-  };
   try {
     expect(
-      (await projectChatMetadata(session, conversationId, deletion)).status,
-    ).toBe(503);
+      await refusalOf(person, "chat.delete", { chatId: conversationId }),
+    ).toBe("chat_delete_unfinished");
     const pending = await readChatEndpoint(session, "");
     expect(await pending.json()).toMatchObject({
       pendingDeletions: expect.arrayContaining([
-        expect.objectContaining({
-          conversationId,
-          operationId: deletion.operationId,
-          kind: "failed",
-        }),
+        { conversationId, title: expect.any(String), kind: "failed" },
       ]),
     });
     expect(
@@ -4235,12 +4177,8 @@ async function verifyProjectChatDeletion(
       allowProjectSessionErasure.bind(null, erasureFault),
     );
   }
-  expect(
-    (await projectChatMetadata(session, conversationId, deletion)).status,
-  ).toBe(200);
-  expect(
-    (await projectChatMetadata(session, conversationId, deletion)).status,
-  ).toBe(200);
+  await press(person, "chat.delete", { chatId: conversationId });
+  await press(person, "chat.delete", { chatId: conversationId });
   expect(
     await readConversation(fixtureDatabase(), scope, conversationId),
   ).toBeNull();
@@ -4267,13 +4205,11 @@ async function verifyProjectChatDeletion(
     await env.ARCHIVE.head("plan52-shared-business-evidence"),
   ).not.toBeNull();
   expect(
-    (
-      await projectChatMetadata(session, conversationId, {
-        action: "restore",
-        expectedRevision: stored.revision,
-      })
-    ).status,
-  ).toBe(404);
+    await refusalOf(person, "chat.set_archived", {
+      chatId: conversationId,
+      archived: false,
+    }),
+  ).toBe("chat_not_found");
   expect(
     (
       await saveConversation(
@@ -4338,16 +4274,12 @@ async function addAcceptedProjectReference(
     ),
   );
   if (project === undefined) throw new Error("Missing autumn project");
-  await projectContextMutation(session, {
-    kind: "edit_project",
+  await press({ organisationId: ORGANISATION_ID, session }, "project.edit", {
     projectId: project.id,
-    operationId: "add_accepted_case_reference",
-    expectedProjectRevision: project.revision,
-    content: {
-      name: project.name,
-      brief: project.brief,
-      references: [...project.references, reference],
-    },
+    revision: project.revision,
+    name: null,
+    brief: null,
+    references: [...project.references, reference],
   });
 }
 function projectCaseReference(raw: unknown): boolean {
@@ -4422,25 +4354,13 @@ async function proveThreadForking(
     .toBe(true);
   const callsBeforeFork = evidence.prompts.length;
   const summariesBeforeFork = evidence.compactionRequests.length;
-  const operation = {
-    action: "fork",
-    operationId: "fork_first_accepted",
-    messageId: cutoff.responseId,
-  };
-  const created = await projectChatMetadata(
-    input.session,
-    input.conversationId,
-    operation,
-  );
-  expect(created.status).toBe(200);
-  const fork = await created.json();
-  if (
-    !isRecord(fork) ||
-    fork.kind !== "ready" ||
-    typeof fork.conversationId !== "string" ||
-    typeof fork.digest !== "string"
-  )
-    throw new Error(`Fork failed: ${JSON.stringify(fork)}`);
+  const branchFirst = async (messageId: string) =>
+    branchChat(input.scope, requireConversationId(input.conversationId), {
+      operationId: "fork_first_accepted",
+      messageId,
+    });
+  const fork = await branchFirst(cutoff.responseId);
+  if (fork.kind !== "ready") throw new Error(`The fork is ${fork.kind}`);
   expect(evidence.prompts).toHaveLength(callsBeforeFork);
   expect(evidence.compactionRequests).toHaveLength(summariesBeforeFork);
   const destination = await readConversation(
@@ -4477,30 +4397,20 @@ async function proveThreadForking(
     .bind(JSON.stringify(destination.conversation), fork.conversationId)
     .run();
   await evictDurableObject(input.actor);
-  const recovered = await projectChatMetadata(
-    input.session,
-    input.conversationId,
-    operation,
-  );
-  expect(await recovered.json()).toMatchObject({
+  expect(await branchFirst(cutoff.responseId)).toMatchObject({
     kind: "ready",
     conversationId: fork.conversationId,
     digest: fork.digest,
   });
-  expect(
-    (
-      await projectChatMetadata(input.session, input.conversationId, {
-        ...operation,
-        messageId: "different_cutoff",
-      })
-    ).status,
-  ).toBe(409);
+  expect(await branchFirst("different_cutoff")).toMatchObject({
+    kind: "rejected",
+  });
   expect(
     await fixtureDatabase()
       .prepare(
         "SELECT COUNT(*) AS count FROM portal_chat_fork WHERE operation_id = ?",
       )
-      .bind(operation.operationId)
+      .bind("fork_first_accepted")
       .first("count"),
   ).toBe(1);
   const attachmentDigest = await restoreForkWithTextAttachment(
@@ -4547,19 +4457,12 @@ async function proveThreadForking(
   const last = continued.conversation.historyBindings.at(-1);
   if (last === undefined || last.responseId === null)
     throw new Error("Missing fork response");
-  const nestedResponse = await projectChatMetadata(
-    input.session,
-    fork.conversationId,
-    { action: "fork", operationId: "fork_nested", messageId: last.responseId },
-  );
-  expect(nestedResponse.status).toBe(200);
-  const nested = await nestedResponse.json();
-  if (!isRecord(nested) || typeof nested.conversationId !== "string")
-    throw new Error("Missing nested fork");
+  const person = { organisationId: ORGANISATION_ID, session: input.session };
+  const nestedId = await forkChat(person, fork.conversationId, last.responseId);
   const nestedState = await readConversation(
     fixtureDatabase(),
     input.scope,
-    nested.conversationId,
+    nestedId,
   );
   expect(nestedState?.conversation.lineage).toMatchObject({
     kind: "fork",
@@ -4615,7 +4518,7 @@ async function proveThreadForking(
         ),
         browserContext: { kind: "unavailable" },
         model,
-        conversationId: nested.conversationId,
+        conversationId: nestedId,
       })
     ).status,
   ).toBe(200);
@@ -4626,7 +4529,7 @@ async function proveThreadForking(
   const pendingNested = await readConversation(
     fixtureDatabase(),
     input.scope,
-    nested.conversationId,
+    nestedId,
   );
   expect(pendingNested?.conversation.work.kind).toBe("running");
   const stoppedSource = await readConversation(
@@ -4641,14 +4544,9 @@ async function proveThreadForking(
   evidence.pause = { kind: "idle" };
   stopGate.resolve();
   await expect
-    .poll(
-      readAutomaticContextCompletion.bind(
-        null,
-        input.session,
-        nested.conversationId,
-      ),
-      { timeout: 15_000 },
-    )
+    .poll(readAutomaticContextCompletion.bind(null, input.session, nestedId), {
+      timeout: 15_000,
+    })
     .toBe("ready");
   expect(evidence.prompts.at(-1)).toContain("fork_alternative");
   expect(evidence.prompts.at(-1)).toContain(
@@ -4678,14 +4576,7 @@ async function proveThreadForking(
   expect(
     completedSource.conversation.historyBindings.some(isStoppedSourceBinding),
   ).toBe(false);
-  expect(
-    (
-      await projectChatMetadata(input.session, input.conversationId, {
-        action: "archive",
-        expectedRevision: completedSource.revision,
-      })
-    ).status,
-  ).toBe(200);
+  await archiveChat(person, input.conversationId);
   const archivedSource = await readConversation(
     fixtureDatabase(),
     input.scope,
@@ -4701,14 +4592,7 @@ async function proveThreadForking(
       )
     ).status,
   ).toBe(200);
-  expect(
-    (
-      await projectChatMetadata(input.session, input.conversationId, {
-        action: "restore",
-        expectedRevision: completedSource.revision,
-      })
-    ).status,
-  ).toBe(200);
+  await archiveChat(person, input.conversationId, false);
   await fixtureDatabase()
     .prepare(
       "UPDATE access_grant SET lifecycle = 'revoked', reason = 'fork access test', revision = revision + 1 WHERE organisation_id = ? AND lifecycle = 'active' AND json_extract(target_json, '$.capabilityId') = ?",
@@ -4771,7 +4655,7 @@ async function proveThreadForking(
     sourceId: input.conversationId,
     cutoffId: cutoff.responseId,
     destinationId: fork.conversationId,
-    nestedId: nested.conversationId,
+    nestedId,
     digest: fork.digest,
     restoredAttachmentHistoryDigest: attachmentDigest,
     sourceCheckpoint,
@@ -4841,6 +4725,23 @@ function readForkCheckpoint(
   return checkpoint.value;
 }
 
+async function branchChat(
+  scope: ConversationScope,
+  conversationId: ConversationId,
+  command: Parameters<typeof forkStoredChat>[5],
+): ReturnType<typeof forkStoredChat> {
+  const authority = await readChatControlAuthority(fixtureDatabase(), scope);
+  if (authority === null) throw new Error("Missing fork authority");
+  return forkStoredChat(
+    env,
+    await requireOrganisationExecutionScope(env, scope.organisationId),
+    scope.userId,
+    authority,
+    conversationId,
+    command,
+  );
+}
+
 async function proveUnavailableForkPrefix(
   session: IssuedControlSession,
   scope: ConversationScope,
@@ -4865,13 +4766,12 @@ async function proveUnavailableForkPrefix(
     source.id,
     JSON.stringify(corrupted),
   );
-  const digestFailure = await projectChatMetadata(session, source.id, {
-    action: "fork",
-    operationId: "fork_bad_cursor",
-    messageId: first.responseId,
-  });
-  const digestResult: unknown = await digestFailure.json();
-  expect(digestResult).toMatchObject({
+  expect(
+    await branchChat(scope, source.id, {
+      operationId: "fork_bad_cursor",
+      messageId: first.responseId,
+    }),
+  ).toMatchObject({
     kind: "failed",
     code: "chat_fork_history_digest_mismatch",
   });
@@ -4880,12 +4780,12 @@ async function proveUnavailableForkPrefix(
     source.id,
     JSON.stringify(source.historyBindings.slice(1)),
   );
-  const prefixFailure = await projectChatMetadata(session, source.id, {
-    action: "fork",
-    operationId: "fork_missing_prefix",
-    messageId: last.responseId,
-  });
-  expect(await prefixFailure.json()).toMatchObject({
+  expect(
+    await branchChat(scope, source.id, {
+      operationId: "fork_missing_prefix",
+      messageId: last.responseId,
+    }),
+  ).toMatchObject({
     kind: "failed",
     code: "chat_fork_history_unavailable",
   });

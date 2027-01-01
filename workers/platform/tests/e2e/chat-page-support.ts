@@ -172,22 +172,6 @@ export async function missingKeys(keys: readonly string[]): Promise<string[]> {
   return missing;
 }
 
-export function patchChat(
-  fixture: MemoryFixture,
-  id: ConversationId,
-  body: Readonly<{ action: string } & Record<string, unknown>>,
-  member: Member = fixture.author,
-): Promise<Response> {
-  return exports.default.fetch(
-    `https://localhost${fixture.paths.chat}/conversations/${id}`,
-    {
-      method: "PATCH",
-      headers: commerceHeaders(member.session),
-      body: JSON.stringify(body),
-    },
-  );
-}
-
 export type ChatActors = Readonly<{
   caseRegistryId: string;
   sessionRegistryIds: readonly string[];

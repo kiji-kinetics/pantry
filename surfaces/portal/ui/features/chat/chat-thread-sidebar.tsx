@@ -12,7 +12,8 @@ import {
 import { ChatOrganizer } from "./organizer";
 import { ProjectCases } from "./project-cases";
 import { isBackdropClick } from "@kiji-kinetics/ui/dialog";
-import { createProjectChat, makeDefaultProject, readChat } from "./api";
+import { createProjectChat, readChat } from "./api";
+import { makeDefaultProject } from "./chat-changes";
 import type {
   ChatConversationSummary,
   ChatPageData,
@@ -20,6 +21,7 @@ import type {
 import { notifySurfaceListeners } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-surface-registry";
 import type { Project } from "@kiji-kinetics/control-api";
 import { errorMessage } from "@kiji-kinetics/std";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
 import { selectedEffortFromData, selectedModelFromData } from "./model-choice";
 import type { ChatPage } from "./route";
 import {
@@ -493,7 +495,7 @@ export const chatThreadSidebar = {
       await this.refresh();
     } catch (error) {
       this.setState({
-        error: errorMessage(error, this.text.page.defaultProjectFailed),
+        error: operationFailure(error, this.text.page.defaultProjectFailed),
       });
     }
   },

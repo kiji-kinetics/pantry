@@ -18,7 +18,12 @@ import {
   compileTurnAuthority,
   CONTEXT_CASE_READ_CAPABILITY,
 } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
-import { canonicalJson, sha256Hex, isRecord } from "@kiji-kinetics/std";
+import {
+  canonicalJson,
+  isRecord,
+  sha256Hex,
+  uuidOfHex,
+} from "@kiji-kinetics/std";
 import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
 import {
   resolveActiveSessionActor,
@@ -43,6 +48,7 @@ import {
   type Conversation,
 } from "./conversation";
 import {
+  CHAT_TITLE_MAX_LENGTH,
   readConversation,
   reconcileRevokedConversationRun,
   saveConversation,
@@ -306,9 +312,7 @@ export async function forkChat(
   const suffix = await sha256Hex(
     canonicalJson([scope.organisationId, scope.userId, command.operationId]),
   );
-  const destination = parseConversationId(
-    `conv_${suffix.slice(0, 8)}-${suffix.slice(8, 12)}-${suffix.slice(12, 16)}-${suffix.slice(16, 20)}-${suffix.slice(20, 32)}`,
-  );
+  const destination = parseConversationId(`conv_${uuidOfHex(suffix)}`);
   if (!destination.ok) throw new Error("chat_fork_id_invalid");
   const destinationId = destination.value;
   const identities = await deriveDirectCaseIdentities(
@@ -403,7 +407,10 @@ export async function forkChat(
       const digest = await chatForkHistoryDigest(history);
       const conversation: Conversation = normalizeConversationTimeline({
         id: destinationId,
-        title: `Fork of ${source.conversation.title}`.slice(0, 160),
+        title: `Fork of ${source.conversation.title}`.slice(
+          0,
+          CHAT_TITLE_MAX_LENGTH,
+        ),
         lineage: {
           kind: "fork",
           sourceConversationId: sourceId,

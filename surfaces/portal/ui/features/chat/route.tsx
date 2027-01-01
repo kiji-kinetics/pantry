@@ -76,7 +76,6 @@ import {
   type ChatReadTarget,
   markChatRead,
   readChat,
-  updateChatConversation,
 } from "./api";
 import { sendChat } from "./screen-send";
 import { isSpokenStop, spokenChatCommand } from "./spoken-command";
@@ -109,6 +108,8 @@ import { sideCaseInserts } from "./side-case-cards"; import { chatCommerceAction
 import "./styles.css";
 import type { ChatEffort, Project } from "@kiji-kinetics/control-api";
 import { errorMessage } from "@kiji-kinetics/std";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
+import { setChatArchived } from "./chat-changes";
 import {
   modelName,
   modelOptionHasId,
@@ -1087,7 +1088,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     return `${this.props.basePath}?conversation=${encodeURIComponent(this.conversationId)}`;
   }
   private async restoreConversation(
-    conversation: Pick<ChatConversationSummary, "id" | "title" | "revision">,
+    conversation: Pick<ChatConversationSummary, "id">,
     event: React.MouseEvent<HTMLButtonElement>,
   ): Promise<void> {
     event.preventDefault();
@@ -1101,10 +1102,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
       error: null,
     });
     try {
-      await updateChatConversation(this.props.organisationId, conversation.id, {
-        kind: "restore",
-        expectedRevision: conversation.revision,
-      });
+      await setChatArchived(this.props.organisationId, conversation.id, false);
       if (!this.mounted) return;
       await this.refresh();
       if (this.mounted) this.setState({ metadataUpdate: { kind: "idle" } });
@@ -1112,7 +1110,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
       if (this.mounted)
         this.setState({
           metadataUpdate: { kind: "idle" },
-          error: errorMessage(error, this.text.somethingWentWrong),
+          error: operationFailure(error, this.text.somethingWentWrong),
         });
     }
   }

@@ -1,6 +1,7 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   CHAT_SIGNAL,
+  PREFERENCES_SIGNAL,
   SURFACE_EFFECT_SIGNAL,
   type ChatSignal,
 } from "@kiji-kinetics/control-api";
@@ -134,5 +135,8 @@ const SIGNALS: Readonly<Record<ChatSignal["kind"], string>> = {
   [CHAT_SIGNAL]: JSON.stringify({ kind: CHAT_SIGNAL } satisfies ChatSignal),
   [SURFACE_EFFECT_SIGNAL]: JSON.stringify({
     kind: SURFACE_EFFECT_SIGNAL,
+  } satisfies ChatSignal),
+  [PREFERENCES_SIGNAL]: JSON.stringify({
+    kind: PREFERENCES_SIGNAL,
   } satisfies ChatSignal),
 };

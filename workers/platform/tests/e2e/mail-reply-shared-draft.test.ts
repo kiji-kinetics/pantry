@@ -3,7 +3,7 @@ import { fixtureDatabase } from "./organisation-database";
 import { runInDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
-import { newConversationId, newProjectId } from "@kiji-kinetics/control-api";
+import { newConversationId } from "@kiji-kinetics/control-api";
 import type { CollaborationAgentActivity } from "@kiji-kinetics/collaboration";
 import { encodeBase64Url, isRecord } from "@kiji-kinetics/std";
 import {
@@ -37,7 +37,6 @@ import { closeSocket, openSocket } from "./hibernatable-socket-support";
 import {
   caseEntry,
   command,
-  createConversation,
   installMemoryFixture,
   post,
   postJson,
@@ -46,7 +45,6 @@ import {
   workKind,
   type Member,
 } from "./memory-support";
-import type { ModelRoute } from "@kiji-kinetics/contracts";
 import { readEmailProposalChatContext } from "@kiji-kinetics/area-inbox/server/actors/email-proposal-sources";
 import { CollaborationRoom } from "@kiji-kinetics/collaboration/worker/collaboration-room";
 import { ConnectorEmail } from "@kiji-kinetics/area-inbox/server/actors/connector/connector-email-actor";
@@ -69,6 +67,7 @@ import {
 } from "./slack-journey-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
 import { calledToolNames } from "./model-request-support";
+import { createSharedProject, openSharedChat } from "./project-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -410,28 +409,12 @@ async function sharedReplyDraftJourney({ task }: TestContext): Promise<void> {
   await expect.poll(() => viewerRoom.failures).toEqual(["access_revoked"]);
   expect(viewerRoom.doc.read()).toBe("");
 
-  const projectId = newProjectId();
-  const created = await post(owner, paths.projects, {
-    kind: "create_project",
-    operationId: crypto.randomUUID(),
-    projectId,
-    content: {
-      name: "Kitchen notes",
-      brief: "Notes for the pastry kitchen.",
-      references: [],
-    },
-  });
-  expect(created.status, await created.clone().text()).toBe(200);
-  expect(
-    await postJson(owner, `${paths.projects}/${projectId}/access`, {
-      kind: "share_project",
-      operationId: crypto.randomUUID(),
-      expectedAccessRevision: 0,
-      members: [],
-    }),
-  ).toMatchObject({ status: 200 });
-  const outside = newConversationId();
-  await fileChat(owner, paths.chat, route, outside, projectId, 1);
+  const projectId = await createSharedProject(
+    owner,
+    { name: "Kitchen notes", brief: "Notes for the pastry kitchen." },
+    [],
+  );
+  const outside = await openSharedChat(owner, route, projectId);
   const refused = await post(
     owner,
     paths.chat,
@@ -704,32 +687,6 @@ async function draftReply() {
     proposalId,
     drafting,
   };
-}
-
-async function fileChat(
-  owner: Member,
-  chatPath: string,
-  route: ModelRoute,
-  conversationId: ReturnType<typeof newConversationId>,
-  projectId: string,
-  projectAccessRevision: number,
-): Promise<void> {
-  await createConversation(owner, conversationId, route);
-  const stored = await storedConversation(owner, conversationId);
-  if (stored === null) throw new Error("The chat is missing");
-  expect(
-    await postJson(
-      owner,
-      `${chatPath}/conversations/${conversationId}/access`,
-      {
-        kind: "share_conversation",
-        operationId: crypto.randomUUID(),
-        expectedRevision: stored.revision,
-        projectId,
-        expectedProjectAccessRevision: projectAccessRevision,
-      },
-    ),
-  ).toMatchObject({ status: 200, body: { kind: "accepted" } });
 }
 
 function replyPath(organisationId: OrganisationId, proposalId: string): string {

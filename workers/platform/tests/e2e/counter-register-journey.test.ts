@@ -6,7 +6,6 @@ import {
   REGISTER_SURFACE,
   REGISTER_VIEW_COMMANDS,
   newConversationId,
-  newProjectId,
   type ConversationId,
   type SurfaceObservationV2,
   parseOrderQueueEntries,
@@ -21,7 +20,6 @@ import { parseTerminalAssignment } from "@kiji-kinetics/commerce-contracts";
 import { isRecord } from "@kiji-kinetics/std";
 
 import { activateTerminalAssignment } from "@kiji-kinetics/area-cafe/server/data/terminal-assignment-store";
-import type { ModelRoute } from "@kiji-kinetics/contracts";
 import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { TOOLS } from "../../src/agent-tools/registry";
 import { OPERATION_REGISTRY } from "../../src/operations";
@@ -65,13 +63,13 @@ import {
   installMemoryFixture,
   joinMember,
   post,
-  storedConversation,
   type Member,
 } from "./memory-support";
 import { network } from "./network";
 import { operate } from "./operation-support";
 import { openRouterText, openRouterToolCall } from "./slack-journey-support";
 import { offeredToolNames } from "./model-request-support";
+import { createSharedProject, openSharedChat } from "./project-support";
 
 it(
   "runs Café › Register as an operator for cash + modifiers + order queue handover, refuses viewer, and gives Sous Chef no tool for the card terminal or the drawer",
@@ -202,7 +200,15 @@ async function operatorRegisterChatJourney(): Promise<void> {
 
   const ownerChat = newConversationId();
   await createConversation(author, ownerChat, route);
-  const shared = await sharedChat(author, operator, route, paths.chat);
+  const shared = await openSharedChat(
+    author,
+    route,
+    await createSharedProject(
+      author,
+      { name: "Counter", brief: "The counter team." },
+      [{ userId: operator.userId, role: "editor" }],
+    ),
+  );
   for (const path of [
     `${paths.chat}?conversation=${ownerChat}`,
     `${paths.chat}?view=state&conversation=${ownerChat}`,
@@ -227,48 +233,6 @@ async function operatorRegisterChatJourney(): Promise<void> {
 }
 
 const FINANCIERS_STAGED = "Two plain financiers are in the basket.";
-
-async function sharedChat(
-  owner: Member,
-  member: Member,
-  route: ModelRoute,
-  chatPath: string,
-): Promise<ConversationId> {
-  const projectId = newProjectId();
-  const projects = `/v1/control/organisations/${owner.organisationId}/projects`;
-  const created = await post(owner, projects, {
-    kind: "create_project",
-    operationId: crypto.randomUUID(),
-    projectId,
-    content: { name: "Counter", brief: "The counter team.", references: [] },
-  });
-  expect(created.status, await created.clone().text()).toBe(200);
-  const sharedProject = await post(owner, `${projects}/${projectId}/access`, {
-    kind: "share_project",
-    operationId: crypto.randomUUID(),
-    expectedAccessRevision: 0,
-    members: [{ userId: member.userId, role: "editor" }],
-  });
-  expect(sharedProject.status, await sharedProject.clone().text()).toBe(200);
-  const conversationId = newConversationId();
-  await createConversation(owner, conversationId, route);
-  const stored = await storedConversation(owner, conversationId);
-  if (stored === null) throw new Error("The shared chat is missing");
-  const sharedChat = await post(
-    owner,
-    `${chatPath}/conversations/${conversationId}/access`,
-    {
-      kind: "share_conversation",
-      operationId: crypto.randomUUID(),
-      expectedRevision: stored.revision,
-      projectId,
-      expectedProjectAccessRevision: 1,
-    },
-  );
-  expect(sharedChat.status, await sharedChat.clone().text()).toBe(200);
-  expect(await sharedChat.json()).toMatchObject({ kind: "accepted" });
-  return conversationId;
-}
 
 async function stageFinanciers(
   offered: string[][],

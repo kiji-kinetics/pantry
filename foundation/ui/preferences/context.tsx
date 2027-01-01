@@ -9,6 +9,8 @@ import {
 import { LanguageScope } from "../language";
 import { UserPreferenceOwner } from "./owner";
 
+export { refreshPreferences } from "./owner";
+
 const MESSAGES = defineMessages({
   en: {
     notSynced: "Your preferences have not synced.",

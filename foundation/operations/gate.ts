@@ -45,6 +45,7 @@ import {
 import {
   decideRoleOf,
   levelOf,
+  onlyAskerDecides,
   requiredMemberGrant,
   type DecisionLevel,
   type Operation,
@@ -186,10 +187,11 @@ async function passGate<Bindings>(
   if (flow?.answer === "no_account_right")
     return { kind: "forbidden", because: "account" };
   if (
-    operation.destination !== null &&
+    onlyAskerDecides(operation) &&
     (actor.kind !== "person" || flow?.answer === "approval")
   )
     return { kind: "forbidden", because: "asker_only" };
+  const { readRole } = operation.authority;
   const reason = whyDecide(call, input, flow?.answer ?? "passes");
   const [card, twins] = await Promise.all([
     reason === null ? null : readCard(operation, call, input),
@@ -225,7 +227,7 @@ async function passGate<Bindings>(
       kind: "operation",
       operation: operation.id,
       subject: operation.subject(input, null),
-      readRole: operation.authority.readRole,
+      readRole: readRole === "asker" ? null : readRole,
     },
     turn: call.turn,
   });

@@ -2,6 +2,34 @@ import {
   memberRemove,
   memberRoleSet,
 } from "@kiji-kinetics/area-organisation/server/operations/members";
+import { preferencesSet } from "@kiji-kinetics/area-organisation/server/operations/preferences";
+import {
+  chatDelete,
+  chatFork,
+  chatMove,
+  chatRename,
+  chatSetArchived,
+  chatSetPinned,
+} from "@kiji-kinetics/conversation/operations/chats";
+import {
+  chatGoalClear,
+  chatGoalComplete,
+  chatGoalPause,
+  chatGoalResume,
+  chatGoalSet,
+} from "@kiji-kinetics/conversation/operations/chat-goal";
+import {
+  chatShare,
+  projectMemberSet,
+  projectShare,
+} from "@kiji-kinetics/conversation/operations/sharing";
+import {
+  caseMove,
+  projectCreate,
+  projectDelete,
+  projectEdit,
+  projectSetDefault,
+} from "@kiji-kinetics/conversation/operations/projects";
 import {
   ledgerEntryCorrect,
   ledgerEntryPost,
@@ -267,6 +295,26 @@ import {
 export const AGENT_OPERATIONS = [
   memberRoleSet,
   memberRemove,
+  preferencesSet,
+  chatRename,
+  chatSetArchived,
+  chatSetPinned,
+  chatMove,
+  chatFork,
+  chatDelete,
+  chatGoalSet,
+  chatGoalPause,
+  chatGoalResume,
+  chatGoalClear,
+  chatGoalComplete,
+  chatShare,
+  projectCreate,
+  projectEdit,
+  projectDelete,
+  projectSetDefault,
+  projectShare,
+  projectMemberSet,
+  caseMove,
   discountCreate,
   discountTurnOff,
   productPriceChange,

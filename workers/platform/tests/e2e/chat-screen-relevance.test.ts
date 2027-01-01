@@ -8,7 +8,6 @@ import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import {
   newConversationId,
-  newProjectId,
   type ConversationId,
   type SurfaceObservationV2,
 } from "@kiji-kinetics/control-api";
@@ -18,13 +17,13 @@ import {
   createConversation,
   installMemoryFixture,
   post,
-  storedConversation,
   type Member,
   type MemoryFixture,
 } from "./memory-support";
 import { network } from "./network";
 import { openRouterText } from "./slack-journey-support";
 import { finished, latestUserInput } from "./chat-journey-support";
+import { createSharedProject, openSharedChat } from "./project-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -225,11 +224,12 @@ it(
     });
     const jevCallsBeforeShared = typeSafe.requests.length;
 
-    const shared = await sharedConversation(
+    const shared = await openSharedChat(
       author,
       route,
-      paths.projects,
-      reviewer,
+      await createSharedProject(author, { name: "Orders review" }, [
+        { userId: reviewer.userId, role: "viewer" },
+      ]),
     );
     const sharedCheck = await check(
       author,
@@ -390,46 +390,6 @@ async function relevanceLedger(
       funding: rows[0]?.funding,
     };
   });
-}
-
-async function sharedConversation(
-  author: Member,
-  route: Parameters<typeof createConversation>[2],
-  projectsPath: string,
-  viewer: Member,
-): Promise<ConversationId> {
-  const projectId = newProjectId();
-  const created = await post(author, projectsPath, {
-    kind: "create_project",
-    operationId: crypto.randomUUID(),
-    projectId,
-    content: { name: "Orders review", brief: "", references: [] },
-  });
-  expect(created.status, await created.clone().text()).toBe(200);
-  const access = await post(author, `${projectsPath}/${projectId}/access`, {
-    kind: "share_project",
-    operationId: crypto.randomUUID(),
-    expectedAccessRevision: 0,
-    members: [{ userId: viewer.userId, role: "viewer" }],
-  });
-  expect(access.status, await access.clone().text()).toBe(200);
-  const conversationId = newConversationId();
-  await createConversation(author, conversationId, route);
-  const stored = await storedConversation(author, conversationId);
-  if (stored === null) throw new Error("The new chat is missing");
-  const sharing = await post(
-    author,
-    `${projectsPath.replace(/projects$/u, "chat")}/conversations/${conversationId}/access`,
-    {
-      kind: "share_conversation",
-      operationId: crypto.randomUUID(),
-      expectedRevision: stored.revision,
-      projectId,
-      expectedProjectAccessRevision: 1,
-    },
-  );
-  expect(await sharing.json()).toMatchObject({ kind: "accepted" });
-  return conversationId;
 }
 
 function send(

@@ -120,8 +120,8 @@ the agent learns the outcome (COM-05, "The follow-up turn").
 
 A Case can hold one goal: an objective and a token budget, in the state `active`,
 `paused`, `budget_limited`, `completed` or `cleared`. An Organisation owner or admin
-reads and changes it with a `goal …` message in a Slack thread, or through the goal
-route of a Portal chat. The Case answers a Slack goal message itself, as an
+reads and changes it with a `goal …` message in a Slack thread, or with the operations
+`chat_goal.*` in a Portal chat. The Case answers a Slack goal message itself, as an
 `operator_command` output. A Session asks the Case to admit each goal operation and
 then reports its usage (`actors/session-goal-usage.ts`).
 
@@ -217,6 +217,45 @@ of the Portal:
   now has no name.
 - The answers belong to the person who asked, so a shared chat or a shared channel does not
   show them without a decision. A read starts no Case and marks no message as read.
+- `chat_read` gives the `branchMessageId` of each answer that a branch can start from, and
+  the revision of the goal. `project_read` gives the revision, the person of each member
+  and each reference in full. So the agent has each value that a change below needs.
+
+### The changes of the chats and the projects
+
+Each change is an operation (FND-12) in `foundation/conversation/operations/`. The page
+and the agent use the same one. The page calls them through
+`surfaces/portal/ui/features/chat/chat-changes.ts`. No sentence asks for one by voice yet.
+
+- **Who.** Each one needs the Organisation role admin and checks the chat or the project
+  again for that person in each run. A chat or a project that the person cannot open
+  answers as one that does not exist. Only the person who asked decides, and no other
+  member sees the title in a card or in the activity ("A private record" of FND-12).
+- **A chat** (`chat.manage`): `chat.rename`, `chat.set_archived`, `chat.set_pinned`,
+  `chat.move`, `chat.fork` and `chat.delete`. The pin and the archive state of a shared
+  chat belong to one member. An archived chat gets no pin: the person restores it first.
+- **The goal of a chat** (`chat.manage`): `chat_goal.set`, `.pause`, `.resume`, `.clear`
+  and `.complete` send the command to the Case (`chat/goal.ts`). The revision of the goal
+  in the input stops a change of a goal that moved on.
+- **A share** (`chat.share`): `chat.share` opens a chat to the members of a shared project,
+  or moves a shared chat to another shared project. `project.share` makes a personal
+  project shared. `project_member.set` adds a person, changes a role or takes a person
+  out. The disclosure check of the old routes runs in each of them: a chat whose history a
+  member may not read answers `chat_history_forbidden`. The answers of a private chat
+  belong to its person, so only a chat with no answer can become shared. The card of
+  `chat.share` runs the same check (`shareRefusal`), so an agent learns it before it asks.
+- **After a read.** The titles and the texts of `chats.read`, `chat.read` and
+  `project.read` count as text from outside. After such a read in a turn, each change of
+  the agent waits for the press of the person, also a change of level 1.
+- **A project** (`project.manage`): `project.create`, `project.edit`, `project.delete`,
+  `project.set_default` and `case.move`.
+- **Repeated calls.** A change that the store has already writes nothing and sends no
+  signal. A new branch and a new project take their id from the key of the call, so the
+  same call makes one. A second `chat.delete` finishes a deletion that stopped with
+  `chat_delete_unfinished`.
+- **The open pages.** A change signals the same pages as before (`signalChat`): the
+  members of the chat for a title and a branch, the person for a pin and an archive, and
+  the Organisation for a deletion, a share, a move and each change of a project.
 
 ### Chat expiry (Plan 112)
 
@@ -247,9 +286,8 @@ of the Portal:
   with "Deleted on …" and **Keep**, then the archived chats. An open old chat shows the
   same line and **Keep** above its timeline. The page gives that date as
   `conversationDeleteAt`, so a search and an operator's page show it too.
-- **Keep** (the action `keep`) restores the chat for the person and sets their pin in one
-  change. The agent tool `keep_chat` does the same in a chat turn that a person's
-  message started. A pin, an unpin or a Keep in a shared chat signals the pages of the
+- **Keep** sets the pin of the person (`chat.set_pinned`). The agent tool `keep_chat` does
+  the same in a chat turn that a person's message started. A pin, an unpin or a Keep in a shared chat signals the pages of the
   chat, because a pin of any member keeps it for each member.
 - The daily step `deleteOldChats` (`chat/expiry.ts`) deletes at most 100 chats that are
   past their date, oldest first. It shares the erase of a person's delete
@@ -321,8 +359,8 @@ of the Portal:
 ### Thread forks
 
 1. A person selects **Branch in new chat** on a completed answer. The dialog of the
-   same name asks for **In this workspace**. The client sends the message id and an
-   operation id.
+   same name asks for **In this workspace**. The client sends the message id. The
+   operation `chat.fork` makes the operation id of the fork from the key of the call.
 2. The server finds the accepted history up to that answer and makes its digest. It does
    not trust a message list from the browser.
 3. The fork gets a new conversation, a new Case and the title "Fork of …". It is private
@@ -339,8 +377,8 @@ of the Portal:
   reader (`authorizeForkHistoryAccess`, `admitChatForkInformationFlow`).
 - A fork of a fork works. A fork writes only regional D1 rows: its `portal_chat_fork`
   receipt, the new conversation and the Project association of the new Case. A fork
-  that cannot be made answers `failed` with a code, for example
-  `chat_fork_boundary_unavailable` or `chat_fork_history_capacity`.
+  that cannot be made answers with a code, for example `chat_fork_boundary_unavailable` or
+  `chat_fork_history_capacity`.
 
 ### Side Cases
 
@@ -471,28 +509,25 @@ commerce feed drain -> OrganisationDO.recordCommerceCues (low stock)
   that a message started, or a Slack thread turn (`turnMayProposeSideCase`).
 
 The control routes are under `/v1/control/organisations/:id`. Each needs the
-Organisation role admin. Each change also checks the Project or chat role, with two
-exceptions: `POST /cases/commands` checks only the Organisation role, and
-`create_project` needs only an active member.
+Organisation role admin. The changes of a chat and of a project are operations (above).
 
-| Route                                                                    | Purpose                                                                                                  |
-| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `GET`, `POST /projects`                                                  | The catalogue; `create_project`, `edit_project`, `delete_project`, `set_default_project`                 |
-| `GET /projects/references`, `GET /projects/:projectId/cases`             | Search for a reference; the Cases of one Project (at most 200)                                           |
-| `GET`, `POST /projects/:projectId/access`                                | Members; `share_project`, `set_project_member`, `remove_project_member`                                  |
-| `GET`, `POST /cases/:caseId/project`                                     | Read the association; `move_case`                                                                        |
-| `POST /cases/commands`                                                   | Open a Case from one instruction                                                                         |
-| `GET`, `POST /chat/projects`                                             | The personal sidebar; `set_project_placement`, `move_chat`                                               |
-| `POST /chat/projects/chats`                                              | Start a new chat in a Project                                                                            |
-| `PATCH /chat/conversations/:id`                                          | The actions `fork`, `delete`, `rate_response`, `rename`, `archive`, `restore`, `pin`, `unpin` and `keep` |
-| `GET`, `POST /chat/conversations/:id/goal`                               | Read the goal of the chat's Case; a goal command                                                         |
-| `GET`, `POST /chat/conversations/:id/access`                             | `share_conversation`, `move_shared_conversation`                                                         |
-| `POST /chat/conversations/:id/side-cases/:proposalId/start`, `…/dismiss` | Start or dismiss a side Case                                                                             |
+| Route                                                                    | Purpose                                                                |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `GET /projects/references`, `GET /projects/:projectId/cases`             | Search for a reference; the Cases of one Project (at most 200)         |
+| `GET /projects/:projectId/access`                                        | The members, and the people who can become one                         |
+| `GET /cases/:caseId/project`                                             | Read the association                                                   |
+| `POST /cases/commands`                                                   | Open a Case from one instruction. It checks only the Organisation role |
+| `GET`, `POST /chat/projects`                                             | The personal sidebar; `set_project_placement`                          |
+| `POST /chat/projects/chats`                                              | Start a new chat in a Project                                          |
+| `PUT /chat/conversations/:id/draft`                                      | Save the draft text of the person                                      |
+| `GET /chat/conversations/:id/goal`                                       | Read the goal of the chat's Case                                       |
+| `GET /chat/conversations/:id/access`                                     | Read who can open the chat                                             |
+| `POST /chat/conversations/:id/side-cases/:proposalId/start`, `…/dismiss` | Start or dismiss a side Case                                           |
 
 The main code: `workers/platform/src/` with `actors/case/`, `actors/connector/`,
 `actors/case-direct-processing.ts`, `projects/`, `chat/store.ts`, `chat/forks.ts`,
-`chat/side-cases.ts`, `chat/side-case-start.ts`, `actors/connector-side-case.ts`,
-`cues/`, `gateway/cue-delivery.ts`, `schedules/` and `surfaces/portal/ui/features/chat/`.
+`chat/side-cases.ts`, `chat/side-case-start.ts`, `chat/goal.ts`, `operations/`,
+`actors/connector-side-case.ts`, `cues/`, `gateway/cue-delivery.ts`, `schedules/` and `surfaces/portal/ui/features/chat/`.
 
 ## Rules and limits
 
@@ -500,7 +535,7 @@ The main code: `workers/platform/src/` with `actors/case/`, `actors/connector/`,
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Use the Portal chat, the Project routes and the Case command route | Organisation admin and owner; a canvas chat needs operator, and an operator can use private chat on Register, Order queue and Production requests            |
 | Edit the content of a Project                                      | Its personal owner, or an owner or editor of a shared Project                                                                            |
-| Move the Case of a chat                                            | The owner of a private chat, while it is idle. A shared chat moves only through the share command (`case_move_requires_audience_review`) |
+| Move the Case of a chat                                            | The owner of a private chat, while it is idle. A shared chat moves only through `chat.share` (`case_move_requires_audience_review`)      |
 | Move a Case that a source admitted                                 | An Organisation admin, into a shared Project that they own or edit, or to the default                                                    |
 | Replace the default Project                                        | An Organisation owner or admin, with a shared Project that they own                                                                      |
 | Fork a chat                                                        | A member who can read the full inherited history                                                                                         |

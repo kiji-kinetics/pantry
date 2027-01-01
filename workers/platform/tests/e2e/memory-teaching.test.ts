@@ -2,7 +2,6 @@ import { expect, it, type TestContext } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
 import {
   newConversationId,
-  newProjectId,
   type ConversationId,
   type MemoryView,
 } from "@kiji-kinetics/control-api";
@@ -20,7 +19,6 @@ import {
   installMemoryFixture,
   list,
   post,
-  postJson,
   storedConversation,
   workKind,
   type Member,
@@ -32,6 +30,7 @@ import {
   openRouterToolCall,
 } from "./slack-journey-support";
 import { calledToolNames } from "./model-request-support";
+import { createSharedProject, shareChat } from "./project-support";
 
 const PRIVATE_FACT = "The shop closes at 18:00 on Sundays.";
 const SHARED_FACT = "Wholesale orders need two days of notice.";
@@ -110,7 +109,7 @@ type Person = Member;
 async function memoryTeachingJourney({ task }: TestContext): Promise<void> {
   const { organisationId, author, reviewer, viewer, route, paths } =
     await installMemoryFixture();
-  const { chat: CHAT, projects: PROJECTS } = paths;
+  const { chat: CHAT } = paths;
   const model = new TeachingModel();
   network.use(
     http.post(
@@ -291,39 +290,13 @@ async function memoryTeachingJourney({ task }: TestContext): Promise<void> {
   ).toBe(false);
   expect(reviewerOwn.memory).toEqual({ kind: "none" });
 
-  const projectId = newProjectId();
-  expect(
-    await postJson(author, PROJECTS, {
-      kind: "create_project",
-      operationId: crypto.randomUUID(),
-      projectId,
-      content: {
-        name: "Wholesale",
-        brief: "Notes on wholesale orders.",
-        references: [],
-      },
-    }),
-  ).toMatchObject({ status: 200 });
-  expect(
-    await postJson(author, `${PROJECTS}/${projectId}/access`, {
-      kind: "share_project",
-      operationId: crypto.randomUUID(),
-      expectedAccessRevision: 0,
-      members: [{ userId: reviewer.userId, role: "editor" }],
-    }),
-  ).toMatchObject({ status: 200 });
+  const projectId = await createSharedProject(
+    author,
+    { name: "Wholesale", brief: "Notes on wholesale orders." },
+    [{ userId: reviewer.userId, role: "editor" }],
+  );
   const shared = await open(author);
-  const unshared = await storedConversation(author, shared);
-  if (unshared === null) throw new Error("conversation missing");
-  expect(
-    await postJson(author, `${CHAT}/conversations/${shared}/access`, {
-      kind: "share_conversation",
-      operationId: crypto.randomUUID(),
-      expectedRevision: unshared.revision,
-      projectId,
-      expectedProjectAccessRevision: 1,
-    }),
-  ).toMatchObject({ status: 200, body: { kind: "accepted" } });
+  await shareChat(author, shared, projectId);
   const sharedAsk = await ask(author, "ask_shared", shared);
   expect(
     sharedAsk.requests.some((entry) => entry.text.includes(PRIVATE_FACT)),

@@ -4,7 +4,6 @@ import { expect, it, type TestContext } from "vitest";
 import {
   isConversationId,
   newConversationId,
-  newProjectId,
   type ConversationId,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
@@ -32,6 +31,7 @@ import {
   openRouterToolCall,
 } from "./slack-journey-support";
 import { calledToolNames } from "./model-request-support";
+import { createSharedProject, shareChat } from "./project-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -82,41 +82,10 @@ async function sideCaseFlowJourney({ task }: TestContext): Promise<void> {
       replyToModel.bind(null, recorded),
     ),
   );
-  const launch = newProjectId();
-  const created = await postJson(owner, paths.projects, {
-    kind: "create_project",
-    operationId: "create-launch",
-    projectId: launch,
-    content: { name: "Launch", brief: "", references: [] },
-  });
-  expect(created.status, JSON.stringify(created.body)).toBe(200);
-  const projectAccess = `${paths.projects}/${launch}/access`;
-  const shared = await postJson(owner, projectAccess, {
-    kind: "share_project",
-    operationId: "share-launch",
-    expectedAccessRevision: 0,
-    members: [{ userId: admin.userId, role: "editor" }],
-  });
-  expect(shared.body).toEqual({ kind: "accepted", accessRevision: 1 });
-  const kitchen = newProjectId();
-  const kitchenCreated = await postJson(owner, paths.projects, {
-    kind: "create_project",
-    operationId: "create-kitchen",
-    projectId: kitchen,
-    content: { name: "Kitchen", brief: "", references: [] },
-  });
-  expect(kitchenCreated.status, JSON.stringify(kitchenCreated.body)).toBe(200);
-  const kitchenShared = await postJson(
-    owner,
-    `${paths.projects}/${kitchen}/access`,
-    {
-      kind: "share_project",
-      operationId: "share-kitchen",
-      expectedAccessRevision: 0,
-      members: [],
-    },
-  );
-  expect(kitchenShared.body).toEqual({ kind: "accepted", accessRevision: 1 });
+  const launch = await createSharedProject(owner, { name: "Launch" }, [
+    { userId: admin.userId, role: "editor" },
+  ]);
+  const kitchen = await createSharedProject(owner, { name: "Kitchen" }, []);
   const parentId = newConversationId();
   expect(
     await saveConversation(
@@ -127,9 +96,7 @@ async function sideCaseFlowJourney({ task }: TestContext): Promise<void> {
       { projectId: launch },
     ),
   ).toEqual({ kind: "saved" });
-  expect(
-    await shareChat(owner, paths.chat, parentId, launch, "share_conversation"),
-  ).toMatchObject({ status: 200 });
+  await shareChat(owner, parentId, launch);
   const asked = await post(owner, paths.chat, {
     kind: "message",
     conversationId: parentId,
@@ -184,14 +151,7 @@ async function sideCaseFlowJourney({ task }: TestContext): Promise<void> {
       ?.title,
   ).toBe(PROPOSALS[0].title);
 
-  const moved = await shareChat(
-    owner,
-    paths.chat,
-    parentId,
-    kitchen,
-    "move_shared_conversation",
-  );
-  expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+  await shareChat(owner, parentId, kitchen);
   const launchRead = await postJson(
     admin,
     `${paths.projects}/${launch}/cases`,
@@ -379,36 +339,6 @@ function conversationIdOf(body: unknown): ConversationId {
   if (!isRecord(body) || !isConversationId(body.conversationId))
     throw new Error("Start answer invalid");
   return body.conversationId;
-}
-
-async function shareChat(
-  person: Member,
-  chatPath: string,
-  conversationId: ConversationId,
-  projectId: string,
-  kind: "share_conversation" | "move_shared_conversation",
-): Promise<Readonly<{ status: number; body: unknown }>> {
-  const accessPath = `${chatPath}/conversations/${conversationId}/access`;
-  const details = await postJson(
-    person,
-    `${accessPath}?${new URLSearchParams({ project: projectId })}`,
-    null,
-  );
-  if (
-    !isRecord(details.body) ||
-    typeof details.body.revision !== "number" ||
-    !isRecord(details.body.project) ||
-    !isRecord(details.body.project.access) ||
-    typeof details.body.project.access.accessRevision !== "number"
-  )
-    throw new Error(`Chat access invalid: ${JSON.stringify(details.body)}`);
-  return postJson(person, accessPath, {
-    kind,
-    operationId: crypto.randomUUID(),
-    projectId,
-    expectedRevision: details.body.revision,
-    expectedProjectAccessRevision: details.body.project.access.accessRevision,
-  });
 }
 
 async function proposalStates(

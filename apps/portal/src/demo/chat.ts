@@ -564,14 +564,6 @@ export function chatStream(query: URLSearchParams): Response {
 
 export function chatArea(request: DemoRequest): DemoAnswer | null {
   const { path, query, shop, body } = request;
-  if (path === "/projects" && isRead(request))
-    return {
-      status: 200,
-      body: {
-        defaultProject: { projectId: PROJECT, revision: 1 },
-        projects: [],
-      },
-    };
   if (path !== "/chat" && !path.startsWith("/chat/")) return null;
   ensureSeeded(shop);
   const named = /^\/chat\/conversations\/([^/]+)(?:\/([a-z-]+))?$/u.exec(path);

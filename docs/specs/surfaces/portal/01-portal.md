@@ -637,6 +637,10 @@ of the shop that buyers see, and each member can open the page.
   Portal shows the Organisation list or a workspace.
 - If a save fails, the choice stays for the session, and the Portal says that it did
   not sync. After a revision conflict, the Portal applies the edit again one time.
+- The agent changes them for the person who asks with the operation `preferences.set`
+  (FND-12). After the change, the signal `preferences_changed` goes to the open pages of
+  that person, and each page reads its preferences again. The account menu saves through
+  its own route, because it works before the person chooses an Organisation.
 
 ### Languages
 

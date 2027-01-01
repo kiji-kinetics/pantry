@@ -23,7 +23,7 @@ import {
   oneOf,
   orNull,
 } from "@kiji-kinetics/operations/read";
-import { sha256Hex } from "@kiji-kinetics/std";
+import { sha256Hex, uuidOfHex } from "@kiji-kinetics/std";
 import { Type } from "typebox";
 import {
   publishMailboxIngressPolicy,
@@ -442,14 +442,7 @@ export const agentMailboxResume = defineOperation({
 type CheckRefusal = "agent_mailbox_missing" | "agent_mailbox_not_processing";
 
 async function checkIdOf(key: string): Promise<string> {
-  const hex = await sha256Hex(`agent_mailbox.check\u0000${key}`);
-  return [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    hex.slice(12, 16),
-    hex.slice(16, 20),
-    hex.slice(20, 32),
-  ].join("-");
+  return uuidOfHex(await sha256Hex(`agent_mailbox.check\u0000${key}`));
 }
 
 export const agentMailboxCheck = defineOperation({

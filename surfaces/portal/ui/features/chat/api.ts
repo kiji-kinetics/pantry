@@ -10,10 +10,7 @@ import {
   controlWrite,
   readCookie,
 } from "@kiji-kinetics/control/portal/control-client";
-import {
-  isConversationId,
-  type OperatorChatPage,
-} from "@kiji-kinetics/control-api";
+import type { OperatorChatPage } from "@kiji-kinetics/control-api";
 import { chatText } from "./chat-messages";
 import { CHAT_REQUEST_TEXTS } from "@kiji-kinetics/control-api/texts/chat-requests";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -24,7 +21,7 @@ import {
   type ChatSideCaseSource,
   type ChatSideCaseView,
 } from "@kiji-kinetics/control-api";
-import { parseProjectDirectory, parseProjectContent, type ProjectReference, parseProjectCaseEntries, parseProjectCatalogue, type ChatDirectoryCommand, type ProjectCaseEntry, type ProjectCommand } from "@kiji-kinetics/control-api";
+import { parseProjectDirectory, parseProjectContent, type ProjectReference, parseProjectCaseEntries, type ProjectCaseEntry, type ProjectPlacementCommand } from "@kiji-kinetics/control-api";
 import type { BakeryBrowserContext } from "@kiji-kinetics/bakery-model/bakery-context";
 import { parseEmailReviewQueue } from "@kiji-kinetics/control-api/portal/email-review";
 import { parseCodexAllowance } from "@kiji-kinetics/control-api/portal/codex";
@@ -226,42 +223,6 @@ function requireSideCaseSource(raw: unknown): ChatSideCaseSource {
   return source;
 }
 
-export async function updateChatConversation(
-  organisationId: string,
-  conversationId: ConversationId,
-  action:
-    | "pin"
-    | "unpin"
-    | "keep"
-    | {
-        readonly kind: "archive" | "restore";
-        readonly expectedRevision: number;
-      }
-    | {
-        readonly kind: "rename";
-        readonly title: string;
-        readonly expectedRevision: number;
-      },
-): Promise<ChatConversationSummary> {
-  const csrf = readCookie("pantry_csrf");
-  if (csrf === null) throw new Error(chatText().signInAgain.updateChat);
-  const raw = await chatRequest(
-    chatConversationPath(organisationId, conversationId),
-    {
-      method: "PATCH",
-      json:
-        typeof action === "string"
-          ? { action }
-          : {
-              action: action.kind,
-              ...(action.kind === "rename" ? { title: action.title } : {}),
-              expectedRevision: action.expectedRevision,
-            },
-    },
-  );
-  return parseChatSummary(raw.conversation);
-}
-
 export async function saveChatDraft(
   organisationId: string,
   conversationId: ConversationId,
@@ -453,7 +414,7 @@ function chatCancelPath(organisationId: string): string {
 }
 
 type ChatRequestInit = Readonly<{
-  method?: "DELETE" | "PATCH" | "POST" | "PUT";
+  method?: "DELETE" | "POST" | "PUT";
   json?: unknown;
   form?: FormData;
   signal?: AbortSignal;
@@ -536,74 +497,23 @@ export async function readChatStatus(
   return { revision: raw.revision, work: parseChatWork(raw.work) };
 }
 
-export async function mutateChatDirectory(
+export async function placeProject(
   organisationId: string,
-  command: ChatDirectoryCommand,
+  command: ProjectPlacementCommand,
 ): Promise<void> {
-  const result = await projectCommand(
-    `${chatPath(organisationId)}/projects`,
-    command,
-  );
-  if (result.kind === "accepted") return;
-  const text = chatText().request;
-  throw new Error(
-    result.code === "chat_running"
-      ? text.turnRunning
-      : result.code === "chat_work_unfinished"
-        ? text.blockedWork
-        : text.orderChanged,
-  );
+  const csrf = readCookie("pantry_csrf");
+  if (csrf === null) throw new Error(chatText().signInAgain.changeProjects);
+  try {
+    await controlWrite(`${chatPath(organisationId)}/projects`, "POST", command);
+  } catch (error) {
+    throw error instanceof ControlApiError && error.status === 409
+      ? new Error(chatText().request.orderChanged)
+      : error;
+  }
 }
 
 function projectsPath(organisationId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/projects`;
-}
-
-async function projectCommand(
-  path: string,
-  command: unknown,
-): Promise<Record<string, unknown>> {
-  const csrf = readCookie("pantry_csrf");
-  if (csrf === null) throw new Error(chatText().signInAgain.changeProjects);
-  let raw: unknown = null;
-  let status = 200;
-  try {
-    raw = await controlWrite(path, "POST", command);
-  } catch (error) {
-    if (!(error instanceof ControlApiError)) throw error;
-    raw = error.details;
-    status = error.status ?? 200;
-    if (!(status === 409 && isRecord(raw) && raw.kind === "rejected"))
-      raw = null;
-  }
-  if (isRecord(raw)) return raw;
-  throw new Error(chatText().request.projectRequestFailed(status));
-}
-
-export async function mutateProject(
-  organisationId: string,
-  command: ProjectCommand,
-): Promise<void> {
-  const result = await projectCommand(projectsPath(organisationId), command);
-  if (result.kind !== "accepted")
-    throw new Error(projectRejectionMessage(result.code));
-}
-
-export async function makeDefaultProject(
-  organisationId: string,
-  projectId: ProjectId,
-): Promise<void> {
-  const catalogue = parseProjectCatalogue(
-    await chatRequest(projectsPath(organisationId), {
-    }),
-  );
-  if (catalogue === null) throw new Error(chatText().request.readProjectList);
-  await mutateProject(organisationId, {
-    kind: "set_default_project",
-    operationId: crypto.randomUUID(),
-    projectId,
-    expectedDefaultRevision: catalogue.defaultProject.revision,
-  });
 }
 
 export async function readProjectCases(
@@ -616,63 +526,6 @@ export async function readProjectCases(
   const cases = parseProjectCaseEntries(raw.cases);
   if (cases === null) throw new Error(chatText().request.readProjectWork);
   return cases;
-}
-
-export async function moveCaseToProject(
-  organisationId: string,
-  entry: ProjectCaseEntry,
-  projectId: ProjectId,
-): Promise<void> {
-  const result = await projectCommand(
-    `/v1/control/organisations/${encodeURIComponent(organisationId)}/cases/${encodeURIComponent(entry.caseId)}/project`,
-    {
-      kind: "move_case",
-      operationId: crypto.randomUUID(),
-      expectedRevision: entry.revision,
-      projectId,
-    },
-  );
-  if (result.kind === "accepted") return;
-  const text = chatText().request;
-  throw new Error(
-    result.code === "case_destination_unavailable"
-      ? text.moveNotAllowed
-      : result.code === "case_running"
-        ? text.chatRunning
-        : result.code === "case_work_unfinished"
-          ? text.blockedWork
-          : text.workChanged,
-  );
-}
-
-function projectRejectionMessage(code: unknown): string {
-  const text = chatText().request;
-  switch (code) {
-    case "project_is_default":
-      return text.defaultProjectDelete;
-    case "project_contains_shared_chats":
-      return text.sharedChatsFirst;
-    case "project_contains_cases":
-      return text.filedWorkFirst;
-    case "default_project_ineligible":
-      return text.defaultProjectRule;
-    default:
-      return text.projectChanged;
-  }
-}
-
-export async function permanentlyDeleteChat(
-  organisationId: string,
-  conversationId: ConversationId,
-  expectedRevision: number,
-  operationId: string,
-): Promise<void> {
-  const csrf = readCookie("pantry_csrf");
-  if (csrf === null) throw new Error(chatText().signInAgain.deleteChats);
-  await chatRequest(chatConversationPath(organisationId, conversationId), {
-    method: "PATCH",
-    json: { action: "delete", expectedRevision, operationId },
-  });
 }
 
 export async function readProjectReferences(
@@ -706,12 +559,4 @@ export async function createProjectChat(
   if (raw.conversationId !== conversationId)
     throw new Error(chatText().request.startChat);
   return conversationId;
-}
-
-export async function forkChatThread(organisationId: string, sourceId: ConversationId, messageId: string, operationId: string): Promise<ConversationId> {
-  const csrf = readCookie("pantry_csrf");
-  if (csrf === null) throw new Error(chatText().signInAgain.forkChat);
-  const raw = await chatRequest(chatConversationPath(organisationId, sourceId), { method: "PATCH", json: { action: "fork", messageId, operationId } });
-  if (raw.kind !== "ready" || !isConversationId(raw.conversationId)) throw new Error(chatText().request.forkPreparing);
-  return raw.conversationId;
 }

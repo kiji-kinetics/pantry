@@ -1,23 +1,17 @@
-import { signalChat } from "../../chat/signals";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   readConversationStatus,
   reconcileRevokedConversationRun,
 } from "../../chat/store";
 import { isProjectId, isConversationId } from "@kiji-kinetics/control-api";
-import { hasExactKeys, isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { authorizeConversation } from "../../chat/conversation-access";
 import {
   authorizeProject,
   listProjectMembers,
 } from "../../projects/access";
-import {
-  shareConversation,
-  type ConversationSharingCommand,
-} from "../../chat/conversation-sharing";
 import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
-import { controlJson, controlError, readBoundedJsonRecord } from "@kiji-kinetics/control/worker/http";
+import { controlJson, controlError } from "@kiji-kinetics/control/worker/http";
 
 export type ChatSharingRoute = Readonly<{
   kind: "chatSharing";
@@ -45,7 +39,7 @@ export async function handleChatSharingRoute(
   env: Env,
   route: ChatSharingRoute,
 ): Promise<Response> {
-  if (request.method !== "GET" && request.method !== "POST")
+  if (request.method !== "GET")
     return controlError("method_not_allowed", 405);
   if (!isConversationId(route.conversationIdRaw))
     return controlError("chat_not_found", 404);
@@ -54,7 +48,7 @@ export async function handleChatSharingRoute(
     env,
     route.organisationIdRaw,
     "admin",
-    request.method === "POST",
+    false,
   );
   if (!authorized.ok) return authorized.response;
   const scope = {
@@ -63,87 +57,43 @@ export async function handleChatSharingRoute(
   };
   const placement = await OrganisationExecutionScope.resolve(env, scope.organisationId);
   if (!placement.ok) return controlError(placement.error.code, 409);
-  if (request.method === "GET")
-    await reconcileRevokedConversationRun(
-      placement.value,
-      scope.userId,
-      route.conversationIdRaw,
-    );
+  await reconcileRevokedConversationRun(
+    placement.value,
+    scope.userId,
+    route.conversationIdRaw,
+  );
   const access = await authorizeConversation(
     authorized.executionScope.database,
     scope,
     route.conversationIdRaw,
   );
   if (access === null) return controlError("chat_not_found", 404);
-  if (request.method === "GET") {
-    const stored = await readConversationStatus(
-      authorized.executionScope.database,
-      scope,
-      route.conversationIdRaw,
-    );
-    if (stored === null) return controlError("chat_not_found", 404);
-    const rawProject = new URL(request.url).searchParams.get("project");
-    if (rawProject === null)
-      return controlJson({ ...access, revision: stored.revision });
-    if (!isProjectId(rawProject))
-      return controlError("chat_destination_unavailable", 404);
-    const project = await authorizeProject(
-      authorized.executionScope.database,
-      scope,
-      rawProject,
-      "read",
-    );
-    if (project === null)
-      return controlError("chat_destination_unavailable", 404);
-    const members = await listProjectMembers(authorized.executionScope.database, scope, rawProject);
-    if (members === null)
-      return controlError("chat_destination_unavailable", 404);
-    return controlJson({
-      ...access,
-      revision: stored.revision,
-      project: { id: rawProject, access: project.access },
-      members,
-    });
-  }
-  const body = await readBoundedJsonRecord(request, 4096);
-  if (
-    !isRecord(body) ||
-    !hasExactKeys(body, [
-      "kind",
-      "operationId",
-      "projectId",
-      "expectedRevision",
-      "expectedProjectAccessRevision",
-    ]) ||
-    (body.kind !== "share_conversation" &&
-      body.kind !== "move_shared_conversation") ||
-    typeof body.operationId !== "string" ||
-    !/^[a-zA-Z0-9_-]{1,128}$/u.test(body.operationId) ||
-    !isProjectId(body.projectId) ||
-    !isNonNegativeInteger(body.expectedRevision) ||
-    !isNonNegativeInteger(body.expectedProjectAccessRevision)
-  )
-    return controlError("chat_share_invalid", 422);
-  const command: ConversationSharingCommand = {
-    kind: body.kind,
-    operationId: body.operationId,
-    projectId: body.projectId,
-    expectedRevision: body.expectedRevision,
-    expectedProjectAccessRevision: body.expectedProjectAccessRevision,
-  };
-  await reconcileRevokedConversationRun(
-    placement.value,
-    scope.userId,
+  const stored = await readConversationStatus(
+    authorized.executionScope.database,
+    scope,
     route.conversationIdRaw,
   );
-  const result = await shareConversation(
-    env,
-    placement.value,
-    scope.userId,
-    route.conversationIdRaw,
-    command,
+  if (stored === null) return controlError("chat_not_found", 404);
+  const rawProject = new URL(request.url).searchParams.get("project");
+  if (rawProject === null)
+    return controlJson({ ...access, revision: stored.revision });
+  if (!isProjectId(rawProject))
+    return controlError("chat_destination_unavailable", 404);
+  const project = await authorizeProject(
+    authorized.executionScope.database,
+    scope,
+    rawProject,
+    "read",
   );
-  if (result.kind === "accepted")
-    signalChat(placement.value, { kind: "organisation" });
-  return controlJson(result, result.kind === "accepted" ? 200 : 409);
+  if (project === null)
+    return controlError("chat_destination_unavailable", 404);
+  const members = await listProjectMembers(authorized.executionScope.database, scope, rawProject);
+  if (members === null)
+    return controlError("chat_destination_unavailable", 404);
+  return controlJson({
+    ...access,
+    revision: stored.revision,
+    project: { id: rawProject, access: project.access },
+    members,
+  });
 }

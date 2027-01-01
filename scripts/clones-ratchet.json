@@ -1,5 +1,5 @@
 {
-  "total": {"copies":459,"lines":7353},
+  "total": {"copies":456,"lines":7308},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -176,7 +176,7 @@
     "foundation/conversation/case-context-discovery/metadata.ts = foundation/conversation/case-context-discovery/metadata.ts": {"copies":1,"lines":16},
     "foundation/conversation/chat/attachments.ts = foundation/conversation/chat/attachments.ts": {"copies":2,"lines":25},
     "foundation/conversation/chat/store.ts = foundation/conversation/chat/store.ts": {"copies":1,"lines":16},
-    "foundation/conversation/control/routes/chat-goal.ts = foundation/conversation/control/routes/chat-sharing.ts": {"copies":1,"lines":19},
+    "foundation/conversation/control/routes/chat-goal.ts = foundation/conversation/control/routes/chat-sharing.ts": {"copies":1,"lines":14},
     "foundation/conversation/projects/case-moves.ts = foundation/conversation/projects/commands.ts": {"copies":1,"lines":29},
     "foundation/kernel/queue-fields.ts = packages/contracts/src/boundary.ts": {"copies":1,"lines":13},
     "foundation/tenancy/data/control-plane.ts = foundation/tenancy/data/control-plane.ts": {"copies":1,"lines":37},
@@ -196,7 +196,6 @@
     "packages/commerce-control-api/src/portal/entity-plane.ts = packages/commerce-control-api/src/portal/entity-plane.ts": {"copies":1,"lines":8},
     "packages/commerce-query-sqlite/src/compiler.ts = packages/commerce-query-sqlite/src/compiler.ts": {"copies":3,"lines":66},
     "packages/control-api/src/portal/counter-sale.ts = packages/control-api/src/portal/payouts.ts": {"copies":1,"lines":20},
-    "packages/control-api/src/projects.ts = packages/control-api/src/projects.ts": {"copies":1,"lines":12},
     "packages/kitchen-control-api/src/costs-actuals.ts = packages/kitchen-control-api/src/costs-forecast.ts": {"copies":3,"lines":42},
     "packages/kitchen-control-api/src/costs-actuals.ts = packages/kitchen-control-api/src/costs.ts": {"copies":1,"lines":10},
     "packages/kitchen-control-api/src/costs-formulas.ts = packages/kitchen-control-api/src/costs.ts": {"copies":1,"lines":7},
@@ -229,7 +228,7 @@
     "surfaces/portal/server/chat/portal-stream.ts = surfaces/portal/server/chat/portal-stream.ts": {"copies":1,"lines":12},
     "surfaces/portal/server/control/routes/chat-configuration-drafts.ts = surfaces/slack/server/control/routes/chat-slack-messages.ts": {"copies":1,"lines":11},
     "surfaces/portal/server/control/routes/chat.ts = surfaces/portal/server/control/routes/chat.ts": {"copies":1,"lines":22},
-    "surfaces/portal/server/control/routes/chat/conversation.ts = surfaces/portal/server/control/routes/chat/conversation.ts": {"copies":3,"lines":43},
+    "surfaces/portal/server/control/routes/chat/conversation.ts = surfaces/portal/server/control/routes/chat/conversation.ts": {"copies":1,"lines":15},
     "surfaces/portal/ui/features/chat/chat-composer.tsx = surfaces/portal/ui/features/chat/chat-composer.tsx": {"copies":1,"lines":15},
     "surfaces/portal/ui/features/chat/underlay.tsx = surfaces/portal/ui/features/chat/underlay.tsx": {"copies":1,"lines":9},
     "surfaces/portal/ui/portal-reads.ts = surfaces/portal/ui/portal-reads.ts": {"copies":1,"lines":18},

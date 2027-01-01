@@ -1,10 +1,6 @@
-import { exports } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import {
-  isConversationId,
-  newConversationId,
-} from "@kiji-kinetics/control-api";
+import { newConversationId } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
 import {
@@ -12,7 +8,6 @@ import {
   textsOf,
   type TimelineEvent,
 } from "./chat-queued-steer-support";
-import { commerceHeaders } from "./commerce-support";
 import { network } from "./network";
 import {
   controlPaths,
@@ -29,6 +24,7 @@ import {
   userMessageContaining,
   userMessageIs,
 } from "./slack-journey-support";
+import { forkChat } from "./project-support";
 
 it(
   "forks a conversation after a steered turn and inherits the steering message once",
@@ -104,14 +100,7 @@ async function steeringForkJourney(test: TestContext): Promise<void> {
   const responseId = source?.conversation.historyBindings.at(-1)?.responseId;
   if (typeof responseId !== "string")
     throw new Error("The steered answer has no history binding");
-  const forked = await patchConversation(owner, conversationId, {
-    action: "fork",
-    operationId: crypto.randomUUID(),
-    messageId: responseId,
-  });
-  expect(forked.status, JSON.stringify(forked.body)).toBe(200);
-  const forkId = isRecord(forked.body) ? forked.body.conversationId : null;
-  if (!isConversationId(forkId)) throw new Error("The fork has no id");
+  const forkId = await forkChat(owner, conversationId, responseId);
   const asked = await message(
     owner,
     forkId,
@@ -183,22 +172,6 @@ function message(
     text,
     browserContext: portalBrowser(conversationId),
   });
-}
-
-async function patchConversation(
-  owner: Member,
-  conversationId: string,
-  body: Record<string, unknown>,
-): Promise<Readonly<{ status: number; body: unknown }>> {
-  const response = await exports.default.fetch(
-    `https://localhost${controlPaths(owner.organisationId).chat}/conversations/${conversationId}`,
-    {
-      method: "PATCH",
-      headers: commerceHeaders(owner.session),
-      body: JSON.stringify(body),
-    },
-  );
-  return { status: response.status, body: await response.json() };
 }
 
 async function replyToModel(

@@ -33,6 +33,12 @@ export type PreferenceEntry = {
   save: SaveState;
 };
 
+const activeOwners = new Set<UserPreferenceOwner>();
+
+export function refreshPreferences(): void {
+  for (const owner of activeOwners) owner.refresh();
+}
+
 export class UserPreferenceOwner {
   private active = true;
   private sequence = 0;
@@ -59,11 +65,20 @@ export class UserPreferenceOwner {
       this.active = true;
       this.abort = new AbortController();
     }
+    activeOwners.add(this);
     for (const area of this.entries.keys()) void this.load(area);
     void this.load("appearance");
     void this.load("language");
   }
+  refresh(): void {
+    for (const [area, entry] of this.entries)
+      if (entry.loaded && entry.save.kind === "idle") {
+        entry.loaded = false;
+        void this.load(area);
+      }
+  }
   dispose(): void {
+    activeOwners.delete(this);
     this.generation++;
     this.active = false;
     this.abort.abort();

@@ -114,11 +114,6 @@ export type ProjectCommandResult =
         | "project_operation_conflict";
     }>;
 
-export type ProjectCatalogue = Readonly<{
-  defaultProject: Readonly<{ projectId: ProjectId; revision: number }>;
-  projects: readonly Project[];
-}>;
-
 export type ChatDirectoryCommand =
   | Readonly<{
       kind: "set_project_placement";
@@ -199,7 +194,7 @@ export type CaseProjectResult =
         | "case_operation_conflict";
     }>;
 
-export function isProjectIdentifier(raw: unknown): raw is string {
+function isProjectIdentifier(raw: unknown): raw is string {
   return (
     typeof raw === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/u.test(raw)
   );
@@ -220,28 +215,6 @@ export function parseChatPlacement(raw: unknown): ChatPlacement | null {
     membershipRevision: raw.membershipRevision,
     position: raw.position,
   };
-}
-
-function parseChatDestination(raw: unknown): ChatDestination | null {
-  if (
-    !isRecord(raw) ||
-    !isProjectId(raw.projectId) ||
-    !hasExactKeys(raw, ["projectId"])
-  )
-    return null;
-  return { projectId: raw.projectId };
-}
-
-function parseChatInsertion(raw: unknown): ChatInsertion | null {
-  if (!isRecord(raw)) return null;
-  if (raw.kind === "end" && hasExactKeys(raw, ["kind"])) return { kind: "end" };
-  if (
-    raw.kind === "before" &&
-    isConversationId(raw.conversationId) &&
-    hasExactKeys(raw, ["kind", "conversationId"])
-  )
-    return { kind: "before", conversationId: raw.conversationId };
-  return null;
 }
 
 export function parseProjectReference(raw: unknown): ProjectReference | null {
@@ -425,103 +398,23 @@ export function parseProjectDirectory(raw: unknown): ProjectDirectory | null {
   };
 }
 
-export function parseProjectCommand(raw: unknown): ProjectCommand | null {
-  if (!isRecord(raw) || !isProjectIdentifier(raw.operationId)) return null;
-  if (
-    raw.kind === "delete_project" &&
-    isProjectId(raw.projectId) &&
-    isNonNegativeInteger(raw.expectedProjectRevision) &&
-    isNonNegativeInteger(raw.expectedAccessRevision) &&
-    hasExactKeys(raw, [
-      "kind",
-      "operationId",
-      "projectId",
-      "expectedProjectRevision",
-      "expectedAccessRevision",
-    ])
-  )
-    return {
-      kind: "delete_project",
-      operationId: raw.operationId,
-      projectId: raw.projectId,
-      expectedProjectRevision: raw.expectedProjectRevision,
-      expectedAccessRevision: raw.expectedAccessRevision,
-    };
-  if (
-    raw.kind === "set_default_project" &&
-    isProjectId(raw.projectId) &&
-    isNonNegativeInteger(raw.expectedDefaultRevision) &&
-    raw.expectedDefaultRevision > 0 &&
-    hasExactKeys(raw, [
-      "kind",
-      "operationId",
-      "projectId",
-      "expectedDefaultRevision",
-    ])
-  )
-    return {
-      kind: "set_default_project",
-      operationId: raw.operationId,
-      projectId: raw.projectId,
-      expectedDefaultRevision: raw.expectedDefaultRevision,
-    };
-  if (
-    raw.kind === "create_project" &&
-    isProjectId(raw.projectId) &&
-    hasExactKeys(raw, ["kind", "operationId", "projectId", "content"])
-  ) {
-    const content = parseProjectContent(raw.content);
-    return content === null
-      ? null
-      : {
-          kind: "create_project",
-          operationId: raw.operationId,
-          projectId: raw.projectId,
-          content,
-        };
-  }
-  if (
-    raw.kind === "edit_project" &&
-    isProjectId(raw.projectId) &&
-    isNonNegativeInteger(raw.expectedProjectRevision) &&
-    raw.expectedProjectRevision > 0 &&
-    hasExactKeys(raw, [
-      "kind",
-      "operationId",
-      "projectId",
-      "expectedProjectRevision",
-      "content",
-    ])
-  ) {
-    const content = parseProjectContent(raw.content);
-    return content === null
-      ? null
-      : {
-          kind: "edit_project",
-          operationId: raw.operationId,
-          projectId: raw.projectId,
-          expectedProjectRevision: raw.expectedProjectRevision,
-          content,
-        };
-  }
-  return null;
-}
+export type ProjectPlacementCommand = Variant<
+  ChatDirectoryCommand,
+  "set_project_placement"
+>;
 
-export function parseChatDirectoryCommand(
+export function parseProjectPlacementCommand(
   raw: unknown,
-): ChatDirectoryCommand | null {
+): ProjectPlacementCommand | null {
   if (
     !isRecord(raw) ||
+    raw.kind !== "set_project_placement" ||
     !isProjectIdentifier(raw.operationId) ||
-    !isNonNegativeInteger(raw.expectedDirectoryRevision)
-  )
-    return null;
-  if (
-    raw.kind === "set_project_placement" &&
-    isProjectId(raw.projectId) &&
-    isNonNegativeInteger(raw.position) &&
-    typeof raw.collapsed === "boolean" &&
-    hasExactKeys(raw, [
+    !isNonNegativeInteger(raw.expectedDirectoryRevision) ||
+    !isProjectId(raw.projectId) ||
+    !isNonNegativeInteger(raw.position) ||
+    typeof raw.collapsed !== "boolean" ||
+    !hasExactKeys(raw, [
       "kind",
       "operationId",
       "expectedDirectoryRevision",
@@ -530,68 +423,14 @@ export function parseChatDirectoryCommand(
       "collapsed",
     ])
   )
-    return {
-      kind: "set_project_placement",
-      operationId: raw.operationId,
-      expectedDirectoryRevision: raw.expectedDirectoryRevision,
-      projectId: raw.projectId,
-      position: raw.position,
-      collapsed: raw.collapsed,
-    };
-  if (
-    raw.kind === "move_chat" &&
-    isConversationId(raw.conversationId) &&
-    isNonNegativeInteger(raw.expectedMembershipRevision) &&
-    hasExactKeys(raw, [
-      "kind",
-      "operationId",
-      "expectedDirectoryRevision",
-      "conversationId",
-      "expectedMembershipRevision",
-      "destination",
-      "insertion",
-    ])
-  ) {
-    const destination = parseChatDestination(raw.destination);
-    const insertion = parseChatInsertion(raw.insertion);
-    if (
-      destination === null ||
-      insertion === null ||
-      (insertion.kind === "before" &&
-        insertion.conversationId === raw.conversationId)
-    )
-      return null;
-    return {
-      kind: "move_chat",
-      operationId: raw.operationId,
-      expectedDirectoryRevision: raw.expectedDirectoryRevision,
-      conversationId: raw.conversationId,
-      expectedMembershipRevision: raw.expectedMembershipRevision,
-      destination,
-      insertion,
-    };
-  }
-  return null;
-}
-
-export function parseCaseProjectCommand(
-  raw: unknown,
-): CaseProjectCommand | null {
-  if (
-    !isRecord(raw) ||
-    raw.kind !== "move_case" ||
-    !isProjectIdentifier(raw.operationId) ||
-    !isNonNegativeInteger(raw.expectedRevision) ||
-    raw.expectedRevision === 0 ||
-    !isProjectId(raw.projectId) ||
-    !hasExactKeys(raw, ["kind", "operationId", "expectedRevision", "projectId"])
-  )
     return null;
   return {
-    kind: "move_case",
+    kind: "set_project_placement",
     operationId: raw.operationId,
-    expectedRevision: raw.expectedRevision,
+    expectedDirectoryRevision: raw.expectedDirectoryRevision,
     projectId: raw.projectId,
+    position: raw.position,
+    collapsed: raw.collapsed,
   };
 }
 
@@ -606,33 +445,6 @@ export function isCaseOriginKind(raw: unknown): raw is CaseOriginKind {
     raw === "inbox_assistant" ||
     raw === "commerce_approval"
   );
-}
-
-export function parseProjectCatalogue(raw: unknown): ProjectCatalogue | null {
-  if (
-    !isRecord(raw) ||
-    !isRecord(raw.defaultProject) ||
-    !isProjectId(raw.defaultProject.projectId) ||
-    !isNonNegativeInteger(raw.defaultProject.revision) ||
-    raw.defaultProject.revision === 0 ||
-    !Array.isArray(raw.projects)
-  )
-    return null;
-  const projects: Project[] = [];
-  const ids = new Set<string>();
-  for (const value of raw.projects) {
-    const project = parseProject(value);
-    if (project === null || ids.has(project.id)) return null;
-    ids.add(project.id);
-    projects.push(project);
-  }
-  return {
-    defaultProject: {
-      projectId: raw.defaultProject.projectId,
-      revision: raw.defaultProject.revision,
-    },
-    projects,
-  };
 }
 
 export function parseProjectCaseEntries(

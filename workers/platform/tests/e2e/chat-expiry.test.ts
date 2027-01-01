@@ -3,7 +3,6 @@ import { expect, it, type TestContext } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
 import {
   newConversationId,
-  newProjectId,
   type ConversationId,
 } from "@kiji-kinetics/control-api";
 import type { MemoryContent } from "@kiji-kinetics/control-api";
@@ -27,9 +26,7 @@ import {
   instruct,
   instructionEntry,
   list,
-  post,
   receiptMemoryId,
-  storedConversation,
   workKind,
   type Member,
   type MemoryFixture,
@@ -56,13 +53,17 @@ import {
   harnessObjectKeys,
   lifecycles,
   missingKeys,
-  patchChat,
   putRetention,
   sendFiles,
   sha256,
   startTurn,
 } from "./chat-page-support";
 import { WriteMeter } from "./write-meter";
+import {
+  createSharedProject,
+  openSharedChat,
+  pinChat,
+} from "./project-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -132,14 +133,10 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
     MENU_FILE,
   ]);
   const files = await chatFiles(organisationId, filed, shared);
-  expect(
-    (await patchChat(fixture, shared, { action: "pin" }, reviewer)).status,
-  ).toBe(200);
+  await pinChat(reviewer, shared);
   const working = newConversationId();
   await createConversation(author, working, fixture.route);
-  expect((await patchChat(fixture, pinned, { action: "pin" })).status).toBe(
-    200,
-  );
+  await pinChat(author, pinned);
   const memoryId = await proposeCitingMemory(author, cited);
   const plainActors = await chatActors(organisationId, plain);
   const citedActors = await chatActors(organisationId, cited);
@@ -177,9 +174,7 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
     ]),
   );
   expect(reviewerLists.old.map((chat) => chat.id)).not.toContain(shared);
-  expect((await patchChat(fixture, keptLater, { action: "keep" })).status).toBe(
-    200,
-  );
+  await pinChat(author, keptLater);
   const afterKeep = await chatLists(fixture);
   expect(afterKeep.old.map((chat) => chat.id)).not.toContain(keptLater);
   expect(afterKeep.current).toEqual(
@@ -384,50 +379,18 @@ class HeldModel {
 }
 
 async function sharedChat(fixture: MemoryFixture): Promise<ConversationId> {
-  const { author, reviewer, paths } = fixture;
-  const projectId = newProjectId();
-  expect(
-    (
-      await post(author, paths.projects, {
-        kind: "create_project",
-        operationId: crypto.randomUUID(),
-        projectId,
-        content: {
-          name: "Supplier orders",
-          brief: "Order the supplies of the week together.",
-          references: [],
-        },
-      })
-    ).status,
-  ).toBe(200);
-  expect(
-    (
-      await post(author, `${paths.projects}/${projectId}/access`, {
-        kind: "share_project",
-        operationId: crypto.randomUUID(),
-        expectedAccessRevision: 0,
-        members: [{ userId: reviewer.userId, role: "editor" }],
-      })
-    ).status,
-  ).toBe(200);
+  const { author, reviewer } = fixture;
+  const projectId = await createSharedProject(
+    author,
+    {
+      name: "Supplier orders",
+      brief: "Order the supplies of the week together.",
+    },
+    [{ userId: reviewer.userId, role: "editor" }],
+  );
   await grantChatHistoryRead(fixture.organisationId, [author, reviewer]);
   await publishOrganisationPolicy(fixture.organisationId);
-  const id = newConversationId();
-  await createConversation(author, id, fixture.route);
-  const stored = await storedConversation(author, id);
-  if (stored === null) throw new Error("conversation missing");
-  const sharing = await post(
-    author,
-    `${paths.chat}/conversations/${id}/access`,
-    {
-      kind: "share_conversation",
-      operationId: crypto.randomUUID(),
-      expectedRevision: stored.revision,
-      projectId,
-      expectedProjectAccessRevision: 1,
-    },
-  );
-  expect(await sharing.json()).toMatchObject({ kind: "accepted" });
+  const id = await openSharedChat(author, fixture.route, projectId);
   await instruct(author, id, "expiry_shared");
   return id;
 }

@@ -10,13 +10,13 @@ import { toast } from "sonner";
 import { ArrowUp, GitBranch, LoaderCircle, Pencil, Trash2 } from "lucide-react";
 import { ChatSources } from "./sources";
 import { ChatSelectedFile } from "./selected-file";
-import { forkChatThread } from "./api";
+import { forkChatThread } from "./chat-changes";
 import type {
   Chat,
   ChatTimelineView,
 } from "@kiji-kinetics/control-api/portal/chat";
 import type { ChatTurnUsage } from "@kiji-kinetics/control-api";
-import { errorMessage } from "@kiji-kinetics/std";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import type { ChatPage } from "./route";
 import {
@@ -237,7 +237,7 @@ export const chatMessageViews = {
     } catch (error) {
       if (this.mounted)
         this.setState({
-          error: errorMessage(error, this.text.message.forkFailed),
+          error: operationFailure(error, this.text.message.forkFailed),
         });
     } finally {
       this.forkPending = false;

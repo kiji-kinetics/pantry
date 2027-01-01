@@ -40,6 +40,7 @@ import {
   type GateCall,
 } from "./gate";
 import {
+  onlyAskerDecides,
   requiredMemberGrant,
   type Operation,
   type OperationMember,
@@ -434,11 +435,11 @@ export async function chatOperations(
   return decisions.flatMap((decision) => {
     const operation = registry.find(decision.operation);
     if (operation === null) return [];
-    const { role } = reader.membership;
+    const { readRole } = operation.authority;
     const readsFacts =
-      operation.destination === null
-        ? roleReaches(role, operation.authority.readRole)
-        : mayDecide(decision, reader.membership);
+      onlyAskerDecides(operation) || readRole === "asker"
+        ? mayDecide(decision, reader.membership)
+        : roleReaches(reader.membership.role, readRole);
     const { subject, facts, ...card } = pendingOperation(operation, decision);
     return [
       {

@@ -34,7 +34,6 @@ export const CHAT_MESSAGES = defineMessages({
       readAudience: "Could not read the destination audience.",
       chooseShared: "Choose a shared project.",
       chooseChat: "Choose a chat first.",
-      chatUnavailable: "This chat is no longer available.",
       savedNotRefreshed:
         "Sharing was saved. The sidebar could not finish updating. Close this dialog and refresh before moving the chat again.",
       moveShared: "Move shared chat",
@@ -51,14 +50,6 @@ export const CHAT_MESSAGES = defineMessages({
         "New members also see the shared history. Viewed history cannot be taken back.",
       movePrivately: "Move privately",
       sharingFailed: "Sharing did not finish. Try again.",
-      turnRunning:
-        "A turn is running. Share or move this chat after it finishes.",
-      historyForbidden:
-        "Some history or attachments cannot be shared with this audience. Keep this chat private.",
-      shareConflict:
-        "The chat or its audience changed. Close this dialog and review the move again.",
-      destinationGone:
-        "This destination is no longer available. Refresh and try again.",
       shareRole: {
         viewer: "Viewer — read shared work",
         editor: "Editor — contribute to shared work",
@@ -81,31 +72,18 @@ export const CHAT_MESSAGES = defineMessages({
       access: "Access",
       addMember: "Add member",
       updateFailed: "Could not update project access. Try again.",
-      lastOwner:
-        "Assign another owner before removing or changing the last owner.",
-      referenceUnavailable:
-        "Some project references cannot be shared with this person. Keep this project private.",
-      noPermission: "You no longer have permission to manage this project.",
-      accessChanged:
-        "Project access changed. Close and reopen this panel, then try again.",
     },
     signInAgain: {
-      updateChat: "Sign in again to update this chat.",
       saveDraft: "Sign in again to save this draft.",
       markRead: "Sign in again to mark chat read.",
       stopResponse: "Sign in again to stop this response.",
       answerRequest: "Sign in again to answer this request.",
       continueConversation: "Sign in again to continue this conversation.",
       changeProjects: "Sign in again to change projects.",
-      deleteChats: "Sign in again to delete chats.",
       startProjectChat: "Sign in again to start a project chat.",
-      forkChat: "Sign in again to fork this chat.",
-      changeGoal: "Sign in again to change the goal.",
       actOnDraft: "Sign in again to act on this draft.",
       actOnChange: "Sign in again to act on this change.",
       actOnSideCase: "Sign in again to act on this side Case.",
-      shareChats: "Sign in again to share chats.",
-      manageAccess: "Sign in again to manage project access.",
     },
     request: {
       draftChanged: "This draft changed in another window.",
@@ -121,33 +99,11 @@ export const CHAT_MESSAGES = defineMessages({
       noLongerAvailable: "This chat is no longer available to your account.",
       loadFailed: (status: number, error: string | null) =>
         `Could not load chat (HTTP ${status}${error === null ? "" : `: ${error}`}). Try again.`,
-      turnRunning: "A turn is running. Move this chat after it finishes.",
       orderChanged:
         "The chat order changed in another window. Refresh and try again.",
-      blockedWork:
-        "This chat has a failed response or queued messages. Retry the response or remove the queued messages, then move it.",
-      projectRequestFailed: (status: number) =>
-        `The project request did not finish (HTTP ${status}). Refresh and try again.`,
-      readProjectList: "Could not read the projects.",
       readProjectWork: "Could not read this project's work.",
-      moveNotAllowed:
-        "This work can only move to a shared project you can edit, or to the default project.",
-      chatRunning: "This chat is running. Move it when the response finishes.",
-      workChanged: "This work changed in another window, so it was not moved.",
-      defaultProjectDelete:
-        "This is the default project. Make another project the default before deleting it.",
-      sharedChatsFirst:
-        "Move or delete the shared chats in this project first.",
-      filedWorkFirst:
-        "Move the Slack, email and other work filed in this project first.",
-      defaultProjectRule:
-        "Only a shared project you own can be the default, and only an administrator can choose it.",
-      projectChanged:
-        "This project changed in another window. Refresh and try again.",
       readReferences: "Could not read workspace references.",
       startChat: "Could not start this chat.",
-      forkPreparing:
-        "The fork is still preparing. Retry to recover the same chat.",
       slackDraftChanged:
         "This draft changed or the channel is no longer connected. Refresh the chat and try again.",
       slackDraftFailed: "Pantry could not update this draft. Try again.",
@@ -336,7 +292,6 @@ export const CHAT_MESSAGES = defineMessages({
       readAudience: "移動先の共有相手を読み込めませんでした。",
       chooseShared: "共有プロジェクトを選んでください。",
       chooseChat: "先にチャットを選んでください。",
-      chatUnavailable: "このチャットは利用できなくなりました。",
       savedNotRefreshed:
         "共有を保存しました。サイドバーの更新が完了しませんでした。このダイアログを閉じて更新してから、もう一度チャットを移動してください。",
       moveShared: "共有チャットを移動",
@@ -354,14 +309,6 @@ export const CHAT_MESSAGES = defineMessages({
         "新しいメンバーも共有された履歴を見られます。一度見られた履歴は取り消せません。",
       movePrivately: "非公開のまま移動",
       sharingFailed: "共有が完了しませんでした。もう一度お試しください。",
-      turnRunning:
-        "ターンを実行中です。終わってから、このチャットを共有または移動してください。",
-      historyForbidden:
-        "一部の履歴や添付ファイルは、この相手と共有できません。このチャットは非公開のままにしてください。",
-      shareConflict:
-        "チャットか共有相手が変わりました。このダイアログを閉じて、移動をもう一度確認してください。",
-      destinationGone:
-        "この移動先は利用できなくなりました。更新して、もう一度お試しください。",
       shareRole: {
         viewer: "閲覧者 — 共有された作業を読む",
         editor: "編集者 — 共有された作業に参加する",
@@ -385,16 +332,8 @@ export const CHAT_MESSAGES = defineMessages({
       addMember: "メンバーを追加",
       updateFailed:
         "プロジェクトのアクセスを更新できませんでした。もう一度お試しください。",
-      lastOwner:
-        "最後のオーナーを外すか変更する前に、別のオーナーを指定してください。",
-      referenceUnavailable:
-        "プロジェクトの参考資料の一部は、この相手と共有できません。このプロジェクトは非公開のままにしてください。",
-      noPermission: "このプロジェクトを管理する権限がなくなりました。",
-      accessChanged:
-        "プロジェクトのアクセスが変わりました。このパネルを閉じて開き直してから、もう一度お試しください。",
     },
     signInAgain: {
-      updateChat: "このチャットを更新するには、もう一度ログインしてください。",
       saveDraft: "この下書きを保存するには、もう一度ログインしてください。",
       markRead: "チャットを既読にするには、もう一度ログインしてください。",
       stopResponse: "この回答を停止するには、もう一度ログインしてください。",
@@ -404,18 +343,12 @@ export const CHAT_MESSAGES = defineMessages({
         "この会話を続けるには、もう一度ログインしてください。",
       changeProjects:
         "プロジェクトを変更するには、もう一度ログインしてください。",
-      deleteChats: "チャットを削除するには、もう一度ログインしてください。",
       startProjectChat:
         "プロジェクトのチャットを始めるには、もう一度ログインしてください。",
-      forkChat: "このチャットを分岐するには、もう一度ログインしてください。",
-      changeGoal: "目標を変更するには、もう一度ログインしてください。",
       actOnDraft: "この下書きを操作するには、もう一度ログインしてください。",
       actOnChange: "この変更を操作するには、もう一度ログインしてください。",
       actOnSideCase:
         "このサイドケースを操作するには、もう一度ログインしてください。",
-      shareChats: "チャットを共有するには、もう一度ログインしてください。",
-      manageAccess:
-        "プロジェクトのアクセスを管理するには、もう一度ログインしてください。",
     },
     request: {
       draftChanged: "この下書きは別のウィンドウで変更されました。",
@@ -432,36 +365,11 @@ export const CHAT_MESSAGES = defineMessages({
         "このチャットは、あなたのアカウントでは利用できなくなりました。",
       loadFailed: (status, error) =>
         `チャットを読み込めませんでした（HTTP ${status}${error === null ? "" : `: ${error}`}）。もう一度お試しください。`,
-      turnRunning:
-        "ターンを実行中です。終わってから、このチャットを移動してください。",
       orderChanged:
         "チャットの並び順が別のウィンドウで変わりました。更新して、もう一度お試しください。",
-      blockedWork:
-        "このチャットには、失敗した回答か送信待ちのメッセージがあります。回答を再試行するか、送信待ちのメッセージを削除してから移動してください。",
-      projectRequestFailed: (status) =>
-        `プロジェクトのリクエストが完了しませんでした（HTTP ${status}）。更新して、もう一度お試しください。`,
-      readProjectList: "プロジェクトを読み込めませんでした。",
       readProjectWork: "このプロジェクトの作業を読み込めませんでした。",
-      moveNotAllowed:
-        "この作業を移動できるのは、編集できる共有プロジェクトか、既定のプロジェクトだけです。",
-      chatRunning:
-        "このチャットは実行中です。回答が終わってから移動してください。",
-      workChanged:
-        "この作業は別のウィンドウで変更されたため、移動しませんでした。",
-      defaultProjectDelete:
-        "これは既定のプロジェクトです。削除する前に、別のプロジェクトを既定にしてください。",
-      sharedChatsFirst:
-        "先に、このプロジェクトの共有チャットを移動するか削除してください。",
-      filedWorkFirst:
-        "先に、このプロジェクトに入っている Slack、メール、その他の作業を移動してください。",
-      defaultProjectRule:
-        "既定にできるのは、あなたがオーナーの共有プロジェクトだけです。選べるのは管理者だけです。",
-      projectChanged:
-        "このプロジェクトは別のウィンドウで変更されました。更新して、もう一度お試しください。",
       readReferences: "ワークスペースの参考資料を読み込めませんでした。",
       startChat: "このチャットを開始できませんでした。",
-      forkPreparing:
-        "分岐を準備中です。再試行すると、同じチャットを復元します。",
       slackDraftChanged:
         "この下書きが変更されたか、チャンネルの接続が切れました。チャットを更新して、もう一度お試しください。",
       slackDraftFailed:

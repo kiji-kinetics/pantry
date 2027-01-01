@@ -4,7 +4,7 @@ import {
   type UserId,
 } from "@kiji-kinetics/control-api";
 import type { RequestAuthority } from "@kiji-kinetics/contracts";
-import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
+import { canonicalJson, sha256Hex, uuidOfHex } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { deriveDirectCaseIdentities } from "@kiji-kinetics/conversation/actors/case-direct-processing";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -304,9 +304,7 @@ async function sideCaseConversationId(
       proposalId,
     ]),
   );
-  const parsed = parseConversationId(
-    `conv_${suffix.slice(0, 8)}-${suffix.slice(8, 12)}-${suffix.slice(12, 16)}-${suffix.slice(16, 20)}-${suffix.slice(20, 32)}`,
-  );
+  const parsed = parseConversationId(`conv_${uuidOfHex(suffix)}`);
   if (!parsed.ok) throw new Error("side_case_id_invalid");
   return parsed.value;
 }

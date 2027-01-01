@@ -2,7 +2,6 @@ import { chatThreadActivity } from "@kiji-kinetics/control-api";
 import { ConversationSharingDialog, type ConversationSharingIntent } from "./conversation-sharing";
 import { ProjectSharing } from "./project-sharing";
 import { isProjectId } from "@kiji-kinetics/control-api";
-import { newProjectId } from "@kiji-kinetics/control-api";
 import type { ConversationId, ProjectId } from "@kiji-kinetics/control-api";
 import React from "react";
 import {
@@ -36,7 +35,9 @@ import { projectReferenceIdentity } from "@kiji-kinetics/control-api";
 import { assertNever, errorMessage } from "@kiji-kinetics/std";
 import { ActionMenu } from "@kiji-kinetics/ui/action-menu";
 import { DialogHeading, cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
-import { mutateChatDirectory, mutateProject, permanentlyDeleteChat, updateChatConversation, readProjectReferences, readChat, type ChatListCursors } from "./api";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
+import { placeProject, readProjectReferences, readChat, type ChatListCursors } from "./api";
+import { createProject, deleteChat, deleteProject, editProject, moveChat, renameChat, setChatArchived, setChatPinned } from "./chat-changes";
 import type { Chat, ChatConversationSummary, ChatPageData, PendingChatDeletion } from "@kiji-kinetics/control-api/portal/chat";
 import { ThreadTitle } from "./thread-title";
 import { ChatOriginLine } from "./origin-chips";
@@ -52,6 +53,19 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import "./organizer.css";
 
 type MetadataAction = "pin" | "unpin" | "archive" | "restore" | "keep";
+
+type MetadataChange = (
+  organisationId: string,
+  conversationId: ConversationId,
+) => Promise<void>;
+
+const METADATA_CHANGES: Readonly<Record<MetadataAction, MetadataChange>> = {
+  pin: (organisationId, id) => setChatPinned(organisationId, id, true),
+  keep: (organisationId, id) => setChatPinned(organisationId, id, true),
+  unpin: (organisationId, id) => setChatPinned(organisationId, id, false),
+  archive: (organisationId, id) => setChatArchived(organisationId, id, true),
+  restore: (organisationId, id) => setChatArchived(organisationId, id, false),
+};
 
 const ORGANIZER_MESSAGES = defineMessages({
   en: {
@@ -316,7 +330,6 @@ type Editor =
   | Readonly<{
       kind: "delete";
       conversation: ChatConversationSummary;
-      operationId: string;
     }>;
 type Pagination =
   | Readonly<{ kind: "initial" }>
@@ -436,7 +449,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
     this.setState({ collapsed, busy: "project-placement" });
     try {
       const placement = this.props.data.projectDirectory.placements.find(projectPlacementHasId.bind(null, projectId));
-      await mutateChatDirectory(this.props.organisationId, { kind: "set_project_placement", operationId: crypto.randomUUID(), expectedDirectoryRevision: this.props.data.projectDirectory.revision,
+      await placeProject(this.props.organisationId, { kind: "set_project_placement", operationId: crypto.randomUUID(), expectedDirectoryRevision: this.props.data.projectDirectory.revision,
         projectId, position: placement?.position ?? this.props.data.projectDirectory.projects.findIndex(projectHasId.bind(null, projectId)), collapsed: collapsed.has(projectId) });
       await this.props.onChanged();
     } catch (error) {
@@ -580,49 +593,24 @@ export class ChatOrganizer extends React.Component<Props, State> {
             brief: editor.brief,
             references: editor.references,
           };
-          const common = { operationId: crypto.randomUUID(), content };
-          await mutateProject(
-            this.props.organisationId,
-            editor.project === null
-              ? {
-                  kind: "create_project",
-                  ...common,
-                  projectId: newProjectId(),
-                }
-              : {
-                  kind: "edit_project",
-                  ...common,
-                  projectId: editor.project.id,
-                  expectedProjectRevision: editor.project.revision,
-                },
-          );
+          await (editor.project === null
+            ? createProject(this.props.organisationId, content)
+            : editProject(this.props.organisationId, editor.project, content));
           break;
         }
         case "delete_project":
-          await mutateProject(this.props.organisationId, { kind: "delete_project", operationId: crypto.randomUUID(),
-            projectId: editor.project.id, expectedProjectRevision: editor.project.revision, expectedAccessRevision: editor.project.access.accessRevision });
+          await deleteProject(this.props.organisationId, editor.project.id);
           break;
         case "rename":
-          await updateChatConversation(
+          await renameChat(
             this.props.organisationId,
-            editor.conversation.id,
-            {
-              kind: "rename",
-              title: editor.title,
-              expectedRevision: editor.conversation.revision,
-            },
+            editor.conversation,
+            editor.title,
           );
           break;
         case "delete":
-          toast.dismiss(
-            `archive-${editor.conversation.id}-${editor.conversation.revision}`,
-          );
-          await permanentlyDeleteChat(
-            this.props.organisationId,
-            editor.conversation.id,
-            editor.conversation.revision,
-            editor.operationId,
-          );
+          toast.dismiss(`archive-${editor.conversation.id}`);
+          await deleteChat(this.props.organisationId, editor.conversation.id);
           await this.props.onRemoved(editor.conversation.id);
           break;
         default:
@@ -633,7 +621,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
     } catch (error) {
       this.setState({
         busy: null,
-        error: errorMessage(error, organizerText().directoryChanged),
+        error: operationFailure(error, organizerText().directoryChanged),
       });
       await this.props.onChanged();
     }
@@ -649,7 +637,6 @@ export class ChatOrganizer extends React.Component<Props, State> {
       editor: {
         kind: "delete",
         conversation,
-        operationId: crypto.randomUUID(),
       },
       error: null,
     });
@@ -669,23 +656,19 @@ export class ChatOrganizer extends React.Component<Props, State> {
         : null;
     this.setState({ busy: conversation.id });
     try {
-      const result = await updateChatConversation(
+      await METADATA_CHANGES[action](
         this.props.organisationId,
         conversation.id,
-        action === "archive" || action === "restore"
-          ? { kind: action, expectedRevision: conversation.revision }
-          : action,
       );
-      if (action === "restore")
-        toast.dismiss(`archive-${conversation.id}-${conversation.revision}`);
+      if (action === "restore") toast.dismiss(`archive-${conversation.id}`);
       if (action === "archive") {
         toast.success(organizerText().archived(conversation.title), {
-          id: `archive-${conversation.id}-${result.revision}`,
+          id: `archive-${conversation.id}`,
           duration: Infinity,
           closeButton: true,
           action: {
             label: organizerText().undo,
-            onClick: this.undoArchive.bind(this, result),
+            onClick: this.undoArchive.bind(this, conversation),
           },
         });
         await this.props.onRemoved(conversation.id);
@@ -702,7 +685,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
       });
     } catch (error) {
       this.setState({ busy: null });
-      toast.error(errorMessage(error, organizerText().updateFailed));
+      toast.error(operationFailure(error, organizerText().updateFailed));
       await this.props.onChanged();
     }
   }
@@ -758,15 +741,12 @@ export class ChatOrganizer extends React.Component<Props, State> {
     }
     this.setState({ busy: conversation.id, drag: { kind: "idle" } });
     try {
-      await mutateChatDirectory(this.props.organisationId, {
-        kind: "move_chat",
-        operationId: crypto.randomUUID(),
-        expectedDirectoryRevision: this.props.data.projectDirectory.revision,
-        conversationId: conversation.id,
-        expectedMembershipRevision: conversation.placement.membershipRevision,
-        destination: target.destination,
-        insertion: target.insertion,
-      });
+      await moveChat(
+        this.props.organisationId,
+        conversation.id,
+        destination.projectId,
+        target.insertion,
+      );
       await this.props.onChanged();
       this.setState({
         busy: null,
@@ -775,7 +755,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
     } catch (error) {
       this.setState({ busy: null });
       toast.error(
-        errorMessage(error, organizerText().orderChanged),
+        operationFailure(error, organizerText().orderChanged),
       );
       await this.props.onChanged();
     }
@@ -1720,17 +1700,12 @@ export class ChatOrganizer extends React.Component<Props, State> {
   private async retryDeletion(deletion: PendingChatDeletion): Promise<void> {
     this.setState({ busy: deletion.conversationId });
     try {
-      await permanentlyDeleteChat(
-        this.props.organisationId,
-        deletion.conversationId,
-        deletion.expectedRevision,
-        deletion.operationId,
-      );
+      await deleteChat(this.props.organisationId, deletion.conversationId);
       await this.props.onChanged();
       toast.success(organizerText().deleted(deletion.title));
     } catch (error) {
       toast.error(
-        errorMessage(error, organizerText().deletionRetry),
+        operationFailure(error, organizerText().deletionRetry),
       );
       await this.props.onChanged();
     } finally {

@@ -130,7 +130,7 @@ export type ConversationMetadataAction =
   | { readonly kind: "restore"; readonly expectedRevision: number };
 
 type ConversationMetadataUpdate =
-  | { readonly ok: true; readonly summary: ConversationSummary }
+  | { readonly ok: true }
   | {
       readonly ok: false;
       readonly code:
@@ -176,7 +176,7 @@ type ConversationReadUpdate =
     };
 
 type ConversationRenameUpdate =
-  | { readonly ok: true; readonly summary: ConversationSummary }
+  | { readonly ok: true }
   | {
       readonly ok: false;
       readonly code:
@@ -861,46 +861,11 @@ export async function updateConversationMetadata(
       (action.kind === "archive" && stored.metadata.lifecycle === "archived") ||
       (action.kind === "restore" && stored.metadata.lifecycle === "active")
     ) {
-      return { ok: true, summary: conversationSummary(stored) };
+      return { ok: true };
     }
     return { ok: false, code: "chat_metadata_conflict" };
   }
-  const result = await executeMetadataUpdate(
-    execution,
-    userId,
-    stored,
-    action,
-    now,
-  );
-  if (!result.ok) return result;
-  const updated = await readConversation(db, scope, conversationId);
-  if (updated === null) return { ok: false, code: "chat_metadata_conflict" };
-  return { ok: true, summary: changedSummary(updated, now) };
-}
-
-function changedSummary(
-  stored: StoredConversation,
-  now: number,
-): ConversationSummary {
-  const latestSequence = latestPublicTimelineSequence(stored.conversation);
-  return {
-    sharing: stored.sharing,
-    parentConversationId: sideCaseParent(stored.conversation),
-    origin: conversationOrigin(stored.conversation),
-    id: stored.conversation.id,
-    title: stored.conversation.title,
-    revision: stored.revision,
-    latestSequence,
-    lastReadSequence: Math.min(
-      stored.conversation.lastReadSequence,
-      latestSequence,
-    ),
-    activity: chatThreadActivity(stored.conversation.work.kind),
-    placement: stored.placement,
-    updatedAt: now,
-    deleteAt: null,
-    ...stored.metadata,
-  };
+  return executeMetadataUpdate(execution, userId, stored, action, now);
 }
 
 export async function updateConversationDraft(
@@ -1021,6 +986,12 @@ export async function advanceConversationRead(
     : { ok: false, code: "chat_not_found" };
 }
 
+export const CHAT_TITLE_MAX_LENGTH = 160;
+
+export function spacedOnce(title: string): string {
+  return title.trim().replace(/\s+/gu, " ");
+}
+
 export async function renameConversation(
   execution: OrganisationExecutionScope,
   userId: UserId,
@@ -1036,8 +1007,8 @@ export async function renameConversation(
   };
   if (!(await execution.isActive()))
     return { ok: false, code: "chat_revision_conflict" };
-  const normalized = title.trim().replace(/\s+/gu, " ");
-  if (normalized.length === 0 || normalized.length > 120)
+  const normalized = spacedOnce(title);
+  if (normalized.length === 0 || normalized.length > CHAT_TITLE_MAX_LENGTH)
     return { ok: false, code: "chat_title_invalid" };
   const stored = await readConversation(db, scope, conversationId);
   if (stored === null) return { ok: false, code: "chat_not_found" };
@@ -1055,9 +1026,7 @@ export async function renameConversation(
     return { ok: false, code: "chat_capacity_reached" };
   if (saved.kind === "conflict")
     return { ok: false, code: "chat_revision_conflict" };
-  const latest = await readConversation(db, scope, conversationId);
-  if (latest === null) return { ok: false, code: "chat_revision_conflict" };
-  return { ok: true, summary: changedSummary(latest, now) };
+  return { ok: true };
 }
 
 async function updateConversationProjection(
@@ -1188,9 +1157,7 @@ async function executeMetadataUpdate(
   stored: StoredConversation,
   action: ConversationMetadataAction,
   now: number,
-): Promise<
-  { readonly ok: true } | Exclude<ConversationMetadataUpdate, { ok: true }>
-> {
+): Promise<ConversationMetadataUpdate> {
   const db = execution.database;
   const scope: ConversationScope = {
     organisationId: execution.organisationId,
