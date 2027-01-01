@@ -58,10 +58,7 @@ import {
   googleProfileRead,
   integrationList,
 } from "@kiji-kinetics/area-integrations/server/agent-tools/integrations/integrations";
-import {
-  jevFeaturesManage,
-  jevFeaturesRead,
-} from "@kiji-kinetics/area-integrations/server/agent-tools/jev/jev";
+import { jevFeaturesRead } from "@kiji-kinetics/area-integrations/server/agent-tools/jev/jev";
 import {
   booksMonthExport,
   ledgerDraftPropose,
@@ -140,7 +137,6 @@ export const TOOLS = [
   deviceRead,
   deviceSnapshotRead,
   jevFeaturesRead,
-  jevFeaturesManage,
   organisationLogoChange,
   billingAccountRead,
   merchantReport,

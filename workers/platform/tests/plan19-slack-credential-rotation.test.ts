@@ -261,7 +261,6 @@ async function createRotationFixture(): Promise<RotationFixture> {
     },
   );
   const channelDefault = await configureSlackChannelDefault(db, {
-    kind: "bind_unbound",
     installationId,
     channelId,
     destinationConnectionId: connectionId,

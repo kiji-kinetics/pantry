@@ -59,14 +59,18 @@ export function JevFeaturesRoute(props: {
     Partial<Record<JevFeature, unknown>>
   >({});
 
-  const reload = React.useCallback(async () => {
-    setLoad({ kind: "loading" });
+  const read = React.useCallback(async () => {
     try {
       setLoad({ kind: "ready", view: await readJevFeatures(organisationId) });
     } catch (error) {
       setLoad({ kind: "failed", error });
     }
   }, [organisationId]);
+
+  const reload = React.useCallback(() => {
+    setLoad({ kind: "loading" });
+    return read();
+  }, [read]);
 
   React.useEffect(() => {
     void reload();
@@ -91,8 +95,8 @@ export function JevFeaturesRoute(props: {
     setPending(command.feature);
     setErrors((current) => ({ ...current, [command.feature]: undefined }));
     try {
-      const view = await changeJevFeature(organisationId, command);
-      setLoad({ kind: "ready", view });
+      await changeJevFeature(organisationId, command);
+      await read();
     } catch (error) {
       setErrors((current) => ({
         ...current,
@@ -148,7 +152,7 @@ export function JevFeaturesRoute(props: {
               organisationId={organisationId}
               view={view}
               isOwner={isOwner}
-              onView={(next) => setLoad({ kind: "ready", view: next })}
+              onChanged={read}
               switchRef={paidUseSwitch}
               language={language}
             />

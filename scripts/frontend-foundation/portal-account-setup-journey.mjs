@@ -79,7 +79,10 @@ export async function runAccountSetupJourney(page, options) {
   await dialog.getByRole("button", { name: "Continue", exact: true }).waitFor();
   assertEqual(
     await dialog
-      .getByText("Not on. Connect a Gmail mailbox first.", { exact: true })
+      .getByText(
+        "Not on. Connect a Gmail mailbox on the Integrations page first. Nothing changed.",
+        { exact: true },
+      )
       .count(),
     2,
   );
@@ -532,23 +535,6 @@ const JEV_FEATURES = [
   "screen_relevance",
 ];
 
-const JEV_VIEW = {
-  funding: "pantry_platform",
-  keyAvailable: true,
-  mailClassification: { enabled: false, mailboxes: [] },
-  relatedCases: { enabled: false, mode: null, sourceCount: 0 },
-  screenRelevance: { enabled: true },
-  allowance: null,
-  paidUse: {
-    enabled: false,
-    spendingLimitMinor: 0,
-    spentMinor: 0,
-    limitReached: false,
-    highestSpendingLimitMinor: 1_000,
-    priced: false,
-  },
-};
-
 async function skipJevStep(dialog, name) {
   await dialog.getByRole("heading", { name: JEV_STEP, exact: true }).waitFor();
   await dialog.getByRole("button", { name: "Skip", exact: true }).click();
@@ -835,16 +821,23 @@ class AccountSetupFixture {
       this.organisationLogo = LOGO_DIGEST;
       return json(route, { ok: true });
     }
-    if (path.endsWith("/jev-features") && request.method() === "POST") {
-      const { feature } = request.postDataJSON();
+    if (path.endsWith("/operations/jev_feature.set")) {
+      const { feature } = request.postDataJSON().input;
       this.jevChanges.push(feature);
       if (feature !== "screen_relevance")
         return json(
           route,
-          { ok: false, error: "jev_feature_source_unavailable" },
+          {
+            ok: false,
+            error: "jev_feature_source_unavailable",
+            words: {
+              en: "Connect a Gmail mailbox on the Integrations page first. Nothing changed.",
+              ja: "先に「連携」ページでGmailのメールボックスを接続してください。変更していません。",
+            },
+          },
           409,
         );
-      return json(route, { ok: true, value: JEV_VIEW });
+      return json(route, { ok: true, outcome: { feature, changed: true } });
     }
     if (path !== "/v1/control/organisations" || request.method() !== "POST")
       return route.fallback();

@@ -98,7 +98,7 @@ export function PaidUseSection(props: {
   readonly organisationId: string;
   readonly view: JevFeaturesView;
   readonly isOwner: boolean;
-  readonly onView: (view: JevFeaturesView) => void;
+  readonly onChanged: () => Promise<void>;
   readonly switchRef: React.Ref<HTMLDivElement>;
   readonly language: Language;
 }): React.ReactNode {
@@ -129,15 +129,16 @@ export function PaidUseSection(props: {
     setBusy(true);
     setError(null);
     try {
-      props.onView(
-        await changeJevPaidUse(props.organisationId, {
-          enabled,
-          spendingLimitMinor,
-        }),
-      );
+      await changeJevPaidUse(props.organisationId, {
+        enabled,
+        spendingLimitMinor,
+      });
+      await props.onChanged();
       setSaved(true);
     } catch (caught) {
-      setError(jevFeatureErrorMessage(caught, props.language));
+      setError(
+        jevFeatureErrorMessage(caught, props.language, "ownerOnlyPaidUse"),
+      );
     } finally {
       setBusy(false);
     }

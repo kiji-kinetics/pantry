@@ -1,8 +1,8 @@
 import type {
   GlobalDatabase,
   OrganisationDatabase,
-  OrganisationDatabaseSession,
 } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 import {
   parseVaultHandle,
   type VaultHandle,
@@ -46,6 +46,8 @@ import {
 } from "@kiji-kinetics/authority/slack/installation-store";
 import { prepareConfigurationVersionBump } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 import type {
+  AccountRemovalBlocker,
+  OrganisationServices,
   RemoveIntegrationAccountError,
   RemoveIntegrationAccountResult,
 } from "@kiji-kinetics/area-organisation-contract/server/organisation-services";
@@ -64,6 +66,20 @@ type ProviderCleanupMetadata = {
   readonly credentialHandles: readonly VaultHandle[];
   readonly providerWebhookIds: readonly string[];
 };
+
+type ProviderCleanupInput = Parameters<
+  OrganisationServices["readAccountRemovalBlocker"]
+>[0];
+
+type ProviderCleanup = Readonly<{
+  sharedSlackInstallation: boolean;
+  cleanupMetadata: ProviderCleanupMetadata;
+  providerContext: Awaited<
+    ReturnType<
+      ReturnType<typeof providerServices.use>["readProviderCleanupContext"]
+    >
+  >;
+}>;
 
 export async function removeIntegrationAccount(input: {
   readonly db: OrganisationDatabase;
@@ -107,58 +123,14 @@ export async function removeIntegrationAccount(input: {
   ) {
     return { ok: false, error: { code: "configuration_version_conflict" } };
   }
-  if (
-    await openAttemptReferencesAccount(
-      session,
-      input.organisationId,
-      input.integrationAccountId,
-    )
-  ) {
-    return { ok: false, error: { code: "provider_attempt_in_progress" } };
-  }
-  const connection = await resolveProviderConnection({
+  const cleanup = await readProviderCleanup({
     db: session,
-    organisationId: input.organisationId,
-    providerConnectionId: account.value.providerConnectionId,
+    directory: input.directory,
+    account: account.value,
   });
-  if (!connection.ok) {
-    return { ok: false, error: { code: "provider_connection_corrupt" } };
-  }
-  const provider = parseActiveIntegrationProvider(account.value.provider);
-  if (provider === null) {
-    return { ok: false, error: { code: "provider_connection_corrupt" } };
-  }
-  const otherAccountCount = await countOtherRetainedAccounts(
-    session,
-    account.value.providerConnectionId,
-    input.integrationAccountId,
-  );
-  const sharedSlackInstallation =
-    account.value.provider === "slack" &&
-    (await hasSlackOrganisationConnection(
-      input.directory,
-      input.organisationId,
-      input.integrationAccountId,
-    ));
-  const cleanupMetadata = sharedSlackInstallation
-    ? { credentialHandles: [], providerWebhookIds: [] }
-    : await listProviderCleanupMetadata(
-        session,
-        input.organisationId,
-        input.integrationAccountId,
-        otherAccountCount === 0 ? account.value.providerConnectionId : null,
-      );
-  const providerContext = sharedSlackInstallation
-    ? null
-    : await providerServices.use().readProviderCleanupContext({
-        db: session,
-        integrationAccountId: input.integrationAccountId,
-        provider,
-        removeApplicationSubscription: otherAccountCount === 0,
-      });
-  if (!sharedSlackInstallation && providerContext === null) {
-    return { ok: false, error: { code: "provider_connection_corrupt" } };
-  }
+  if (!cleanup.ok) return cleanup;
+  const { sharedSlackInstallation, cleanupMetadata, providerContext } =
+    cleanup.value;
   const configurationVersion = state.configurationVersion + 1;
   const projectionRevision = state.projectionRevision + 1;
   const providerAccountHash = await sha256Hex(account.value.providerAccountId);
@@ -313,8 +285,84 @@ export async function removeIntegrationAccount(input: {
   };
 }
 
+export async function readAccountRemovalBlocker(
+  input: ProviderCleanupInput,
+): Promise<AccountRemovalBlocker | null> {
+  const cleanup = await readProviderCleanup(input);
+  return cleanup.ok ? null : cleanup.error.code;
+}
+
+async function readProviderCleanup({
+  db,
+  directory,
+  account,
+}: ProviderCleanupInput): Promise<
+  Result<ProviderCleanup, Readonly<{ code: AccountRemovalBlocker }>>
+> {
+  const { organisationId, integrationAccountId, providerConnectionId } =
+    account;
+  if (
+    await openAttemptReferencesAccount(db, organisationId, integrationAccountId)
+  )
+    return { ok: false, error: { code: "provider_attempt_in_progress" } };
+  const connection = await resolveProviderConnection({
+    db,
+    organisationId,
+    providerConnectionId,
+  });
+  const provider = parseActiveIntegrationProvider(account.provider);
+  if (!connection.ok || provider === null)
+    return { ok: false, error: { code: "provider_connection_corrupt" } };
+  if (
+    account.provider === "slack" &&
+    (await hasSlackOrganisationConnection(
+      directory,
+      organisationId,
+      integrationAccountId,
+    ))
+  )
+    return {
+      ok: true,
+      value: {
+        sharedSlackInstallation: true,
+        cleanupMetadata: { credentialHandles: [], providerWebhookIds: [] },
+        providerContext: null,
+      },
+    };
+  const isLastAccount =
+    (await countOtherRetainedAccounts(
+      db,
+      providerConnectionId,
+      integrationAccountId,
+    )) === 0;
+  const cleanupMetadata = await listProviderCleanupMetadata(
+    db,
+    organisationId,
+    integrationAccountId,
+    isLastAccount ? providerConnectionId : null,
+  );
+  const providerContext = await providerServices
+    .use()
+    .readProviderCleanupContext({
+      db,
+      integrationAccountId,
+      provider,
+      removeApplicationSubscription: isLastAccount,
+    });
+  return providerContext === null
+    ? { ok: false, error: { code: "provider_connection_corrupt" } }
+    : {
+        ok: true,
+        value: {
+          sharedSlackInstallation: false,
+          cleanupMetadata,
+          providerContext,
+        },
+      };
+}
+
 async function readOrganisationState(
-  db: Pick<OrganisationDatabaseSession, "prepare">,
+  db: OrganisationQuerySource,
   organisationId: OrganisationId,
 ): Promise<{
   readonly configurationVersion: number;
@@ -339,7 +387,7 @@ async function readOrganisationState(
 }
 
 async function openAttemptReferencesAccount(
-  db: Pick<OrganisationDatabaseSession, "prepare">,
+  db: OrganisationQuerySource,
   organisationId: OrganisationId,
   integrationAccountId: IntegrationAccountId,
 ): Promise<boolean> {
@@ -357,7 +405,7 @@ async function openAttemptReferencesAccount(
 }
 
 async function countOtherRetainedAccounts(
-  db: Pick<OrganisationDatabaseSession, "prepare">,
+  db: OrganisationQuerySource,
   providerConnectionId: string,
   integrationAccountId: IntegrationAccountId,
 ): Promise<number> {
@@ -374,7 +422,7 @@ async function countOtherRetainedAccounts(
 }
 
 async function listProviderCleanupMetadata(
-  db: Pick<OrganisationDatabaseSession, "prepare">,
+  db: OrganisationQuerySource,
   organisationId: OrganisationId,
   integrationAccountId: IntegrationAccountId,
   providerConnectionId: string | null,

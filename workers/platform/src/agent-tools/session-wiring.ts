@@ -94,7 +94,7 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
         commerce.costs,
       ),
       devices: deviceToolServices(turn),
-      jev: jevToolServices(turn, stage),
+      jev: jevToolServices(turn),
       books: booksToolServices(turn),
       organisation: organisationToolServices(turn),
       billing: billingToolServices(turn),

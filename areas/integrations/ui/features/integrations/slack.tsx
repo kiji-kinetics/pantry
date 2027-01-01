@@ -428,7 +428,7 @@ function renderSlackDmSelection(
   return (
     <Button
       key={connection.installationId}
-      data-installation-id={connection.installationId}
+      data-workspace-id={connection.workspaceId}
       data-account-id={connection.integrationAccountId}
       onClick={actions.selectSlackDmOrganisation}
       disabled={mutationBlocked(mutations, {

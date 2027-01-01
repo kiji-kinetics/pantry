@@ -1595,7 +1595,13 @@ async function typeSafePreviewFetch(
     url.pathname ===
     "/v1/control/organisations/organisation_preview/inference/slack-reasoning-effort"
   ) {
-    return previewSlackReasoningEffort(input, init);
+    return Response.json({ ok: true, effort: previewSlackEffort });
+  }
+  if (
+    url.pathname ===
+    "/v1/control/organisations/organisation_preview/operations/slack_effort.set"
+  ) {
+    return previewSlackEffortSet(init);
   }
   if (
     url.pathname !==
@@ -1618,17 +1624,12 @@ async function typeSafePreviewFetch(
 
 let previewSlackEffort: unknown = null;
 
-async function previewSlackReasoningEffort(
-  input: RequestInfo | URL,
-  init?: RequestInit,
-): Promise<Response> {
-  const method =
-    init?.method ?? (input instanceof Request ? input.method : "GET");
-  if (method === "PUT" && typeof init?.body === "string") {
-    const body: unknown = JSON.parse(init.body);
-    if (isRecord(body)) previewSlackEffort = body.effort;
-  }
-  return Response.json({ ok: true, effort: previewSlackEffort });
+function previewSlackEffortSet(init: RequestInit | undefined): Response {
+  const body: unknown =
+    typeof init?.body === "string" ? JSON.parse(init.body) : null;
+  if (isRecord(body) && isRecord(body.input))
+    previewSlackEffort = body.input.effort;
+  return Response.json({ ok: true, outcome: { effort: previewSlackEffort } });
 }
 
 function previewPaymentAccounts(): Response {

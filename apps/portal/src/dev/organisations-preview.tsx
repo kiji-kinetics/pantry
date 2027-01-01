@@ -189,12 +189,14 @@ const SETUP_VIEWS: Record<string, OpenAccountSetupView> = {
         {
           feature: "mail_classification",
           label: "Mail sorting",
-          problem: "Connect a Gmail mailbox first.",
+          problem:
+            "Connect a Gmail mailbox on the Integrations page first. Nothing changed.",
         },
         {
           feature: "related_cases",
           label: "Related Cases",
-          problem: "Connect a Gmail mailbox first.",
+          problem:
+            "Connect a Gmail mailbox on the Integrations page first. Nothing changed.",
         },
         {
           feature: "screen_relevance",

@@ -39,6 +39,9 @@ export const CAPABILITY_KEYS = {
   commerceCounterSaleRefund: "commerce.counter_sale.refund",
   commerceCounterTerminalChange: "commerce.counter_terminal.change",
   googleProfileChange: "integration.google_profile.change",
+  integrationAccountChange: "integration.account.change",
+  slackRoutingChange: "integration.slack.change",
+  aiModelSelect: "integration.ai_model.select",
   commerceOrderAheadManage: "commerce.order_ahead.manage",
   commerceDiscountManage: "commerce.discount.manage",
   commerceProductPriceChange: "commerce.product_price.change",
@@ -391,6 +394,39 @@ const CAPABILITY_SEEDS = {
     providerDependency: NONE,
     policyModes: "enabled_approval_required_disabled",
   },
+  [CAPABILITY_KEYS.integrationAccountChange]: {
+    label: capabilityText("Change a connected account"),
+    description: capabilityText(
+      "Turn off or remove a connected account such as Square, Slack, Gmail, Google Drive or WhatsApp, choose the main account of a service, and read the contents of a Slack or Square account again, as an admin does on the Integrations page. A person confirms each change on a card. It connects no account and reads no key: a person signs in on the page. Only for a person who may do this on the page.",
+    ),
+    category: "external_data",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.slackRoutingChange]: {
+    label: capabilityText("Change how Slack reaches the shop"),
+    description: capabilityText(
+      "Add a Slack channel to the shop, choose how long the model thinks for an answer in Slack, and choose which organisation answers the direct messages of the person who asks, as on the Integrations page. A person confirms each change on a card. It posts nothing in Slack. Only for a person who may do this on the page.",
+    ),
+    category: "external_data",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.aiModelSelect]: {
+    label: capabilityText("Choose the AI model that answers"),
+    description: capabilityText(
+      "Choose which connected AI account answers for the shop: ChatGPT, Claude or Kiji AI, as an admin does on the Integrations page. A person confirms each change on a card. It connects no account and takes no key: a person does that on the page. Only for a person who may do this on the page.",
+    ),
+    category: "agent_operations",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_approval_required_disabled",
+  },
   [CAPABILITY_KEYS.commerceSoldOutMark]: {
     label: capabilityText("Mark menu items sold out today"),
     description: capabilityText(
@@ -700,15 +736,15 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.jevFeaturesManage]: {
-    label: capabilityText("Propose a change to a Jev switch"),
+    label: capabilityText("Change the Jev settings"),
     description: capabilityText(
-      "Propose to turn a Jev switch on or off. An admin approves each change on a card, because a switch that is on sends new data to TypeSafe.",
+      "Turn a Jev switch on or off, and turn the paid use of Jev on or off with its monthly limit, as on the Settings › Jev page. An admin decides a switch and the owner decides the paid use. A person confirms each change on a card, because a switch that is on sends new data to TypeSafe and paid use costs money. Only for a person who may do this on the page.",
     ),
     category: "agent_operations",
-    risk: "propose",
+    risk: "external_effect",
     target: "platform",
     providerDependency: NONE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.billingAccountRead]: {
     label: capabilityText("Read the billing state"),

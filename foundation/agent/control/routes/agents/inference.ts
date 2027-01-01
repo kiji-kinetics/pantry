@@ -1,24 +1,21 @@
 import type { Env } from "@kiji-kinetics/kernel/env";
-import type { Result } from "@kiji-kinetics/kernel/result";
 import { prepareControlMutationReceipt } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   API_KEY_SELECTION_PROVIDER,
+  isApiKeySelectionKind,
   parseOrganisationInferenceSelection,
   readOrganisationInferenceSelection,
-  selectOrganisationInferenceSelection,
   type ApiKeySelectionKind,
-  type OrganisationInferenceSelectionError,
 } from "../../../data/organisation-inference-selection";
 import {
   parseModelApiKey,
-  storeOrganisationModelCredential,
   type ModelApiKey,
   type ModelKeyProvider,
 } from "@kiji-kinetics/authority/credential-vault/index";
 import {
-  activationModelRouteError,
-  resolveOrganisationModelRouteForSelection,
-} from "../../../models/route";
+  selectOrganisationModel,
+  type ModelSelectionProblem,
+} from "../../../models/select-organisation-model";
 import {
   admitControlMutation,
   controlMutationIdentity,
@@ -31,8 +28,7 @@ import {
   readJsonRecord,
   type JsonRecord,
 } from "@kiji-kinetics/control/worker/http";
-import { assertNever, hasExactKeys } from "@kiji-kinetics/std";
-import { readOnboardingRow } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
+import { hasExactKeys } from "@kiji-kinetics/std";
 
 export async function handleOrganisationInference(
   request: Request,
@@ -73,8 +69,8 @@ export async function handleOrganisationInference(
   if (!body.ok) {
     return controlError("inference_selection_invalid", 422);
   }
-  const mutation = parseOrganisationInferenceMutation(body.value);
-  if (!mutation.ok) return controlError(mutation.error.code, 422);
+  const choice = parseModelKeyChoice(body.value);
+  if (choice === null) return controlError("inference_selection_invalid", 422);
   const admitted = await admitControlMutation({
     request,
     authorized,
@@ -93,50 +89,6 @@ export async function handleOrganisationInference(
   if (current.configurationVersion !== boundary.expectedConfigurationVersion) {
     return controlError("configuration_version_conflict", 409);
   }
-  const lifecycle = await readOnboardingRow(
-    authorized.executionScope.database,
-    authorized.organisationId,
-  );
-  if (lifecycle === null) return controlError("organisation_not_found", 404);
-  if (
-    lifecycle.lifecycle === "activating" ||
-    lifecycle.lifecycle === "suspended" ||
-    lifecycle.lifecycle === "archived" ||
-    lifecycle.lifecycle === "purging" ||
-    lifecycle.lifecycle === "purged"
-  ) {
-    return controlError("organisation_lifecycle_conflict", 409);
-  }
-  if (mutation.value.kind === "api_key") {
-    const stored = await storeOrganisationModelCredential({
-      db: authorized.executionScope.database,
-      keys: env,
-      organisationId: authorized.organisationId,
-      provider: mutation.value.provider,
-      apiKey: mutation.value.apiKey,
-      now: Date.now(),
-    });
-    if (!stored.ok) {
-      return controlError(
-        `organisation_${mutation.value.provider}_api_key_store_failed`,
-        502,
-      );
-    }
-  }
-  if (lifecycle.lifecycle === "active") {
-    const requestedRoute = await resolveOrganisationModelRouteForSelection({
-      env,
-      scope: authorized.executionScope,
-      now: Date.now(),
-      selection: mutation.value.selection,
-    });
-    if (!requestedRoute.ok) {
-      return controlError(
-        activationModelRouteError(requestedRoute.error.code),
-        409,
-      );
-    }
-  }
   const identity = await resolveMutationUser(
     env,
     authorized.authenticated.session.userId,
@@ -148,15 +100,16 @@ export async function handleOrganisationInference(
     identity,
     now,
   );
-  const selected = await selectOrganisationInferenceSelection({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-    selection: mutation.value.selection,
+  const selected = await selectOrganisationModel({
+    env,
+    scope: authorized.executionScope,
+    selection: choice.selection,
+    key: choice.key,
     expectedConfigurationVersion: boundary.expectedConfigurationVersion,
     selectedByUserId: identity.userId,
     now,
   });
-  if (!selected.ok) return organisationInferenceSelectionError(selected.error);
+  if (!selected.ok) return modelSelectionError(selected.error.code);
   const responseBody = {
     ok: true,
     selection: selected.value.selection,
@@ -180,76 +133,28 @@ export async function handleOrganisationInference(
   return controlJson(responseBody);
 }
 
-type OrganisationInferenceMutation =
-  | {
-      readonly kind: "selection_only";
-      readonly selection:
-        | { readonly kind: "claude_oauth" }
-        | { readonly kind: "codex_subscription" }
-        | { readonly kind: "pantry_platform" };
-      readonly apiKey?: never;
-    }
-  | {
-      readonly kind: "api_key";
-      readonly selection: { readonly kind: ApiKeySelectionKind };
-      readonly provider: ModelKeyProvider;
-      readonly apiKey: ModelApiKey<ModelKeyProvider>;
-    };
+type ModelKeyChoice = Readonly<{
+  selection: Readonly<{ kind: ApiKeySelectionKind }>;
+  key: Readonly<{
+    provider: ModelKeyProvider;
+    apiKey: ModelApiKey<ModelKeyProvider>;
+  }>;
+}>;
 
-function parseOrganisationInferenceMutation(
-  body: JsonRecord,
-): Result<
-  OrganisationInferenceMutation,
-  { readonly code: "inference_selection_invalid" }
-> {
+function parseModelKeyChoice(body: JsonRecord): ModelKeyChoice | null {
   const selection = parseOrganisationInferenceSelection(body.selection);
-  if (!selection.ok) return selection;
-  switch (selection.value.kind) {
-    case "claude_oauth":
-    case "codex_subscription":
-    case "pantry_platform":
-      return hasExactKeys(body, ["selection"])
-        ? {
-            ok: true,
-            value: { kind: "selection_only", selection: selection.value },
-          }
-        : { ok: false, error: { code: "inference_selection_invalid" } };
-    case "organisation_openai_api_key":
-    case "organisation_anthropic_api_key":
-    case "organisation_google_api_key": {
-      if (!hasExactKeys(body, ["selection", "apiKey"])) {
-        return { ok: false, error: { code: "inference_selection_invalid" } };
-      }
-      const provider = API_KEY_SELECTION_PROVIDER[selection.value.kind];
-      const apiKey = parseModelApiKey(provider, body.apiKey);
-      return apiKey.ok
-        ? {
-            ok: true,
-            value: {
-              kind: "api_key",
-              selection: { kind: selection.value.kind },
-              provider,
-              apiKey: apiKey.value,
-            },
-          }
-        : { ok: false, error: { code: "inference_selection_invalid" } };
-    }
-    default:
-      return assertNever(selection.value);
-  }
+  if (!selection.ok || !hasExactKeys(body, ["selection", "apiKey"]))
+    return null;
+  const { kind } = selection.value;
+  if (!isApiKeySelectionKind(kind)) return null;
+  const provider = API_KEY_SELECTION_PROVIDER[kind];
+  const apiKey = parseModelApiKey(provider, body.apiKey);
+  return apiKey.ok
+    ? { selection: { kind }, key: { provider, apiKey: apiKey.value } }
+    : null;
 }
 
-function organisationInferenceSelectionError(
-  error: OrganisationInferenceSelectionError,
-): Response {
-  switch (error.code) {
-    case "organisation_not_found":
-      return controlError(error.code, 404);
-    case "configuration_version_conflict":
-      return controlError(error.code, 409);
-    case "organisation_lifecycle_conflict":
-      return controlError(error.code, 409);
-    default:
-      return assertNever(error);
-  }
+function modelSelectionError(code: ModelSelectionProblem): Response {
+  if (code === "organisation_not_found") return controlError(code, 404);
+  return controlError(code, code.endsWith("_store_failed") ? 502 : 409);
 }

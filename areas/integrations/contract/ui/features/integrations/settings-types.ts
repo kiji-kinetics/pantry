@@ -188,6 +188,15 @@ export type IntegrationsPageActions = EmailReviewActions & {
   readonly revokeMailbox: SettingsMouseHandler;
 };
 
+export type IntegrationAccountCommand = Readonly<{
+  kind:
+    | "disable_account"
+    | "set_default_account"
+    | "refresh_account_resources"
+    | "remove_account";
+  integrationAccountId: string;
+}>;
+
 export type IntegrationsCommand =
   | {
       readonly kind: "activate";
@@ -213,30 +222,16 @@ export type IntegrationsCommand =
     }
   | { readonly kind: "disconnect_codex" }
   | SelectInferenceCommand
-  | { readonly kind: "disable_account"; readonly integrationAccountId: string }
+  | IntegrationAccountCommand
   | {
       readonly kind: "reconnect_account";
       readonly integrationAccountId: string;
     }
   | { readonly kind: "rotate_account"; readonly integrationAccountId: string }
   | {
-      readonly kind: "set_default_account";
-      readonly integrationAccountId: string;
-    }
-  | {
-      readonly kind: "refresh_account_resources";
-      readonly integrationAccountId: string;
-    }
-  | {
       readonly kind: "select_slack_dm_organisation";
-      readonly installationId: string;
-      readonly integrationAccountId: string;
+      readonly workspaceId: string;
     }
-  | {
-      readonly kind: "remove_connected_account";
-      readonly integrationAccountId: string;
-    }
-  | { readonly kind: "remove_account"; readonly integrationAccountId: string }
   | { readonly kind: "save_setup"; readonly selection: SetupSelection }
   | {
       readonly kind: "add_slack_channel";

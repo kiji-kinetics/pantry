@@ -11,6 +11,30 @@ export const INTEGRATIONS_QUESTIONS = {
       "ChatGPTのプランはどのくらい使いましたか？",
     ],
   },
+  "integration_accounts.read": {
+    en: [
+      "Which apps did we connect to Pantry?",
+      "Is the Square account still connected?",
+      "Does one of our integrations need a new sign-in?",
+    ],
+    ja: [
+      "Pantryにはどのサービスが接続されていますか？",
+      "Squareの接続はまだ有効ですか？",
+      "サインインし直す必要がある連携はありますか？",
+    ],
+  },
+  "slack_direct_messages.read": {
+    en: [
+      "Where do my Slack direct messages go?",
+      "Which shop answers when I write a DM to the app in Slack?",
+      "Is my Slack user linked to Pantry?",
+    ],
+    ja: [
+      "自分がSlackで送るDMはどの店舗に届きますか？",
+      "Slackのダイレクトメッセージに答えるのはどの組織ですか？",
+      "自分のSlackのユーザーはPantryとつながっていますか？",
+    ],
+  },
   "slack_routing.read": {
     en: [
       "In which Slack channels do you answer us?",

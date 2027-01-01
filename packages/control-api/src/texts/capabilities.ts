@@ -62,6 +62,15 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Change the Google profile connection": "Googleプロフィールの接続を変更する",
   "Choose which location of the connected Google Business Profile the shop compares with, and end the connection, as an admin does in the Google Maps section of the Menu Designer page. A person confirms each change on a card. It changes nothing on Google, and it starts no connection: a person signs in with Google on the page. Only for a person who may do this on the page.":
     "管理者が「メニューデザイナー」のGoogleマップの欄で行うように、接続済みのGoogleビジネスプロフィールのうち店舗と比較する場所を選び、接続を終了します。各変更は人がカードで確認します。Google上の内容は変更せず、接続の開始も行いません。Googleへのサインインは人がページで行います。ページで同じ操作ができる人だけが対象です。",
+  "Change a connected account": "接続したアカウントを変更する",
+  "Turn off or remove a connected account such as Square, Slack, Gmail, Google Drive or WhatsApp, choose the main account of a service, and read the contents of a Slack or Square account again, as an admin does on the Integrations page. A person confirms each change on a card. It connects no account and reads no key: a person signs in on the page. Only for a person who may do this on the page.":
+    "管理者が「連携」ページで行うように、Square、Slack、Gmail、Google Drive、WhatsAppなどの接続済みアカウントをオフにする、または削除する、サービスのメインのアカウントを選ぶ、SlackやSquareの内容を読み直す、という操作をします。各変更は人がカードで確認します。アカウントの接続は行わず、キーも読みません。サインインは人がページで行います。ページで同じ操作ができる人だけが対象です。",
+  "Change how Slack reaches the shop": "Slackとのつながりを変更する",
+  "Add a Slack channel to the shop, choose how long the model thinks for an answer in Slack, and choose which organisation answers the direct messages of the person who asks, as on the Integrations page. A person confirms each change on a card. It posts nothing in Slack. Only for a person who may do this on the page.":
+    "「連携」ページと同じように、Slackのチャンネルを店舗に追加する、Slackの回答でモデルが考える深さを選ぶ、依頼した人のダイレクトメッセージに答える組織を選ぶ、という操作をします。各変更は人がカードで確認します。Slackには何も投稿しません。ページで同じ操作ができる人だけが対象です。",
+  "Choose the AI model that answers": "回答するAIモデルを選ぶ",
+  "Choose which connected AI account answers for the shop: ChatGPT, Claude or Kiji AI, as an admin does on the Integrations page. A person confirms each change on a card. It connects no account and takes no key: a person does that on the page. Only for a person who may do this on the page.":
+    "管理者が「連携」ページで行うように、店舗の質問に答えるAIアカウント（ChatGPT、Claude、Kiji AI）を選びます。各変更は人がカードで確認します。アカウントの接続は行わず、キーも受け取りません。それは人がページで行います。ページで同じ操作ができる人だけが対象です。",
   "Take sales at the counter": "カウンターで会計する",
   "Ring up a sale at the counter, record its cash, check or cancel its card payment and print its receipt, as staff do on the Register. A person confirms each step on a card: no sale opens, no drawer opens and no paper prints before that. Only for a person who may do this on the page.":
     "スタッフが「レジ」で行うように、店頭の会計を始め、現金を記録し、カード決済を確認または取り消し、レシートを印刷します。操作ごとに人がカードで確認します。それまで会計は始まらず、ドロワーは開かず、レシートも印刷されません。このページでこの操作ができる人だけが使えます。",
@@ -162,9 +171,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Read the Jev settings": "Jev の設定を読む",
   "Read who pays for Jev, if its key works, each Jev switch and the mailboxes that Jev sorts, as on the Settings › Jev page.":
     "「設定 › Jev」のページと同じように、Jev の支払いをする人、キーが使えるか、Jev の各スイッチ、Jev が仕分けるメールボックスを読みます。",
-  "Propose a change to a Jev switch": "Jev のスイッチの変更を提案する",
-  "Propose to turn a Jev switch on or off. An admin approves each change on a card, because a switch that is on sends new data to TypeSafe.":
-    "Jev のスイッチのオンとオフの切り替えを提案します。オンのスイッチは新しいデータを TypeSafe に送るため、管理者が変更を1件ずつカードで承認します。",
+  "Change the Jev settings": "Jev の設定を変更する",
+  "Turn a Jev switch on or off, and turn the paid use of Jev on or off with its monthly limit, as on the Settings › Jev page. An admin decides a switch and the owner decides the paid use. A person confirms each change on a card, because a switch that is on sends new data to TypeSafe and paid use costs money. Only for a person who may do this on the page.":
+    "「設定 › Jev」のページと同じように、Jev の各スイッチと、月の上限額を付けた有料利用のオンとオフを切り替えます。スイッチは管理者が、有料利用はオーナーが決めます。オンのスイッチは新しいデータを TypeSafe に送り、有料利用には料金がかかるため、各変更は人がカードで確認します。ページで同じ操作ができる人だけが対象です。",
   "Read the billing state": "請求の状態を読む",
   "Read the plan, the payment state, the free and paid Jev use of the month and the spending limit, as on the Settings › Billing page. Only for the owner or an admin. It shows no card.":
     "「設定 › 請求」のページと同じように、プラン、支払いの状態、今月の Jev の無料と有料の利用、上限額を読みます。オーナーまたは管理者だけが使えます。カードの情報は表示しません。",

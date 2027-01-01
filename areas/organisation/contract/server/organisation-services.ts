@@ -2,6 +2,7 @@ import type {
   GlobalDatabase,
   OrganisationDatabase,
 } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 import type {
   IntegrationAccountId,
   OrganisationId,
@@ -9,7 +10,10 @@ import type {
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { Language } from "@kiji-kinetics/std/language";
-import type { IntegrationAccountMutation } from "@kiji-kinetics/connections/data/integration-account";
+import type {
+  IntegrationAccount,
+  IntegrationAccountMutation,
+} from "@kiji-kinetics/connections/data/integration-account";
 import type { AgentOperationsError } from "@kiji-kinetics/agent/data/agent-operations";
 import { definePort } from "@kiji-kinetics/kernel/port";
 import type {
@@ -24,10 +28,11 @@ export type RemoveIntegrationAccountError =
   | { readonly code: "integration_account_not_found" }
   | { readonly code: "integration_account_not_disabled" }
   | { readonly code: "integration_account_is_default_for_provider" }
-  | { readonly code: "integration_account_in_use" }
-  | { readonly code: "provider_attempt_in_progress" }
   | { readonly code: "configuration_version_conflict" }
-  | { readonly code: "provider_connection_corrupt" };
+  | { readonly code: AccountRemovalBlocker };
+
+export type AccountRemovalBlocker =
+  "provider_attempt_in_progress" | "provider_connection_corrupt";
 
 export type RemoveIntegrationAccountResult = {
   readonly receiptId: string;
@@ -46,6 +51,12 @@ type RemoveIntegrationAccount = (input: {
 }) => Promise<
   Result<RemoveIntegrationAccountResult, RemoveIntegrationAccountError>
 >;
+
+type ReadAccountRemovalBlocker = (input: {
+  readonly db: OrganisationQuerySource;
+  readonly directory: GlobalDatabase;
+  readonly account: IntegrationAccount;
+}) => Promise<AccountRemovalBlocker | null>;
 
 type ReadOperatorDraft = (
   db: OrganisationDatabase,
@@ -117,6 +128,7 @@ type ReadPersonLanguage = (
 
 export type OrganisationServices = Readonly<{
   removeIntegrationAccount: RemoveIntegrationAccount;
+  readAccountRemovalBlocker: ReadAccountRemovalBlocker;
   readOperatorDraft: ReadOperatorDraft;
   listOperatorDraftsForCase: ListOperatorDraftsForCase;
   readPendingOperatorDraft: ReadPendingOperatorDraft;

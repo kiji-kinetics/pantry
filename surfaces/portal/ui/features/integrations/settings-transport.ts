@@ -46,7 +46,6 @@ import {
   provisionPantryCommerceDemo,
   publishExportCoordination,
   queueCommerceSystemSync,
-  readConfigurationVersionFromMutation,
 } from "../../portal-reads";
 import {
   parseCommerceSystemResponse,
@@ -58,6 +57,15 @@ import type {
   OrganisationSnapshot,
 } from "@kiji-kinetics/control-api/portal/portal-types";
 import type { Provider } from "../../portal-types";
+
+const ACCOUNT_OPERATIONS = {
+  disable_account: "integration_account.disable",
+  set_default_account: "integration_account.default_set",
+  refresh_account_resources: "integration_account.resources_refresh",
+  remove_account: "integration_account.remove",
+  reconnect_mailbox: "agent_mailbox.reconnect",
+  disable_mailbox: "agent_mailbox.turn_off",
+} as const;
 
 export async function readIntegrationsOverview(
   organisationId: string,
@@ -328,21 +336,13 @@ export async function executeIntegrationsRoute(
           configurationVersion,
         );
       } else {
-        await controlMutation(
-          `/v1/control/organisations/${encodeURIComponent(organisationId)}/inference`,
-          "PUT",
-          { selection: command.selection },
-          configurationVersion,
+        await requestOperation(
+          organisationId,
+          "ai_model.select",
+          { account: command.selection.kind },
+          crypto.randomUUID(),
         );
       }
-      return { kind: "completed" };
-    case "disable_account":
-      await controlMutation(
-        `/v1/control/organisations/${encodeURIComponent(organisationId)}/accounts/${encodeURIComponent(command.integrationAccountId)}/disable`,
-        "POST",
-        {},
-        configurationVersion,
-      );
       return { kind: "completed" };
     case "reconnect_account":
       return {
@@ -372,52 +372,25 @@ export async function executeIntegrationsRoute(
           )
         ).authorizationUrl,
       };
+    case "disable_account":
     case "set_default_account":
-      await controlMutation(
-        `/v1/control/organisations/${encodeURIComponent(organisationId)}/accounts/${encodeURIComponent(command.integrationAccountId)}/default-for-provider`,
-        "POST",
-        {},
-        configurationVersion,
-      );
-      return { kind: "completed" };
     case "refresh_account_resources":
-      await controlMutation(
-        `/v1/control/organisations/${encodeURIComponent(organisationId)}/accounts/${encodeURIComponent(command.integrationAccountId)}/resources/refresh`,
-        "POST",
-        {},
-        configurationVersion,
+    case "remove_account":
+    case "reconnect_mailbox":
+    case "disable_mailbox":
+      await requestOperation(
+        organisationId,
+        ACCOUNT_OPERATIONS[command.kind],
+        { accountId: command.integrationAccountId },
+        crypto.randomUUID(),
       );
       return { kind: "completed" };
     case "select_slack_dm_organisation":
-      await controlMutation(
-        `/v1/control/organisations/${encodeURIComponent(organisationId)}/slack-routing/installations/${encodeURIComponent(command.installationId)}/dm-selection`,
-        "POST",
-        {},
-        undefined,
-      );
-      return { kind: "completed" };
-    case "remove_connected_account": {
-      const accountPath = `/v1/control/organisations/${encodeURIComponent(organisationId)}/accounts/${encodeURIComponent(command.integrationAccountId)}`;
-      const disabled = await controlMutation(
-        `${accountPath}/disable`,
-        "POST",
-        {},
-        configurationVersion,
-      );
-      await controlMutation(
-        accountPath,
-        "DELETE",
-        {},
-        readConfigurationVersionFromMutation(disabled),
-      );
-      return { kind: "completed" };
-    }
-    case "remove_account":
-      await controlMutation(
-        `/v1/control/organisations/${encodeURIComponent(organisationId)}/accounts/${encodeURIComponent(command.integrationAccountId)}`,
-        "DELETE",
-        {},
-        configurationVersion,
+      await requestOperation(
+        organisationId,
+        "slack_dm.choose",
+        { workspaceId: command.workspaceId },
+        crypto.randomUUID(),
       );
       return { kind: "completed" };
     case "activate":
@@ -464,22 +437,6 @@ export async function executeIntegrationsRoute(
         organisationId,
         "agent_mailbox.resume",
         { accountId: command.integrationAccountId, skipMessageId: null },
-        crypto.randomUUID(),
-      );
-      return { kind: "completed" };
-    case "reconnect_mailbox":
-      await requestOperation(
-        organisationId,
-        "agent_mailbox.reconnect",
-        { accountId: command.integrationAccountId },
-        crypto.randomUUID(),
-      );
-      return { kind: "completed" };
-    case "disable_mailbox":
-      await requestOperation(
-        organisationId,
-        "agent_mailbox.turn_off",
-        { accountId: command.integrationAccountId },
         crypto.randomUUID(),
       );
       return { kind: "completed" };

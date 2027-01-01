@@ -35,7 +35,6 @@ import {
   createSlackInstallation,
   createSlackOrganisationConnection,
   disconnectSlackInstallation,
-  listSlackOrganisationRouting,
 } from "@kiji-kinetics/authority/slack/installation-store";
 import { createMigratedDatabase } from "./sqlite-d1";
 import "./provide-organisation-lifecycle-parts";
@@ -63,7 +62,7 @@ const SLACK_USER = requiredSlackUserId("U0PLAN25B");
 
 describe("Plan 25B Slack organisation routing", function plan25bRoutingSuite() {
   it(
-    "pins old threads while a changed channel default routes new roots",
+    "gives a repeated root one Case and keeps a channel with its organisation",
     preservesPinnedOrganisation,
   );
   it("fails closed for unbound channels and disabled connections", failsClosed);
@@ -251,7 +250,6 @@ async function routesDmSelection(): Promise<void> {
 async function preservesPinnedOrganisation(): Promise<void> {
   const fixture = await createFixture();
   const initial = await configureSlackChannelDefault(fixture.db, {
-    kind: "bind_unbound",
     installationId: INSTALLATION_ID,
     channelId: CHANNEL,
     destinationConnectionId: CONNECTION_A,
@@ -281,61 +279,24 @@ async function preservesPinnedOrganisation(): Promise<void> {
     },
   });
 
-  const changed = await configureSlackChannelDefault(fixture.db, {
-    kind: "replace",
-    installationId: INSTALLATION_ID,
-    channelId: CHANNEL,
-    expectedRevision: 1,
-    sourceOrganisationId: ORGANISATION_A,
-    destinationConnectionId: CONNECTION_B,
-    destinationOrganisationId: ORGANISATION_B,
-    boundByUserId: CONTROL_B,
-    changedAt: 200,
-  });
-  expect(changed).toMatchObject({
-    ok: true,
-    value: { organisationId: ORGANISATION_B, revision: 2 },
-  });
   await expect(
-    listSlackOrganisationRouting(fixture.db, ORGANISATION_A),
-  ).resolves.toMatchObject([
-    { connectionId: CONNECTION_A, channelDefaults: [] },
-  ]);
-  await expect(
-    listSlackOrganisationRouting(fixture.db, ORGANISATION_B),
-  ).resolves.toMatchObject([
-    {
-      connectionId: CONNECTION_B,
-      channelDefaults: [{ channelId: CHANNEL, revision: 2 }],
-    },
-  ]);
-
-  await expect(
-    resolveOrClaimSlackThreadRoute(fixture.db, {
-      kind: "reply",
-      environment: "development",
-      appId: APP_ID,
-      workspaceId: WORKSPACE_ID,
+    configureSlackChannelDefault(fixture.db, {
+      installationId: INSTALLATION_ID,
       channelId: CHANNEL,
-      rootMessageTs: "1789300000.000001",
+      destinationConnectionId: CONNECTION_B,
+      destinationOrganisationId: ORGANISATION_B,
+      boundByUserId: CONTROL_B,
+      changedAt: 200,
     }),
-  ).resolves.toMatchObject({
-    kind: "resolved",
-    value: {
-      organisationId: ORGANISATION_A,
-      caseId: CASE_A,
-      routingSource: { kind: "channel_default", revision: 1 },
-    },
+  ).resolves.toEqual({
+    ok: false,
+    error: { code: "slack_channel_default_conflict" },
   });
   await expect(
-    claimRoot(fixture.db, "1789300000.000002", CASE_B),
+    claimRoot(fixture.db, "1789300000.000002", CASE_A),
   ).resolves.toMatchObject({
     kind: "resolved",
-    value: {
-      organisationId: ORGANISATION_B,
-      caseId: CASE_B,
-      routingSource: { kind: "channel_default", revision: 2 },
-    },
+    value: { organisationId: ORGANISATION_A, connectionId: CONNECTION_A },
   });
 }
 
@@ -356,7 +317,6 @@ async function failsClosed(): Promise<void> {
   ).resolves.toEqual({ kind: "unbound" });
 
   await configureSlackChannelDefault(fixture.db, {
-    kind: "bind_unbound",
     installationId: INSTALLATION_ID,
     channelId: CHANNEL,
     destinationConnectionId: CONNECTION_B,

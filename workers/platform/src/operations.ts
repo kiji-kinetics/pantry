@@ -98,9 +98,25 @@ import {
 } from "@kiji-kinetics/area-cafe/server/operations/counter-terminals";
 import { orderQueueAdvance } from "@kiji-kinetics/area-cafe/server/operations/order-queue";
 import {
+  integrationAccountDefaultSet,
+  integrationAccountDisable,
+  integrationAccountRemove,
+  integrationAccountResourcesRefresh,
+} from "@kiji-kinetics/area-integrations/server/operations/accounts";
+import {
   googleProfileDisconnect,
   googleProfileLocationSet,
 } from "@kiji-kinetics/area-integrations/server/operations/google-profile";
+import {
+  jevFeatureSet,
+  jevPaidUseSet,
+} from "@kiji-kinetics/area-integrations/server/operations/jev";
+import { aiModelSelect } from "@kiji-kinetics/area-integrations/server/operations/models";
+import {
+  slackChannelBind,
+  slackDmChoose,
+  slackEffortSet,
+} from "@kiji-kinetics/area-integrations/server/operations/slack";
 import {
   rosterPeopleSet,
   rosterShiftsSet,
@@ -357,6 +373,16 @@ export const AGENT_OPERATIONS = [
   counterTerminalRetire,
   googleProfileLocationSet,
   googleProfileDisconnect,
+  integrationAccountDisable,
+  integrationAccountRemove,
+  integrationAccountDefaultSet,
+  integrationAccountResourcesRefresh,
+  slackChannelBind,
+  slackDmChoose,
+  slackEffortSet,
+  aiModelSelect,
+  jevFeatureSet,
+  jevPaidUseSet,
   orderAheadSet,
   orderAheadPause,
   rosterPeopleSet,

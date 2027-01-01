@@ -5,12 +5,7 @@ import {
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OnboardingProvider } from "@kiji-kinetics/area-integrations-contract/server/provider-lifecycle";
 import { assertNever } from "@kiji-kinetics/std";
-import {
-  handleAccounts,
-  handleDefaultAccount,
-  handleDisableAccount,
-  handleRemoveAccount,
-} from "./integrations/accounts";
+import { handleAccounts } from "./integrations/accounts";
 import {
   handleCredentialInventory,
   handleRevokeAccountCredential,
@@ -25,29 +20,15 @@ import {
 import {
   handleAccountDrivePickerConfig,
   handleAccountResources,
-  handleRefreshAccountResources,
 } from "./integrations/resources";
 import {
   handleDisconnectSlackInstallation,
-  handleSlackChannelDefault,
-  handleSlackDmSelection,
   handleSlackRouting,
 } from "./integrations/slack";
 
 export type IntegrationControlRoute =
   | Readonly<{ kind: "accounts"; organisationIdRaw: string }>
   | Readonly<{ kind: "slackRouting"; organisationIdRaw: string }>
-  | Readonly<{
-      kind: "slackChannelDefault";
-      organisationIdRaw: string;
-      installationIdRaw: string;
-      channelIdRaw: string;
-    }>
-  | Readonly<{
-      kind: "slackDmSelection";
-      organisationIdRaw: string;
-      installationIdRaw: string;
-    }>
   | Readonly<{
       kind: "disconnectSlackInstallation";
       organisationIdRaw: string;
@@ -56,11 +37,6 @@ export type IntegrationControlRoute =
   | Readonly<{ kind: "credentialInventory"; organisationIdRaw: string }>
   | Readonly<{
       kind: "revokeAccountCredential";
-      organisationIdRaw: string;
-      integrationAccountIdRaw: string;
-    }>
-  | Readonly<{
-      kind: "disableAccount";
       organisationIdRaw: string;
       integrationAccountIdRaw: string;
     }>
@@ -75,27 +51,12 @@ export type IntegrationControlRoute =
       integrationAccountIdRaw: string;
     }>
   | Readonly<{
-      kind: "defaultAccount";
-      organisationIdRaw: string;
-      integrationAccountIdRaw: string;
-    }>
-  | Readonly<{
       kind: "accountResources";
       organisationIdRaw: string;
       integrationAccountIdRaw: string;
     }>
   | Readonly<{
       kind: "accountDrivePickerConfig";
-      organisationIdRaw: string;
-      integrationAccountIdRaw: string;
-    }>
-  | Readonly<{
-      kind: "refreshAccountResources";
-      organisationIdRaw: string;
-      integrationAccountIdRaw: string;
-    }>
-  | Readonly<{
-      kind: "removeAccount";
       organisationIdRaw: string;
       integrationAccountIdRaw: string;
     }>
@@ -173,33 +134,6 @@ export function matchIntegrationControlRoute(
       installationIdRaw: disconnectSlackInstallation.valueRaw,
     };
   }
-  const slackDmSelection = organisationPathPair(
-    pathname,
-    /^\/v1\/control\/organisations\/([^/]+)\/slack-routing\/installations\/([^/]+)\/dm-selection$/u,
-  );
-  if (slackDmSelection !== null) {
-    return {
-      kind: "slackDmSelection",
-      organisationIdRaw: slackDmSelection.organisationIdRaw,
-      installationIdRaw: slackDmSelection.valueRaw,
-    };
-  }
-  const slackChannelDefault =
-    /^\/v1\/control\/organisations\/([^/]+)\/slack-routing\/installations\/([^/]+)\/channels\/([^/]+)$/u.exec(
-      pathname,
-    );
-  if (
-    slackChannelDefault?.[1] !== undefined &&
-    slackChannelDefault[2] !== undefined &&
-    slackChannelDefault[3] !== undefined
-  ) {
-    return {
-      kind: "slackChannelDefault",
-      organisationIdRaw: decodeURIComponent(slackChannelDefault[1]),
-      installationIdRaw: decodeURIComponent(slackChannelDefault[2]),
-      channelIdRaw: decodeURIComponent(slackChannelDefault[3]),
-    };
-  }
   const slackRouting = organisationPath(pathname, "slack-routing");
   if (slackRouting !== null) {
     return { kind: "slackRouting", organisationIdRaw: slackRouting };
@@ -209,11 +143,8 @@ export function matchIntegrationControlRoute(
     kind: AccountRouteKind;
   }>[] = [
     { suffix: "revoke-credential", kind: "revokeAccountCredential" },
-    { suffix: "disable", kind: "disableAccount" },
     { suffix: "reconnect", kind: "reconnectAccount" },
     { suffix: "rotate", kind: "rotateAccount" },
-    { suffix: "default-for-provider", kind: "defaultAccount" },
-    { suffix: "resources/refresh", kind: "refreshAccountResources" },
     { suffix: "resources", kind: "accountResources" },
     { suffix: "google-drive-picker-config", kind: "accountDrivePickerConfig" },
   ];
@@ -221,16 +152,6 @@ export function matchIntegrationControlRoute(
     const result = account(pathname, route.suffix);
     if (result !== null) return { kind: route.kind, ...result };
   }
-  const remove = organisationPathPair(
-    pathname,
-    /^\/v1\/control\/organisations\/([^/]+)\/accounts\/([^/]+)$/u,
-  );
-  if (remove !== null)
-    return {
-      kind: "removeAccount",
-      organisationIdRaw: remove.organisationIdRaw,
-      integrationAccountIdRaw: remove.valueRaw,
-    };
   const accounts = organisationPath(pathname, "accounts");
   return accounts === null
     ? null
@@ -239,13 +160,10 @@ export function matchIntegrationControlRoute(
 
 type AccountRouteKind =
   | "revokeAccountCredential"
-  | "disableAccount"
   | "reconnectAccount"
   | "rotateAccount"
-  | "defaultAccount"
   | "accountResources"
-  | "accountDrivePickerConfig"
-  | "refreshAccountResources";
+  | "accountDrivePickerConfig";
 
 export function account(
   pathname: string,
@@ -294,21 +212,6 @@ export function handleIntegrationControlRoute(
       return handleAccounts(request, env, route.organisationIdRaw);
     case "slackRouting":
       return handleSlackRouting(request, env, route.organisationIdRaw);
-    case "slackChannelDefault":
-      return handleSlackChannelDefault(
-        request,
-        env,
-        route.organisationIdRaw,
-        route.installationIdRaw,
-        route.channelIdRaw,
-      );
-    case "slackDmSelection":
-      return handleSlackDmSelection(
-        request,
-        env,
-        route.organisationIdRaw,
-        route.installationIdRaw,
-      );
     case "disconnectSlackInstallation":
       return handleDisconnectSlackInstallation(
         request,
@@ -320,13 +223,6 @@ export function handleIntegrationControlRoute(
       return handleCredentialInventory(request, env, route.organisationIdRaw);
     case "revokeAccountCredential":
       return handleRevokeAccountCredential(
-        request,
-        env,
-        route.organisationIdRaw,
-        route.integrationAccountIdRaw,
-      );
-    case "disableAccount":
-      return handleDisableAccount(
         request,
         env,
         route.organisationIdRaw,
@@ -348,13 +244,6 @@ export function handleIntegrationControlRoute(
         route.integrationAccountIdRaw,
         "rotate",
       );
-    case "defaultAccount":
-      return handleDefaultAccount(
-        request,
-        env,
-        route.organisationIdRaw,
-        route.integrationAccountIdRaw,
-      );
     case "accountResources":
       return handleAccountResources(
         request,
@@ -364,20 +253,6 @@ export function handleIntegrationControlRoute(
       );
     case "accountDrivePickerConfig":
       return handleAccountDrivePickerConfig(
-        request,
-        env,
-        route.organisationIdRaw,
-        route.integrationAccountIdRaw,
-      );
-    case "refreshAccountResources":
-      return handleRefreshAccountResources(
-        request,
-        env,
-        route.organisationIdRaw,
-        route.integrationAccountIdRaw,
-      );
-    case "removeAccount":
-      return handleRemoveAccount(
         request,
         env,
         route.organisationIdRaw,

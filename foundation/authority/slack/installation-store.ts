@@ -26,7 +26,6 @@ import {
 } from "@kiji-kinetics/kernel/ids";
 import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import type { Variant } from "@kiji-kinetics/type-utils";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import { definePort } from "@kiji-kinetics/kernel/port";
 import { isNonNegativeInteger, isPositiveInteger } from "@kiji-kinetics/std";
@@ -35,23 +34,28 @@ import { prepareDisconnectedAccountRevocation } from "@kiji-kinetics/connections
 import { prepareDisconnectedAccountConnectionRevocation } from "@kiji-kinetics/connections/data/provider-connection-writes";
 import { prepareDisconnectedAccountGenerationsRevocation } from "@kiji-kinetics/connections/data/provider-credential-generation";
 
+type SlackDmPerson = Readonly<{
+  installationId: SlackInstallationId;
+  destinationConnectionId: SlackOrganisationConnectionId;
+  destinationOrganisationId: OrganisationId;
+  userId: UserId;
+}>;
+
 export type SlackDmSelection = Readonly<{
   prepareRevokedSelectionRelease(
     directory: GlobalDatabase,
     organisationId: OrganisationId,
   ): D1PreparedStatement;
+  readOrganisation(
+    env: OrganisationPlacementBindings,
+    input: SlackDmPerson,
+  ): Promise<"here" | "another_organisation" | "not_chosen" | "not_linked">;
   selectOrganisation(
     env: OrganisationPlacementBindings,
-    input: Readonly<{
-      installationId: SlackInstallationId;
-      destinationConnectionId: SlackOrganisationConnectionId;
-      destinationOrganisationId: OrganisationId;
-      userId: UserId;
-      selectedAt: number;
-    }>,
+    input: SlackDmPerson & Readonly<{ selectedAt: number }>,
   ): Promise<
     Result<
-      Readonly<{ revision: number; externalUserId: string }>,
+      Readonly<{ revision: number; externalUserId: string; changed: boolean }>,
       Readonly<{ code: "slack_dm_organisation_selection_unauthorised" }>
     >
   >;
@@ -91,27 +95,14 @@ type SlackInstallationResolution =
     }
   | { readonly kind: "corrupt" };
 
-export type SlackChannelDefaultChange =
-  | {
-      readonly kind: "bind_unbound";
-      readonly installationId: SlackInstallationId;
-      readonly channelId: ChannelId;
-      readonly destinationConnectionId: SlackOrganisationConnectionId;
-      readonly destinationOrganisationId: OrganisationId;
-      readonly boundByUserId: UserId;
-      readonly changedAt: number;
-    }
-  | {
-      readonly kind: "replace";
-      readonly installationId: SlackInstallationId;
-      readonly channelId: ChannelId;
-      readonly expectedRevision: number;
-      readonly sourceOrganisationId: OrganisationId;
-      readonly destinationConnectionId: SlackOrganisationConnectionId;
-      readonly destinationOrganisationId: OrganisationId;
-      readonly boundByUserId: UserId;
-      readonly changedAt: number;
-    };
+export type SlackChannelDefaultChange = Readonly<{
+  installationId: SlackInstallationId;
+  channelId: ChannelId;
+  destinationConnectionId: SlackOrganisationConnectionId;
+  destinationOrganisationId: OrganisationId;
+  boundByUserId: UserId;
+  changedAt: number;
+}>;
 
 export type SlackChannelDefault = {
   readonly installationId: SlackInstallationId;
@@ -539,11 +530,7 @@ export async function configureSlackChannelDefault(
   change: SlackChannelDefaultChange,
 ): Promise<Result<SlackChannelDefault, SlackChannelDefaultChangeError>> {
   const session = db.withSession("first-primary");
-  const mutation =
-    change.kind === "bind_unbound"
-      ? prepareInitialChannelBinding(session, change)
-      : prepareReplacementChannelBinding(session, change);
-  const result = await mutation.run();
+  const result = await prepareChannelBinding(session, change).run();
   if (result.meta.changes === 0) {
     return diagnoseChannelBindingFailure(session, change);
   }
@@ -694,33 +681,6 @@ export async function listSlackOrganisationRouting(
     projections.push(parsed);
   }
   return projections;
-}
-
-export async function userMayChangeSlackChannelDefault(
-  env: OrganisationPlacementBindings,
-  input: {
-    readonly userId: UserId;
-    readonly change: SlackChannelDefaultChange;
-  },
-): Promise<boolean> {
-  const requiredOrganisationIds =
-    input.change.kind === "bind_unbound"
-      ? [input.change.destinationOrganisationId]
-      : [
-          input.change.sourceOrganisationId,
-          input.change.destinationOrganisationId,
-        ];
-  for (const organisationId of new Set(requiredOrganisationIds)) {
-    if (
-      !(await userMayAdministerSlackOrganisation(
-        env,
-        input.userId,
-        organisationId,
-      ))
-    )
-      return false;
-  }
-  return true;
 }
 
 export async function userMayDisconnectSlackInstallation(
@@ -969,9 +929,9 @@ function parseSlackLifecycle(
     : null;
 }
 
-function prepareInitialChannelBinding(
+function prepareChannelBinding(
   db: GlobalDatabaseSession,
-  change: Variant<SlackChannelDefaultChange, "bind_unbound">,
+  change: SlackChannelDefaultChange,
 ): D1PreparedStatement {
   return db
     .prepare(
@@ -1001,42 +961,6 @@ function prepareInitialChannelBinding(
       change.boundByUserId,
       change.changedAt,
       change.installationId,
-      change.destinationConnectionId,
-      change.destinationOrganisationId,
-    );
-}
-
-function prepareReplacementChannelBinding(
-  db: GlobalDatabaseSession,
-  change: Variant<SlackChannelDefaultChange, "replace">,
-): D1PreparedStatement {
-  return db
-    .prepare(
-      `UPDATE slack_channel_default
-       SET connection_id = ?, revision = revision + 1,
-           bound_by_user_id = ?, bound_at = ?
-       WHERE installation_id = ? AND channel_id = ? AND revision = ?
-         AND EXISTS (
-           SELECT 1 FROM slack_organisation_connection AS source
-           WHERE source.installation_id = slack_channel_default.installation_id
-             AND source.connection_id = slack_channel_default.connection_id
-             AND source.organisation_id = ?
-         )
-         AND EXISTS (
-           SELECT 1 FROM slack_organisation_connection AS destination
-           WHERE destination.installation_id = slack_channel_default.installation_id
-             AND destination.connection_id = ? AND destination.organisation_id = ?
-             AND destination.lifecycle = 'active'
-         )`,
-    )
-    .bind(
-      change.destinationConnectionId,
-      change.boundByUserId,
-      change.changedAt,
-      change.installationId,
-      change.channelId,
-      change.expectedRevision,
-      change.sourceOrganisationId,
       change.destinationConnectionId,
       change.destinationOrganisationId,
     );

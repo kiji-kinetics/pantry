@@ -15,7 +15,7 @@ export async function authorizeAccountRequest(
   env: Env,
   organisationIdRaw: string,
   integrationAccountIdRaw: string,
-  method: "GET" | "POST" | "DELETE",
+  method: "GET" | "POST",
   role: ControlRole,
 ): Promise<
   | Readonly<{

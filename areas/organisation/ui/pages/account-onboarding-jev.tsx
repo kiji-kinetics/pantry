@@ -1,9 +1,6 @@
 import React from "react";
 import { Link } from "react-router";
-import {
-  jevFeatureSendsSentence,
-  type JevFeature,
-} from "@kiji-kinetics/control-api/portal/jev-features";
+import type { JevFeature } from "@kiji-kinetics/control-api/portal/jev-features";
 import {
   changeJevFeature,
   jevFeatureErrorMessage,
@@ -21,7 +18,8 @@ const MESSAGES = defineMessages({
       related_cases: "Related Cases",
       screen_relevance: "Screen suggestions",
     } satisfies Readonly<Record<JevFeature, string>>,
-    sent: (feature: JevFeature) => jevFeatureSendsSentence(feature),
+    sent: (feature: JevFeature) =>
+      `${JEV_MESSAGES.en.sends[feature]} go to TypeSafe.`,
     turnOnJev: "Turn on Jev?",
     lead: "Jev is a small AI model. TypeSafe runs it and processes this data for Kiji.",
     turningOn: "Pantry turns on the Jev switches.",

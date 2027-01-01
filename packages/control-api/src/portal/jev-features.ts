@@ -1,19 +1,44 @@
 import { isRecord } from "@kiji-kinetics/std";
+import type { OperationWords } from "../pending-decisions";
 
 export type JevFeature =
   "mail_classification" | "related_cases" | "screen_relevance";
 
 export type JevRelatedCasesMode = "shadow" | "metadata_only" | "party_context";
 
-export const JEV_FEATURE_SENDS: Readonly<Record<JevFeature, string>> = {
-  mail_classification: "The subject, sender and text of each new email",
-  related_cases: "Parts of the email and the Case summaries",
-  screen_relevance: "The page title and the visible labels",
+export const JEV_FEATURE_WORDS: Readonly<
+  Record<JevFeature, Readonly<{ title: OperationWords; sends: OperationWords }>>
+> = {
+  mail_classification: {
+    title: { en: "Mail classification", ja: "メールの分類" },
+    sends: {
+      en: "The subject, sender and text of each new email",
+      ja: "新しいメールの件名、送信者、本文",
+    },
+  },
+  related_cases: {
+    title: { en: "Related Cases", ja: "関連するケース" },
+    sends: {
+      en: "Parts of the email and the Case summaries",
+      ja: "メールの一部とケースの概要",
+    },
+  },
+  screen_relevance: {
+    title: { en: "Screen relevance", ja: "画面の関連箇所" },
+    sends: {
+      en: "The page title and the visible labels",
+      ja: "ページのタイトルと、表示中のラベル",
+    },
+  },
 };
 
-export function jevFeatureSendsSentence(feature: JevFeature): string {
-  return `${JEV_FEATURE_SENDS[feature]} go to TypeSafe.`;
-}
+export const JEV_MODE_WORDS: Readonly<
+  Record<JevRelatedCasesMode, OperationWords>
+> = {
+  metadata_only: { en: "Suggestions", ja: "提案" },
+  shadow: { en: "Measure only", ja: "測定のみ" },
+  party_context: { en: "Reply context", ja: "返信の文脈" },
+};
 
 type JevMailbox = Readonly<{
   integrationAccountId: string;

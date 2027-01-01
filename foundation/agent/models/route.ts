@@ -506,9 +506,19 @@ function modelRouteDigestMaterial(route: ModelRoute): ModelRoute {
   }
 }
 
+export type ActivationModelRouteError =
+  | "claude_connection_required"
+  | "codex_subscription_required"
+  | "pantry_platform_credential_required"
+  | "pantry_platform_model_unsupported"
+  | "organisation_openai_api_key_required"
+  | "organisation_anthropic_api_key_required"
+  | "organisation_google_api_key_required"
+  | "inference_selection_unavailable";
+
 export function activationModelRouteError(
   code: OrganisationModelRouteError["code"],
-): string {
+): ActivationModelRouteError {
   switch (code) {
     case "claude_connection_unavailable":
       return "claude_connection_required";

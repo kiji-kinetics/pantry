@@ -27,10 +27,6 @@ import type {
   ShopDayCloseDraft,
   ShopDayCloseRefusalCode,
 } from "@kiji-kinetics/area-kitchen-contract/server/shop-day-close";
-import type {
-  JevDraftCommand,
-  JevDraftRefusal,
-} from "@kiji-kinetics/area-integrations-contract/server/jev-draft";
 import type { OfferPriceAllowanceCommand } from "@kiji-kinetics/area-commerce-contract/server/offer-price-allowance";
 
 type OperatorDraftStatus =
@@ -74,7 +70,6 @@ export type OperatorDraftCommand =
     }>
   | Readonly<{ family: "device_command"; command: DeviceDraftCommand }>
   | Readonly<{ family: "workflow_change"; change: WorkflowChangeCommand }>
-  | Readonly<{ family: "jev_feature"; command: JevDraftCommand }>
   | Readonly<{ family: "hand_bake"; bake: HandBakeDraft }>
   | Readonly<{
       family: "ledger_entry_reverse";
@@ -132,7 +127,6 @@ export type OperatorDraftError =
   | Readonly<{ code: "workflow_revision_conflict" }>
   | Readonly<{ code: "workflow_human_intervention" }>
   | Readonly<{ code: "workflow_approver_required" }>
-  | JevDraftRefusal
   | Readonly<{ code: HandBakeRefusalCode }>
   | Readonly<{ code: "bake_stock_unavailable" }>
   | Readonly<{ code: "ledger_entry_already_reversed" }>
