@@ -1,9 +1,9 @@
 # Plan 200 — Pantry, agentic native: each feature by hand, by agent and by voice
 
 Status: waves 1 to 4 are built and live since 31 December 2026. The gate of wave 3, the
-weekend goal of section 9.1, is open: it did not pass with a real model. The owner approved
-wave 5 on 1 January 2027, and section 6 says what it has. Waves 6 and 7 are proposed and not
-approved. The gate of a change is [FND-12](specs/foundation/12-operations.md). The facts of
+weekend goal of section 9.1, is open: it did not pass with a real model. Wave 5 is built
+since 1 January 2027 and not released, and its gate passes with a scripted model. Waves 6
+and 7 are proposed and not approved. The gate of a change is [FND-12](specs/foundation/12-operations.md). The facts of
 the first version are from `dev` `8494ec49e`, and the sizes in section 6 are from the pilot,
 24 December 2026. Codex reviewed the plan on
 23 December 2026: its points are in sections 1, 4, 5, 6, 9, 10 and 12.
@@ -50,6 +50,11 @@ day with no screen**.
 A person can make 249 changes. 220 become operations. 27 stay with people:
 15 approvals, 4 that take a secret and 8
 sign-ins. Two are the chat itself. The list was grouped by hand, with an error of about 10%.
+
+The table is from 23 December 2026. Since wave 5, `dev` has 237 operations: 218 that the agent
+can ask for, and 19 for people only. `pnpm lint:operations` counts 165 changes in 103 files that
+still have their own path. The two numbers do not add up to 249, because the lint counts each
+call and some changes became two or three operations.
 
 What production has since 23 December 2026: true results after a failed change (FND-09), the
 record of the agent's own actions, the follow-up turn after a decided commerce card, and tool
@@ -1198,6 +1203,36 @@ sign-in. No step takes them away yet.
 - The start of a side Case stays as it is: the agent proposes it, and the press of the person is
   the decision. Voice on the Mac needs a code and the Mac of the person. The order of the
   sidebar is a view of one person. No step stops a share, because the product has none yet.
+
+**The rights of the Inbox agents: six operations.**
+
+| Operation                       | Level | Undo                                     |
+| ------------------------------- | ----: | ---------------------------------------- |
+| `agent_mailbox.turn_on`         |     4 | `agent_mailbox.turn_off`                 |
+| `agent_mailbox.limits_set`      |     4 | Itself                                   |
+| `whatsapp_account.turn_on`      |     4 | `whatsapp_account.turn_off`              |
+| `whatsapp_account.settings_set` |     4 | Itself, but not after a change of a text |
+| `whatsapp_account.resume`       |     2 | Final                                    |
+| `mail_sender_supplier.set`      |     2 | Itself                                   |
+
+- An admin puts an agent to work on a mailbox or on a WhatsApp number with one card. The card
+  has the permissions of the agent, the terms of its model and its limits.
+- Each step that gives an agent more to read or to send is level 4.
+- The set-up of a mailbox was a loop of calls in the browser. It is one step now.
+- A turn on keeps the last limits. Before, it went back to the defaults.
+- The removal of a mailbox and of a WhatsApp connection stays a route, because it also ends the
+  access at Google or at Meta.
+
+**What wave 5 has now, and what it left.** 72 changes of the administration are operations.
+The gate passes with a scripted model: the owner invites a member, sets a role and stops an
+integration from one chat, with one tap for each level 4 step. Not proved: a real phone, and a
+real model. These changes have no operation yet and no wave:
+
+- The content studio, the images of a board and the edit of a prompt.
+- The sale at a card terminal, the memories and the evaluations, and the simulation jobs.
+- The connection of a Codex or Claude account, and the Vault. A secret stays with a person.
+- A step that the product does not have: to end the installation of an agent, to stop the share
+  of a chat, and to take the export tools away.
 
 **What stays in the action ledger.** The refund, the cancel of an order, the release of a
 capture, the refund at a provider, the tracking number, the listing, the price and the price
