@@ -7,7 +7,7 @@ one passes the same gate. A **read** (level 0) gives an answer and changes nothi
 **change** (levels 1 to 4) checks the input, the role, the information flow and the
 decision of a person. It then runs and records one line of the activity. The route, the
 agent tool, the decision card, the activity line and the spoken sentence come from the one
-definition. 167 changes are operations. Each other change of Pantry still has its own
+definition. 175 changes are operations. Each other change of Pantry still has its own
 route and its own tool.
 
 ## What it does
@@ -212,7 +212,7 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 - **The names.** The ids do not hold the word "catalogue": the search would then give
   these reads for a question about the products of the shop.
 
-### The 167 changes
+### The 175 changes
 
 | Id                                    | Capability                                | Lowest role                |       Level | Undo                                  | Repeat  | The caller before                                  |
 | ------------------------------------- | ----------------------------------------- | -------------------------- | ----------: | ------------------------------------- | ------- | -------------------------------------------------- |
@@ -381,6 +381,14 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `google_profile.disconnect`           | `integration.google_profile.change`       | Admin                      |           3 | Final                                 | `value` | Menu Designer: Google Maps (INT-01)                |
 | `member.role_set`                     | `organisation.member.manage`              | Admin                      |           4 | Itself, with the role before          | `value` | Organisations › Members (FND-06)                   |
 | `member.remove`                       | `organisation.member.manage`              | Admin                      |           4 | Final                                 | `value` | Organisations › Members (FND-06)                   |
+| `organisation.rename`                 | `organisation.settings.manage`            | Owner                      |           3 | Final                                 | `value` | Organisations › Rename (ORG-01)                    |
+| `organisation.archive`                | `organisation.settings.manage`            | Admin                      |           4 | `organisation.restore`, on the page   | `value` | Organisations › Archive (ORG-01)                   |
+| `organisation.restore`                | None: `humanOnly`                         | Admin                      |           4 | `organisation.archive`, on the page   | `value` | Organisations › Restore (ORG-01)                   |
+| `organisation.delete`                 | `organisation.settings.manage`            | Owner                      |           4 | Final                                 | `value` | Organisations › Delete (ORG-01)                    |
+| `organisation_setup.save`             | None: `humanOnly`                         | Admin                      |           2 | Final                                 | `value` | Integrations: Slack, in the setup (ORG-01)         |
+| `organisation.activate`               | None: `humanOnly`                         | Admin                      |           3 | Final                                 | `value` | Integrations: the end of the setup (ORG-01)        |
+| `organisation_logo.remove`            | `organisation.settings.manage`            | Owner                      |           2 | Final                                 | `value` | Organisations › Change logo (ORG-01)               |
+| `payment_page.open`                   | None: `humanOnly`                         | Admin                      |           4 | Final                                 | `key`   | Settings › Billing (BIL-01)                        |
 | `outside_apps.allow`                  | None: `humanOnly`                         | Admin                      |           3 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 | `outside_app.disconnect`              | None: `humanOnly`                         | Viewer                     |           2 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 
@@ -398,6 +406,15 @@ again. A take over withdraws a reply draft that waits, after a return the agent 
 answer a customer, and a close deletes the text of the conversation. A correction of a
 result names a person as its source from then on. No operation of them sends a message,
 publishes a rule or reads mail for the agent (INB-01).
+
+The end of the shop is level 4 (ORG-01). An archive stops the agents, the connected apps and
+the paid plan, and a restore brings back the record and not the connections. A deletion is
+final. An archived shop runs no agent, so a restore is for people only (`humanOnly:
+approval`), and the chat that asked for an archive hears nothing after it. The save of the
+setup and the start of the shop come before the first chat, so they are for people only too
+(`humanOnly: before_live`). The removal of a logo is level 2, because Pantry deletes the
+image. `payment_page.open` gives the address of a page of Stripe to the browser of the person
+who pressed, and never to a chat (`humanOnly: secret`): the person pays on that page (BIL-01).
 
 A run of a test of the agents is level 2 (BRN-01): it uses tokens of the mailbox's
 budget, and a cancel gives none back. A decision on a related Case is level 2 too: it
@@ -1024,8 +1041,8 @@ leaves out the generated layers map and the spec.
 
 `pnpm lint:operations` counts the changes that are not an operation yet and have a route and
 checks of their own: the direct control writes of the Portal and the server routes that
-authorize a change. The baseline is 217 in
-119 files, and a count may only fall (ENG-02). It does not count a page that sends its
+authorize a change. The baseline is 198 in
+117 files, and a count may only fall (ENG-02). It does not count a page that sends its
 change through a transport prop or through the inventory access helper.
 
 ### Limits

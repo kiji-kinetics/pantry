@@ -1,7 +1,7 @@
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type {
-  BillingPurchase,
   BillingSales,
+  PaymentPage,
 } from "@kiji-kinetics/control-api/portal/billing";
 import {
   memberHasCapability,
@@ -29,8 +29,8 @@ export async function readBuyerRight(
 
 export async function memberMayBuy(
   member: Buyer,
-  purchase: BillingPurchase,
+  page: PaymentPage,
 ): Promise<boolean> {
   const right = await readBuyerRight(member);
-  return right === "all" || right === purchase.kind;
+  return right === "all" || right === page.kind;
 }

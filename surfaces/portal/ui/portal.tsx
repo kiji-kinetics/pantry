@@ -7,7 +7,9 @@ import {
   AccountInvitationPage,
   readAccountInvitationRoute,
 } from "@kiji-kinetics/area-organisation/ui/pages/account-invitation";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import { ConsoleToolsGate } from "@kiji-kinetics/ui/console-tools";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
 import { isOperatorChatPage } from "@kiji-kinetics/control-api";
 import { UserPreferencesProvider } from "@kiji-kinetics/ui/preferences/context";
 import { BakeryWorkspaceReveal } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-workspace-reveal";
@@ -83,7 +85,6 @@ import {
   canManageOrganisation,
   findMembershipByOrganisationHandle,
   findWorkspaceByHandle,
-  isConfigurationConflict,
   needsReadinessEvaluation,
   portalError,
   readLastUsedWorkspaceHandle,
@@ -1045,31 +1046,28 @@ export class ControlPortalApp extends React.Component<
     ) {
       return;
     }
-    const readiness = this.state.readiness;
     const organisationId = this.state.organisation.organisation.organisationId;
-    const configurationVersion = this.state.configurationVersion;
     if (!this.setOrganisationBusy({ kind: "activation" })) return;
     this.startActivationProjectionPolling(
       organisationId,
       this.state.projectionRevision,
     );
     try {
-      await controlMutation(
-        `/v1/control/organisations/${encodeURIComponent(organisationId)}/activate`,
-        "POST",
-        {
-          readinessVersion: readiness.readinessVersion,
-          readinessHash: readiness.readinessHash,
-        },
-        configurationVersion,
+      await requestOperation(
+        organisationId,
+        "organisation.activate",
+        {},
+        crypto.randomUUID(),
       );
       await this.refreshOrganisation(portalMessages().workspaceActivated, {
         kind: "activation",
       });
     } catch (error) {
-      await this.handleOrganisationMutationError(organisationId, error, {
-        kind: "activation",
-      });
+      this.setOrganisationError(
+        organisationId,
+        operationFailure(error, portalMessages().requestFailed),
+        { kind: "activation" },
+      );
     } finally {
       this.stopActivationProjectionPolling();
     }
@@ -1127,23 +1125,6 @@ export class ControlPortalApp extends React.Component<
         mutation: completedMutation ?? null,
       },
     });
-  }
-
-  async handleOrganisationMutationError(
-    organisationId: string,
-    error: unknown,
-    mutation: OrganisationMutation,
-  ): Promise<void> {
-    if (!isConfigurationConflict(error)) {
-      this.setOrganisationError(organisationId, portalError(error), mutation);
-      return;
-    }
-    await this.refreshOrganisationAfterProviderFlow();
-    this.setOrganisationError(
-      organisationId,
-      portalMessages().conflict,
-      mutation,
-    );
   }
 
   completeOrganisationMutation(mutation: OrganisationMutation): void {

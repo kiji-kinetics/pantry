@@ -190,6 +190,36 @@ export async function loadSetupSelection(input: {
     : requirePersistedSetupSelection(row, input.capabilityProfile);
 }
 
+export async function readSetupChoice({
+  database: db,
+  organisationId,
+}: Pick<OrganisationExecutionScope, "database" | "organisationId">): Promise<
+  Readonly<{
+    lifecycle: unknown;
+    capabilityProfile: CapabilityProfile;
+    selection: SetupSelection | null;
+  }>
+> {
+  const row = await db
+    .prepare(
+      `SELECT lifecycle, capability_profile AS capabilityProfile
+         FROM organisation_onboarding WHERE organisation_id = ?`,
+    )
+    .bind(organisationId)
+    .first<{ lifecycle: unknown; capabilityProfile: unknown }>();
+  if (row === null) throw new Error("The Organisation has no setup");
+  const capabilityProfile = requireCapabilityProfile(row.capabilityProfile);
+  return {
+    lifecycle: row.lifecycle,
+    capabilityProfile,
+    selection: await loadSetupSelection({
+      db,
+      organisationId,
+      capabilityProfile,
+    }),
+  };
+}
+
 export function parsePersistedCapabilityProfile(
   raw: unknown,
 ): CapabilityProfile {

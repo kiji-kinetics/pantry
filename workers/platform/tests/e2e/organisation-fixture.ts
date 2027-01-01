@@ -261,34 +261,3 @@ export async function selectModelRoute(
   if (!route.ok) throw new Error(route.error.code);
   return route.value;
 }
-
-export async function lifecycleCommand(
-  organisationId: OrganisationId,
-  owner: IssuedControlSession,
-  command: "archive" | "restore",
-): Promise<Response> {
-  const headers = commerceHeaders(owner);
-  headers.set("idempotency-key", crypto.randomUUID());
-  headers.set(
-    "x-pantry-configuration-version",
-    await configurationVersion(organisationId),
-  );
-  return exports.default.fetch(
-    `https://localhost/v1/control/organisations/${organisationId}/${command}`,
-    { method: "POST", headers, body: "{}" },
-  );
-}
-
-async function configurationVersion(
-  organisationId: OrganisationId,
-): Promise<string> {
-  const scope = await requireOrganisationExecutionScope(env, organisationId);
-  const version = await scope.database
-    .prepare(
-      "SELECT configuration_version FROM organisation_onboarding WHERE organisation_id = ?",
-    )
-    .bind(organisationId)
-    .first<number>("configuration_version");
-  if (version === null) throw new Error("The organisation has no onboarding");
-  return String(version);
-}

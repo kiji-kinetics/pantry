@@ -49,6 +49,15 @@ const GLOBAL_DATABASE_FUNCTIONS: Readonly<Record<string, readonly string[]>> = {
     "startPendingRotation",
     "startVaultRootRotation",
   ],
+  "foundation/control/worker/passkey/store.ts": [
+    "beginPasskeyCeremony",
+    "endPasskeyCeremony",
+    "listPasskeys",
+    "notePasskeyUse",
+    "readPasskeyCeremony",
+    "removePasskey",
+    "savePasskey",
+  ],
   "foundation/tenancy/data/control-plane.ts": [
     "deleteEndedControlSessions",
     "issueControlSession",

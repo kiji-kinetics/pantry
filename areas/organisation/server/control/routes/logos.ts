@@ -15,7 +15,6 @@ import {
   LOGO_CONTENT_TYPES,
   LOGO_MAX_BYTES,
   readLogo,
-  removeLogo,
   setLogo,
   type LogoError,
   type LogoSubject,
@@ -55,7 +54,6 @@ export async function handleOrganisationLogoRoute(
     case "GET":
       return serveLogo(request, env, route, subject);
     case "POST":
-    case "DELETE":
       return changeLogo(request, env, route, subject);
     default:
       return controlError("method_not_allowed", 405);
@@ -126,15 +124,6 @@ async function changeLogo(
     organisationId: authorized.organisationId,
     subject,
   };
-  if (request.method === "DELETE") {
-    const admitted = await admitLogoChange(request, authorized, route, {
-      remove: true,
-    });
-    if (admitted instanceof Response) return admitted;
-    const removed = await removeLogo(store);
-    if (!removed.ok) return logoErrorResponse(removed.error);
-    return settle(authorized, admitted, { ok: true, logo: null });
-  }
   const read = await readImageForm(request, {
     field: "logo",
     maxBytes: LOGO_MAX_BYTES,
@@ -172,8 +161,7 @@ function admitLogoChange(
     body,
     boundary: "unversioned",
     route: `/v1/control/organisations/${authorized.organisationId}${workspace}/logo`,
-    operation:
-      "remove" in body ? "organisation.logo.remove" : "organisation.logo.set",
+    operation: "organisation.logo.set",
   });
 }
 

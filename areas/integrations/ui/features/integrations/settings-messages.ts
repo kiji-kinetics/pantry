@@ -92,7 +92,6 @@ export const INTEGRATIONS_ROUTE_MESSAGES = defineMessages({
     slackWorkspaceRemoved: "Slack workspace removed.",
     integrationRemoved: "Integration removed.",
     workspaceActivated: "Workspace activated.",
-    invalidSetupChoice: "Choose a valid policy and cue preset.",
     channelAdded: "Channel added.",
     selectSlackWorkspace: "Select a connected Slack workspace.",
     selectChannel: "Select a destination channel.",
@@ -153,8 +152,6 @@ export const INTEGRATIONS_ROUTE_MESSAGES = defineMessages({
     slackWorkspaceRemoved: "Slack ワークスペースを削除しました。",
     integrationRemoved: "連携を削除しました。",
     workspaceActivated: "ワークスペースを有効にしました。",
-    invalidSetupChoice:
-      "有効なポリシーとシグナルのプリセットを選んでください。",
     channelAdded: "チャンネルを追加しました。",
     selectSlackWorkspace: "接続した Slack ワークスペースを選んでください。",
     selectChannel: "送信先のチャンネルを選んでください。",

@@ -901,9 +901,7 @@ function buildProps(
     },
     whatsappActions: WHATSAPP_ACTIONS,
     setupDefaults: {
-      key: "read_and_propose:commerce_operator::",
-      capabilityProfile: "read_and_propose",
-      cuePresetId: "commerce_operator",
+      key: ":",
       workspaceId: "",
       channelId: "",
     },

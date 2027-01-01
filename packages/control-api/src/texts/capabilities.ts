@@ -59,6 +59,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Propose a change of the members": "メンバーの変更を提案する",
   "Propose the role of a member, the removal of a member, an invitation to the shop, or the end of an invitation, as an admin does on the Organisation settings. A person confirms each step: a change of a role or of the members needs a passkey or a new Google sign-in. Only for an admin or the owner who asked.":
     "管理者が組織の設定で行うように、メンバーの役割の変更、メンバーの削除、店舗への招待、招待の取り消しを提案します。各操作は人が確認します。役割やメンバーの変更には、パスキーまたはGoogleでの再ログインが必要です。依頼した管理者またはオーナーだけが使えます。",
+  "Propose a change of the organisation": "組織の変更を提案する",
+  "Propose the name of the organisation, its archive, its deletion, or the removal of a logo, as on the Organisations page. A person confirms each step: an archive or a deletion needs a passkey or a new Google sign-in. Only for an admin or the owner who asked.":
+    "「組織」のページと同じように、組織の名前、アーカイブ、削除、ロゴの削除を提案します。各操作は人が確認します。アーカイブと削除には、パスキーまたはGoogleでの再ログインが必要です。依頼した管理者またはオーナーだけが使えます。",
   "Change the Google profile connection": "Googleプロフィールの接続を変更する",
   "Choose which location of the connected Google Business Profile the shop compares with, and end the connection, as an admin does in the Google Maps section of the Menu Designer page. A person confirms each change on a card. It changes nothing on Google, and it starts no connection: a person signs in with Google on the page. Only for a person who may do this on the page.":
     "管理者が「メニューデザイナー」のGoogleマップの欄で行うように、接続済みのGoogleビジネスプロフィールのうち店舗と比較する場所を選び、接続を終了します。各変更は人がカードで確認します。Google上の内容は変更せず、接続の開始も行いません。Googleへのサインインは人がページで行います。ページで同じ操作ができる人だけが対象です。",
@@ -208,8 +211,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Add, change or remove the shift of one person on one date, and add, rename or archive a person of the roster, as on the Hours & roster page. The person who asked confirms a change of the people on a card. Only for an operator, an admin or the owner who asked.":
     "「営業時間とシフト」のページと同じように、1人の1日のシフトを追加、変更、削除し、スタッフの追加、名前の変更、アーカイブをします。スタッフの変更は、依頼した人がカードで確認します。依頼したオペレーター、管理者、オーナーだけが使えます。",
   "Change a logo": "ロゴを変更する",
-  "Set the logo of the organisation or of one of its workspaces from an image that the person attached in the chat, or remove a logo, as the owner does on the Organisations page. Only for the owner.":
-    "オーナーが組織のページで行うように、チャットに添付された画像から組織またはワークスペースのロゴを設定するか、ロゴを削除します。オーナーだけが使えます。",
+  "Set the logo of the organisation or of one of its workspaces from an image that the person attached in the chat, as the owner does on the Organisations page. Only for the owner.":
+    "オーナーが組織のページで行うように、チャットに添付された画像を組織またはワークスペースのロゴに設定します。オーナーだけが使えます。",
   "Read bake proposals": "焼成の提案を読む",
   "Read the stock level of each fresh product on the Bakes page in Kitchen, and the bake proposals that a fall of the counter stock opened, with their decisions.":
     "Kitchen の「焼成」のページにある、日持ちしない商品ごとの在庫の目安と、店頭の在庫が減って出た焼成の提案を、その判断と一緒に読みます。",

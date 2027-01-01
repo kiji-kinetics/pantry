@@ -177,8 +177,8 @@ function jevPaymentFact(
 ): SettingsFact {
   const page =
     view.paymentState === "active" || view.paymentState === "past_due"
-      ? "portal"
-      : "checkout";
+      ? "manage"
+      : "setup";
   const state = messages.paymentState[view.paymentState];
   return {
     label: messages.payment,
@@ -192,17 +192,17 @@ function jevPaymentFact(
       ? messages.notOpen
       : !isOwner
         ? stripe.messages.ownerOnly
-        : page === "checkout"
+        : page === "setup"
           ? messages.stripeTakesCard
           : messages.stripeShowsCard,
     action:
       view.open && isOwner ? (
         <Button
-          variant={page === "checkout" ? "primary" : "secondary"}
+          variant={page === "setup" ? "primary" : "secondary"}
           disabled={stripe.busy}
-          onClick={() => stripe.open(page)}
+          onClick={() => stripe.open({ kind: page })}
         >
-          {page === "checkout"
+          {page === "setup"
             ? messages.setUpPayment
             : stripe.messages.managePayment}
         </Button>

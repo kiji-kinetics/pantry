@@ -236,7 +236,7 @@ export const onboardingProjection = definePort<
   ) => Promise<OnboardingProjectionV1 | null>
 >("onboarding_projection");
 
-export async function mutationProjection(
+async function mutationProjection(
   authorized: AuthorizedOrganisationRequest,
   missing: string,
 ): Promise<OnboardingProjectionV1> {

@@ -262,15 +262,22 @@ window.fetch = async (input, init) => {
     });
   if (path.endsWith("/reads/ai_use.read"))
     return Response.json({ ok: true, view: aiUseView() });
-  if (/\/billing(\/(checkout|portal|purchase))?$/u.test(path)) {
+  if (path.endsWith("/billing")) {
     await new Promise((resolve) => setTimeout(resolve, 400));
-    if (init?.method !== "POST")
-      return Response.json({ ok: true, value: billingView() });
-    return Response.json(
-      { ok: false, error: "billing_provider_unavailable" },
-      { status: 503 },
-    );
+    return Response.json({ ok: true, value: billingView() });
   }
+  if (path.endsWith("/operations/payment_page.open"))
+    return Response.json(
+      {
+        ok: false,
+        error: "billing_provider_unavailable",
+        words: {
+          en: "Pantry could not reach Stripe. Try again.",
+          ja: "Pantry は Stripe に接続できませんでした。もう一度お試しください。",
+        },
+      },
+      { status: 409 },
+    );
   const paidUse = path.endsWith("/jev-features/paid-use");
   if (!paidUse && !path.endsWith("/jev-features"))
     return realFetch(input, init);

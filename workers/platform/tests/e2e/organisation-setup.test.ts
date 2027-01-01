@@ -14,6 +14,7 @@ import {
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { runScheduledOnboardingReconciliation } from "../../src/onboarding-reconciliation-runner";
 import { commerceClient, commerceHeaders } from "./commerce-support";
+import { operate } from "./operation-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -268,48 +269,32 @@ async function receiptLifetimeJourney(context: TestContext): Promise<void> {
   expect(made.status, JSON.stringify(made)).toBe(200);
   const organisationId = String(made.organisationId);
   const key = `rename-${crypto.randomUUID()}`;
-  const { configurationVersion } = await organisationProjection(
-    owner.session,
-    organisationId,
-  );
-  const retry = { idempotencyKey: key, configurationVersion };
 
-  const first = await rename(
-    owner.session,
-    organisationId,
-    "Rye Bakery",
-    retry,
-  );
+  const first = await rename(owner.session, organisationId, "Rye Bakery", key);
   expect(first).toEqual({ status: 200, code: null });
   const replayed = await rename(
     owner.session,
     organisationId,
     "Rye Bakery",
-    retry,
+    key,
   );
   expect(replayed).toEqual({ status: 200, code: null });
-  const conflict = await rename(
-    owner.session,
-    organisationId,
-    "Rye Cafe",
-    retry,
-  );
+  const conflict = await rename(owner.session, organisationId, "Rye Cafe", key);
   expect(conflict).toEqual({ status: 409, code: "idempotency_key_conflict" });
   expect(await organisationName(owner.session, organisationId)).toBe(
     "Rye Bakery",
   );
-  const receiptsBefore = await renameReceipts(organisationId, key);
+  const receiptKey = `${owner.session.session.userId}:${key}`;
+  const receiptsBefore = await renameReceipts(organisationId, receiptKey);
   expect(receiptsBefore).toBe(1);
 
   await runScheduledOnboardingReconciliation(
     env,
     Date.now() + 24 * 60 * 60 * 1_000 + 15 * 60 * 1_000,
   );
-  const receiptsAfter = await renameReceipts(organisationId, key);
+  const receiptsAfter = await renameReceipts(organisationId, receiptKey);
   expect(receiptsAfter).toBe(0);
-  const later = await rename(owner.session, organisationId, "Rye Cafe", {
-    idempotencyKey: key,
-  });
+  const later = await rename(owner.session, organisationId, "Rye Cafe", key);
   expect(later).toEqual({ status: 200, code: null });
   expect(await organisationName(owner.session, organisationId)).toBe(
     "Rye Cafe",
@@ -457,10 +442,10 @@ async function organisationEnvironment(
   return new Set(found).size === 1 ? found[0] : found;
 }
 
-async function organisationProjection(
+async function organisationName(
   session: IssuedControlSession,
   organisationId: string,
-): Promise<Readonly<{ configurationVersion: number; name: string }>> {
+): Promise<string> {
   const response = await exports.default.fetch(
     `https://localhost/v1/control/organisations/${organisationId}`,
     { headers: commerceHeaders(session) },
@@ -469,45 +454,28 @@ async function organisationProjection(
   if (
     response.status !== 200 ||
     !isRecord(body) ||
-    typeof body.configuration_version !== "number" ||
     !isRecord(body.organisation) ||
     typeof body.organisation.name !== "string"
   )
     throw new Error(`No projection in ${JSON.stringify(body).slice(0, 400)}`);
-  return {
-    configurationVersion: body.configuration_version,
-    name: body.organisation.name,
-  };
-}
-
-async function organisationName(
-  session: IssuedControlSession,
-  organisationId: string,
-): Promise<string> {
-  return (await organisationProjection(session, organisationId)).name;
+  return body.organisation.name;
 }
 
 async function rename(
   session: IssuedControlSession,
   organisationId: string,
   name: string,
-  retry?: Readonly<{ idempotencyKey: string; configurationVersion?: number }>,
+  key?: string,
 ): Promise<Readonly<{ status: number; code: string | null }>> {
-  const idempotencyKey = retry?.idempotencyKey ?? crypto.randomUUID();
-  const configurationVersion =
-    retry?.configurationVersion ??
-    (await organisationProjection(session, organisationId))
-      .configurationVersion;
-  const headers = commerceHeaders(session);
-  headers.set("idempotency-key", idempotencyKey);
-  headers.set("x-pantry-configuration-version", String(configurationVersion));
-  const response = await exports.default.fetch(
-    `https://localhost/v1/control/organisations/${organisationId}`,
-    { method: "PATCH", headers, body: JSON.stringify({ name }) },
+  const { status, body } = await operate(
+    { organisationId },
+    { session },
+    "organisation.rename",
+    { name },
+    key,
   );
-  const body: unknown = await response.json();
   return {
-    status: response.status,
+    status,
     code: isRecord(body) && typeof body.error === "string" ? body.error : null,
   };
 }

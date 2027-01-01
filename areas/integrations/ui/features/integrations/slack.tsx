@@ -205,16 +205,6 @@ export function SlackSetup(props: {
           className="slack-add-channel"
           onSubmit={props.actions.saveSetup}
         >
-          <input
-            type="hidden"
-            name="capabilityProfile"
-            value={props.defaults.capabilityProfile}
-          />
-          <input
-            type="hidden"
-            name="cuePresetId"
-            value={props.defaults.cuePresetId}
-          />
           {props.accounts.length === 1 ? (
             <input
               type="hidden"

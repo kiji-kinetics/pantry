@@ -14,7 +14,7 @@ export function isPaidPlanId(value: unknown): value is PaidPlanId {
 export const CREDIT_PACK_IDS = ["small", "medium", "large"] as const;
 export type CreditPackId = (typeof CREDIT_PACK_IDS)[number];
 
-export function isCreditPackId(value: unknown): value is CreditPackId {
+function isCreditPackId(value: unknown): value is CreditPackId {
   return CREDIT_PACK_IDS.some((id) => id === value);
 }
 
@@ -23,6 +23,9 @@ export type BillingPurchase = Readonly<{ currency: AiCurrency }> &
     | Readonly<{ kind: "plan"; planId: PaidPlanId }>
     | Readonly<{ kind: "credits"; packId: CreditPackId }>
   );
+
+export type PaymentPage =
+  Readonly<{ kind: "setup" }> | Readonly<{ kind: "manage" }> | BillingPurchase;
 
 const BUYER_RIGHTS = ["all", "credits", "none"] as const;
 

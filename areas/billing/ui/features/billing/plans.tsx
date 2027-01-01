@@ -125,7 +125,7 @@ export function Plans(
           <Button
             variant="secondary"
             disabled={stripe.busy}
-            onClick={() => stripe.open("portal")}
+            onClick={() => stripe.open({ kind: "manage" })}
           >
             {stripe.messages.managePayment}
           </Button>

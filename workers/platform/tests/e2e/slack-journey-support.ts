@@ -338,6 +338,22 @@ export async function discoverSlackChannel(
   ]);
 }
 
+export async function forgetSetupChannel(): Promise<void> {
+  const database = fixtureDatabase();
+  await database.batch([
+    database
+      .prepare(
+        "DELETE FROM organisation_onboarding_selection WHERE organisation_id = ?",
+      )
+      .bind(ORGANISATION_ID),
+    database
+      .prepare(
+        "UPDATE organisation_onboarding SET lifecycle = 'configuring', activation_receipt_id = NULL, activated_at = NULL WHERE organisation_id = ?",
+      )
+      .bind(ORGANISATION_ID),
+  ]);
+}
+
 export async function seedSlackActorOwner(
   input: Readonly<{
     organisationId: OrganisationId;

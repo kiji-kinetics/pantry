@@ -5,7 +5,6 @@ import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 export type LogoChangeRequest = Readonly<{
   subject: "organisation" | "workspace";
   workspaceId: string | null;
-  logo: "attached_image" | "remove";
 }>;
 
 export class LogoRequestError extends ToolRequestError {}

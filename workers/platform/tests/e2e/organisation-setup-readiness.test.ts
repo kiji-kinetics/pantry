@@ -8,10 +8,12 @@ import {
   ORGANISATION_ID,
   WORKSPACE_ID,
   discoverSlackChannel,
+  forgetSetupChannel,
   installSlackActorFixture,
 } from "./slack-journey-support";
 import { slackAuthTestHandler } from "./slack-workspace-support";
 import { network } from "./network";
+import { operate } from "./operation-support";
 import { runCronMinutes, WriteMeter, type WriteCounts } from "./write-meter";
 
 declare module "vitest" {
@@ -38,21 +40,18 @@ async function blockedActivationJourney({ task }: TestContext): Promise<void> {
   expect(readiness.kind).toBe("blocked");
   expect(blockerCodes(readiness)).toContain("commerce_system_missing");
 
-  const activated = await mutate(
-    owner,
-    "POST",
-    "activate",
-    {
-      readinessVersion: readiness.readiness_version,
-      readinessHash: readiness.readiness_hash,
-    },
-    Number(before.configuration_version),
+  const activated = await operate(
+    { organisationId: ORGANISATION_ID },
+    { session: owner },
+    "organisation.activate",
+    {},
   );
-  const answer: unknown = await activated.json();
-  expect(activated.status, JSON.stringify(answer)).toBe(409);
-  expect(answer).toMatchObject({
-    error: "activation_readiness_stale",
-    detail: "readiness_assessment_blocked",
+  expect(activated).toMatchObject({
+    status: 409,
+    body: {
+      error: "activation_readiness_stale",
+      detail: { blockers: blockerCodes(readiness) },
+    },
   });
 
   const after = await readProjection(owner);
@@ -63,7 +62,7 @@ async function blockedActivationJourney({ task }: TestContext): Promise<void> {
 
   task.meta.organisationSetupReadiness = {
     blockers: blockerCodes(readiness),
-    activation: { status: activated.status, answer },
+    activation: activated,
     lifecycleAfter: record(record(after.organisation).lifecycle).kind,
   };
 }
@@ -184,20 +183,17 @@ function isQuarterHourCron(cron: string): boolean {
 async function savedSetupWithoutShop(): Promise<IssuedControlSession> {
   const { ownerSession } = await installSlackActorFixture();
   await discoverSlackChannel("public_channel");
-  const projection = await readProjection(ownerSession);
-  const saved = await mutate(
-    ownerSession,
-    "PUT",
-    "setup",
-    {
-      policyTemplateId: "commerce_operator",
-      capabilityProfile: "read_and_propose",
-      cuePresetId: "observe_commerce",
-      cueTarget: { workspaceId: WORKSPACE_ID, channelId: CHANNEL_ID },
-    },
-    Number(projection.configuration_version),
+  await forgetSetupChannel();
+  const saved = await operate(
+    { organisationId: ORGANISATION_ID },
+    { session: ownerSession },
+    "organisation_setup.save",
+    { workspaceId: WORKSPACE_ID, channelId: CHANNEL_ID },
   );
-  expect(saved.status, await saved.clone().text()).toBe(200);
+  expect(saved).toMatchObject({
+    status: 200,
+    body: { outcome: { changed: true } },
+  });
   return ownerSession;
 }
 
@@ -210,23 +206,6 @@ async function readProjection(
   const body: unknown = await response.json();
   expect(response.status, JSON.stringify(body)).toBe(200);
   return record(body);
-}
-
-function mutate(
-  session: IssuedControlSession,
-  method: "POST" | "PUT",
-  path: string,
-  body: Record<string, unknown>,
-  configurationVersion: number,
-): Promise<Response> {
-  const sent = headers(session);
-  sent.set("idempotency-key", crypto.randomUUID());
-  sent.set("x-pantry-configuration-version", String(configurationVersion));
-  return exports.default.fetch(`${BASE}/${path}`, {
-    method,
-    headers: sent,
-    body: JSON.stringify(body),
-  });
 }
 
 function headers(session: IssuedControlSession): Headers {

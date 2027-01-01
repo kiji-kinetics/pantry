@@ -35,6 +35,7 @@
     "@kiji-kinetics/commerce-contracts": "workspace:*",
     "@kiji-kinetics/commerce-control-api": "workspace:*",
     "@kiji-kinetics/connections": "workspace:*",
+    "@kiji-kinetics/contract-schema": "workspace:*",
     "@kiji-kinetics/contracts": "workspace:*",
     "@kiji-kinetics/control": "workspace:*",
     "@kiji-kinetics/control-api": "workspace:*",

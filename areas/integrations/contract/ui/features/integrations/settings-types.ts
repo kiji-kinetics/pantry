@@ -37,7 +37,6 @@ import type {
 } from "@kiji-kinetics/control-api";
 import type { ReadMailboxSetup } from "@kiji-kinetics/area-inbox-contract/ui/features/mail-setup/use-mailbox-setup";
 import type {
-  CapabilityProfile,
   ControlRole,
   IntegrationAccount,
   OrganisationCodexConnection,
@@ -92,9 +91,6 @@ export type SlackWorkspaceCatalog = {
 
 export type SetupFormDefaults = {
   readonly key: string;
-  readonly capabilityProfile: CapabilityProfile;
-  readonly cuePresetId:
-    "observe_commerce" | "commerce_operator" | "proactive_triage";
   readonly workspaceId: string;
   readonly channelId: string;
 };
@@ -189,11 +185,7 @@ export type IntegrationsPageActions = EmailReviewActions & {
 };
 
 export type IntegrationsCommand =
-  | {
-      readonly kind: "activate";
-      readonly readinessVersion: number;
-      readonly readinessHash: string;
-    }
+  | { readonly kind: "activate" }
   | { readonly kind: "sync_commerce" }
   | { readonly kind: "provision_commerce" }
   | { readonly kind: "publish_export_coordination" }
@@ -237,9 +229,8 @@ export type IntegrationsCommand =
       readonly integrationAccountId: string;
     }
   | { readonly kind: "remove_account"; readonly integrationAccountId: string }
-  | { readonly kind: "save_setup"; readonly selection: SetupSelection }
   | {
-      readonly kind: "add_slack_channel";
+      readonly kind: "save_setup" | "add_slack_channel";
       readonly cueTarget: SetupSelection["cueTarget"];
     }
   | {

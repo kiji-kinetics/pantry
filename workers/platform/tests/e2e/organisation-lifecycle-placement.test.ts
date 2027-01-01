@@ -4,7 +4,7 @@ import {
   type PlacementRace,
 } from "./placement-race-support";
 import { organisationDatabase, fixtureDatabase, onboardFixtureOrganisation } from "./organisation-database";
-import { env, exports } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import { expect, it, vi } from "vitest";
 import { assertNever } from "@kiji-kinetics/std";
 import { type OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -24,6 +24,7 @@ import {
 import { createOrganisationInstall } from "@kiji-kinetics/tenancy/data/organisation";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { operateSignedIn } from "./passkey-support";
 import {
   ORGANISATION_ID,
   OTHER_WORKSPACE_ID,
@@ -44,6 +45,25 @@ type LifecycleRequest = {
   operation: LifecycleOperation;
   mutation: ArchiveOrganisationMutation;
 };
+
+const LIFECYCLE_ENDS = {
+  rename: {
+    first: { changed: true },
+    again: { status: 200, body: { outcome: { changed: false } } },
+  },
+  archive: {
+    first: { state: "archived", before: "configuring" },
+    again: { status: 200, body: { outcome: { before: "archived" } } },
+  },
+  restore: {
+    first: { state: "configuring", changed: true },
+    again: { status: 200, body: { outcome: { changed: false } } },
+  },
+  delete: {
+    first: { state: "deleted", changed: true },
+    again: { status: 404 },
+  },
+} as const satisfies Record<LifecycleOperation, unknown>;
 
 it(
   "fences organisation lifecycle commits across real relocation, rolls back late failures and retries through HTTP",
@@ -107,14 +127,11 @@ async function lifecycleJourney({ task }: import("vitest").TestContext) {
     "restore",
     "delete",
   ] satisfies LifecycleOperation[]) {
-    if (operation === "delete") {
-      await submitLifecycle(
-        session,
-        "archive",
-        "lifecycle-second-archive",
-        await configurationVersion(),
-      );
-    }
+    if (operation === "delete")
+      expect(await submitLifecycle(session, "archive")).toMatchObject({
+        status: 200,
+        body: { outcome: { state: "archived", before: "configuring" } },
+      });
     const execution = await executionScope();
     const version = await configurationVersion();
     const idempotencyKey = `lifecycle-${operation}`;
@@ -132,7 +149,7 @@ async function lifecycleJourney({ task }: import("vitest").TestContext) {
         scope: {
           userId,
           organisationScope: ORGANISATION_ID,
-          route: lifecycleRoute(operation),
+          route: `operation:organisation.${operation}`,
           operation: `organisation.${operation}`,
         },
         identity: newControlMutationIdentity({
@@ -182,36 +199,22 @@ async function lifecycleJourney({ task }: import("vitest").TestContext) {
         BEGIN SELECT RAISE(ABORT, 'lifecycle_late_write_failed'); END`,
       ).run();
       try {
-        const failed = await submitLifecycleResponse(
-          session,
-          operation,
-          idempotencyKey,
-          version,
-        );
+        const failed = await submitLifecycle(session, operation);
         expect(failed.status).toBe(500);
         expect(await lifecycleRows(ORGANISATION_ID)).toEqual(before);
       } finally {
         await fixtureDatabase().prepare("DROP TRIGGER lifecycle_fail_membership").run();
       }
     }
-    const response = await submitLifecycle(
-      session,
-      operation,
-      idempotencyKey,
-      version,
+    const pressed = await submitLifecycle(session, operation);
+    expect(pressed, JSON.stringify(pressed.body)).toMatchObject({
+      status: 200,
+      body: { outcome: LIFECYCLE_ENDS[operation].first },
+    });
+    const again = await submitLifecycle(session, operation);
+    expect(again, JSON.stringify(again.body)).toMatchObject(
+      LIFECYCLE_ENDS[operation].again,
     );
-    if (operation !== "delete") {
-      expect(
-        await submitLifecycle(session, operation, idempotencyKey, version),
-      ).toEqual(response);
-    }
-    expect(
-      await fixtureDatabase().prepare(
-        "SELECT COUNT(*) AS count FROM control_mutation_receipt WHERE organisation_scope = ? AND idempotency_key = ?",
-      )
-        .bind(ORGANISATION_ID, idempotencyKey)
-        .first("count"),
-    ).toBe(1);
     expect(
       await fixtureDatabase().prepare(
         "SELECT COUNT(*) AS count FROM onboarding_audit_event WHERE organisation_id = ? AND operation = ?",
@@ -226,8 +229,7 @@ async function lifecycleJourney({ task }: import("vitest").TestContext) {
       frozenRequest: "rejected_without_writes",
       retiredRequest: "rejected_without_writes",
       freshHttpStatus: 200,
-      receiptCount: 1,
-      replay: operation === "delete" ? "membership_removed" : "same_receipt",
+      secondPress: again.status,
     });
   }
   expect(await lifecycleRows(otherOrganisationId)).toEqual(otherBefore);
@@ -303,63 +305,16 @@ async function executionScope() {
   return result.value;
 }
 
-function lifecycleRoute(operation: LifecycleOperation) {
-  return `/v1/control/organisations/${ORGANISATION_ID}${operation === "archive" || operation === "restore" ? `/${operation}` : ""}`;
-}
-
-function lifecycleMethod(operation: LifecycleOperation) {
-  switch (operation) {
-    case "rename":
-      return "PATCH";
-    case "delete":
-      return "DELETE";
-    case "archive":
-    case "restore":
-      return "POST";
-    default:
-      return assertNever(operation);
-  }
-}
-
-function submitLifecycleResponse(
+function submitLifecycle(
   session: IssuedControlSession,
   operation: LifecycleOperation,
-  idempotencyKey: string,
-  version: number,
 ) {
-  return exports.default.fetch(
-    `https://localhost${lifecycleRoute(operation)}`,
-    {
-      method: lifecycleMethod(operation),
-      headers: {
-        cookie: `pantry_session=${session.token}; pantry_csrf=${session.csrfToken}`,
-        origin: "https://localhost",
-        "content-type": "application/json",
-        "x-pantry-csrf": session.csrfToken,
-        "x-pantry-configuration-version": String(version),
-        "idempotency-key": idempotencyKey,
-      },
-      body: JSON.stringify(
-        operation === "rename" ? { name: "Lifecycle bakery" } : {},
-      ),
-    },
+  return operateSignedIn(
+    ORGANISATION_ID,
+    { session },
+    `organisation.${operation}`,
+    operation === "rename" ? { name: "Lifecycle bakery" } : {},
   );
-}
-
-async function submitLifecycle(
-  session: IssuedControlSession,
-  operation: LifecycleOperation,
-  idempotencyKey: string,
-  version: number,
-): Promise<unknown> {
-  const response = await submitLifecycleResponse(
-    session,
-    operation,
-    idempotencyKey,
-    version,
-  );
-  expect(response.status, await response.clone().text()).toBe(200);
-  return response.json();
 }
 
 async function lifecycleRows(organisationId: OrganisationId) {

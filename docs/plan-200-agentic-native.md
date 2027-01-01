@@ -1102,6 +1102,28 @@ commerce system, and no agent works before that. So no agent can ask for it. The
 selected a system had no caller, and it is gone. The refresh of the shop data stays a route:
 the Integrations page starts it alone when the data is late.
 
+**The organisation and the payment: eight operations.**
+
+| Operation                  | Level | Who decides                                         | Who asks           |
+| -------------------------- | ----: | --------------------------------------------------- | ------------------ |
+| `organisation.rename`      |     3 | The owner                                           | A page or an agent |
+| `organisation.archive`     |     4 | An admin                                            | A page or an agent |
+| `organisation.delete`      |     4 | The owner                                           | A page or an agent |
+| `organisation_logo.remove` |     2 | The owner                                           | A page or an agent |
+| `organisation.restore`     |     4 | An admin                                            | A page             |
+| `organisation_setup.save`  |     2 | An admin                                            | A page             |
+| `organisation.activate`    |     3 | An admin                                            | A page             |
+| `payment_page.open`        |     4 | The owner; for credits also an admin with the right | A page             |
+
+- An agent can propose a new name, an archive, a deletion and the removal of a logo. A
+  person decides on the card, and an archive and a deletion need a new sign-in.
+- The other four are for people only. No agent works in a shop that is archived or not yet
+  live, and no chat gets the address of a payment page.
+- The removal of a logo is level 2 and not 1, because Pantry deletes the image.
+- After an archive, the chat that asked gets no answer, because the agents stop.
+- To make an Organisation stays a route: an operation runs in an Organisation, and a new
+  person has none. To set a logo stays the upload on the page and the attachment of the chat.
+
 **What stays in the action ledger.** The refund, the cancel of an order, the release of a
 capture, the refund at a provider, the tracking number, the listing, the price and the price
 allowance do not move to an operation. The agent proposes them today, and a person approves

@@ -88,6 +88,7 @@ export const CAPABILITY_KEYS = {
   billingAccountManage: "billing.account.manage",
   organisationLogoChange: "organisation.logo.change",
   organisationMemberManage: "organisation.member.manage",
+  organisationManage: "organisation.settings.manage",
   bakeRead: "kitchen.bake.read",
   bakePropose: "kitchen.bake.propose",
   bakeRunPause: "kitchen.bake_run.pause",
@@ -868,7 +869,7 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.organisationLogoChange]: {
     label: capabilityText("Change a logo"),
     description: capabilityText(
-      "Set the logo of the organisation or of one of its workspaces from an image that the person attached in the chat, or remove a logo, as the owner does on the Organisations page. Only for the owner.",
+      "Set the logo of the organisation or of one of its workspaces from an image that the person attached in the chat, as the owner does on the Organisations page. Only for the owner.",
     ),
     category: "agent_operations",
     risk: "external_effect",
@@ -880,6 +881,17 @@ const CAPABILITY_SEEDS = {
     label: capabilityText("Propose a change of the members"),
     description: capabilityText(
       "Propose the role of a member, the removal of a member, an invitation to the shop, or the end of an invitation, as an admin does on the Organisation settings. A person confirms each step: a change of a role or of the members needs a passkey or a new Google sign-in. Only for an admin or the owner who asked.",
+    ),
+    category: "agent_operations",
+    risk: "propose",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.organisationManage]: {
+    label: capabilityText("Propose a change of the organisation"),
+    description: capabilityText(
+      "Propose the name of the organisation, its archive, its deletion, or the removal of a logo, as on the Organisations page. A person confirms each step: an archive or a deletion needs a passkey or a new Google sign-in. Only for an admin or the owner who asked.",
     ),
     category: "agent_operations",
     risk: "propose",

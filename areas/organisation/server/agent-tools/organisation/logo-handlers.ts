@@ -5,7 +5,6 @@ import type { ToolTurnContext } from "@kiji-kinetics/agent/actors/session/tool-w
 import {
   LOGO_CONTENT_TYPES,
   LOGO_MAX_BYTES,
-  removeLogo,
   setLogo,
   type LogoImage,
   type LogoSubject,
@@ -37,10 +36,7 @@ export async function changeLogoForEmbeddedHarness(
       "Only the owner changes a logo, and the person who asked is not the owner now. Nothing changed. Tell the person. Do not ask for a permission or retry.",
     );
   const subject = logoSubject(request);
-  const image =
-    request.logo === "remove"
-      ? null
-      : await attachedImage(env.ARCHIVE, turn.attachments);
+  const image = await attachedImage(env.ARCHIVE, turn.attachments);
   const store = {
     db: scope.database,
     archive: env.ARCHIVE,
@@ -65,26 +61,15 @@ export async function changeLogoForEmbeddedHarness(
       approvalSatisfied: false,
     },
     action: {
-      operation:
-        image === null ? "organisation.logo.remove" : "organisation.logo.set",
+      operation: "organisation.logo.set",
       arguments: {
         subject: request.subject,
         workspaceId: request.workspaceId,
-        sha256: image?.sha256 ?? null,
+        sha256: image.sha256,
       },
     },
     refusal: (decision) => `Logo change is not authorized: ${decision}`,
     run: async () => {
-      if (image === null) {
-        const removed = await removeLogo(store);
-        if (!removed.ok) throw logoRefusal(removed.error.code);
-        return {
-          receiptId: `logo_removed_${subject.kind === "organisation" ? "organisation" : subject.workspaceId}`,
-          result: removed.value.removed
-            ? "The logo is gone. Its tile shows its colour and initials again."
-            : "There was no logo. The tile already shows its colour and initials.",
-        };
-      }
       const stored = await setLogo({ ...store, image });
       if (!stored.ok) throw logoRefusal(stored.error.code);
       return {

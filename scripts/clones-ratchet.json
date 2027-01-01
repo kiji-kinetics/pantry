@@ -1,5 +1,5 @@
 {
-  "total": {"copies":459,"lines":7353},
+  "total": {"copies":453,"lines":7236},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -28,7 +28,6 @@
     "areas/commerce/server/cafe-menu-action.ts = areas/commerce/server/menu-price-action.ts": {"copies":1,"lines":15},
     "areas/commerce/server/control/commerce-graph.ts = areas/commerce/server/control/routes/commerce/graph.ts": {"copies":1,"lines":15},
     "areas/commerce/server/control/routes/commerce/catalog.ts = areas/commerce/server/control/routes/commerce/catalog.ts": {"copies":1,"lines":18},
-    "areas/commerce/server/control/routes/commerce/catalog.ts = areas/organisation/server/control/routes/onboarding.ts": {"copies":3,"lines":60},
     "areas/commerce/server/control/routes/commerce/graph.ts = areas/commerce/server/control/routes/commerce/graph.ts": {"copies":5,"lines":110},
     "areas/commerce/server/control/routes/failed-payments.ts = areas/commerce/server/control/routes/payments.ts": {"copies":1,"lines":14},
     "areas/commerce/server/control/routes/product-photos.ts = areas/commerce/server/control/routes/product-photos.ts": {"copies":2,"lines":32},
@@ -105,7 +104,6 @@
     "areas/kitchen/ui/features/workflow-simulator/spatial/floor-plan-materials.ts = areas/kitchen/ui/features/workflow-simulator/spatial/floor-plan-materials.ts": {"copies":21,"lines":221},
     "areas/kitchen/ui/features/workflow-simulator/spatial/morning-shift-cobots.ts = areas/kitchen/ui/features/workflow-simulator/spatial/morning-shift-cobots.ts": {"copies":1,"lines":21},
     "areas/kitchen/ui/features/workflow-simulator/spatial/physics-factory-scene.ts = areas/kitchen/ui/features/workflow-simulator/spatial/physics-factory-scene.ts": {"copies":3,"lines":32},
-    "areas/organisation/server/control/routes/onboarding.ts = areas/organisation/server/control/routes/onboarding.ts": {"copies":3,"lines":57},
     "areas/organisation/server/control/routes/operators.ts = areas/organisation/server/control/routes/operators.ts": {"copies":3,"lines":50},
     "areas/organisation/server/data/activation.ts = areas/organisation/server/data/activation.ts": {"copies":1,"lines":19},
     "areas/organisation/server/data/onboarding-reconciliation.ts = areas/organisation/server/data/onboarding-reconciliation.ts": {"copies":1,"lines":28},

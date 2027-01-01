@@ -1,16 +1,8 @@
 import { stripeBillingConfig } from "@kiji-kinetics/area-billing-contract/server/stripe-account";
-import {
-  isAiCurrency,
-  type AiCurrency,
-} from "@kiji-kinetics/control-api/portal/ai-balance";
-import {
-  isCreditPackId,
-  isPaidPlanId,
-  type BillingPurchase,
-} from "@kiji-kinetics/control-api/portal/billing";
+import type { AiCurrency } from "@kiji-kinetics/control-api/portal/ai-balance";
+import type { BillingPurchase } from "@kiji-kinetics/control-api/portal/billing";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import { isRecord } from "@kiji-kinetics/std";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   readBillingAccount,
@@ -32,49 +24,52 @@ import {
 } from "./billing-error";
 import { createPurchaseCheckout, readPlanPrice } from "./stripe-client";
 
-export function parseBillingPurchase(raw: unknown): BillingPurchase | null {
-  if (!isRecord(raw) || !isAiCurrency(raw.currency)) return null;
-  const { currency } = raw;
-  if (raw.kind === "plan" && isPaidPlanId(raw.planId))
-    return { kind: "plan", planId: raw.planId, currency };
-  if (raw.kind === "credits" && isCreditPackId(raw.packId))
-    return { kind: "credits", packId: raw.packId, currency };
-  return null;
-}
+type PurchaseInput = Readonly<{
+  env: ShopWalletEnv;
+  scope: OrganisationExecutionScope;
+  purchase: BillingPurchase;
+  now: number;
+}>;
 
-export async function startBillingPurchase(
-  input: Readonly<{
-    env: ShopWalletEnv;
-    scope: OrganisationExecutionScope;
-    purchase: BillingPurchase;
-    userId: UserId;
-    returnUrl: string;
-    now: number;
-  }>,
-): Promise<Result<Readonly<{ url: string }>, BillingSetupError>> {
-  const { env, scope, purchase, now } = input;
+export async function purchaseStop({
+  env,
+  scope,
+  purchase,
+  now,
+}: PurchaseInput): Promise<BillingSetupError["code"] | null> {
   const { database: db, organisationId } = scope;
-  const config = stripeBillingConfig(env);
-  if (config === null || salesStart(env, now) === null)
-    return billingFailure("billing_closed");
+  if (stripeBillingConfig(env) === null || salesStart(env, now) === null)
+    return "billing_closed";
   const wallet = await readShopWallet(env, scope, now);
-  if (!wallet.ok) return billingFailure("billing_provider_unavailable");
-  if (wallet.value === null) return billingFailure("billing_closed");
+  if (!wallet.ok) return "billing_provider_unavailable";
+  if (wallet.value === null) return "billing_closed";
   const fixed = fixedCurrency(
     wallet.value,
     await readBillingAccount(db, organisationId),
   );
   if (fixed !== null && fixed !== purchase.currency)
-    return billingFailure("billing_currency_fixed");
-  if (purchase.kind === "plan") {
-    const plan = await readPlanSubscription(db, organisationId);
-    if (plan !== null && plan.paymentState !== "canceled")
-      return billingFailure("billing_plan_active");
-  }
+    return "billing_currency_fixed";
+  if (purchase.kind !== "plan") return null;
+  const plan = await readPlanSubscription(db, organisationId);
+  return plan !== null && plan.paymentState !== "canceled"
+    ? "billing_plan_active"
+    : null;
+}
+
+export async function startBillingPurchase(
+  input: PurchaseInput & Readonly<{ userId: UserId; returnUrl: string }>,
+): Promise<Result<Readonly<{ url: string }>, BillingSetupError>> {
+  const { database: db, organisationId } = input.scope;
+  const config = stripeBillingConfig(input.env);
+  if (config === null) return billingFailure("billing_closed");
   const call = { config };
-  const account = await ensureBillingAccount(call, { db, organisationId, now });
+  const account = await ensureBillingAccount(call, {
+    db,
+    organisationId,
+    now: input.now,
+  });
   if (!account.ok) return account;
-  const order = await orderOf(call, purchase, input.userId);
+  const order = await orderOf(call, input.purchase, input.userId);
   if (!order.ok) return providerFailure(order.error);
   const checkout = await createPurchaseCheckout(call, {
     organisationId,

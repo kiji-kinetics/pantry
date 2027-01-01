@@ -22,6 +22,7 @@ import {
 } from "@kiji-kinetics/tenancy/data/control-plane";
 import { assertNever } from "@kiji-kinetics/std";
 import { Type } from "typebox";
+import { SHOP_STATE } from "./organisation-step";
 
 const PERSON_ID = Type.String({ pattern: "^person_[A-Za-z0-9_-]{1,120}$" });
 const ROLE = oneOf(["owner", "admin", "operator", "viewer"] as const);
@@ -64,13 +65,7 @@ const REFUSALS = {
       ja: "オーナーの変更と追加は、オーナーだけができます。変更していません。",
     },
   },
-  shop_state: {
-    status: 409,
-    words: {
-      en: "The shop is archived, or its start is not finished. Nothing changed.",
-      ja: "店舗がアーカイブ済み、または開始処理中です。変更していません。",
-    },
-  },
+  shop_state: SHOP_STATE,
 } as const satisfies Readonly<Record<string, OperationRefusal>>;
 
 type Refusal = keyof typeof REFUSALS;

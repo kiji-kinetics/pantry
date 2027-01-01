@@ -19,7 +19,6 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { integrationsMessages } from "./integrations-messages";
 import { integrationsRouteMessages } from "./settings-messages";
 import type {
-  CapabilityProfile,
   ControlRole,
   IntegrationAccount,
   IntegrationLifecycle,
@@ -31,7 +30,6 @@ import type {
   PendingProviderAuthorization,
   SettingsMutationFeedback,
   SetupFeedback,
-  SetupFormDefaults,
 } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 
 const MESSAGES = defineMessages({
@@ -360,18 +358,6 @@ export function isInvitationMutation(
   return mutationBlocked(mutations, { kind: "invitation", invitationId });
 }
 
-export function readCapabilityProfile(
-  raw: FormDataEntryValue | null,
-): CapabilityProfile | null {
-  return typeof raw === "string" && isCapabilityProfile(raw) ? raw : null;
-}
-
-export function readCuePresetId(
-  raw: FormDataEntryValue | null,
-): SetupFormDefaults["cuePresetId"] | null {
-  return typeof raw === "string" && isCuePresetId(raw) ? raw : null;
-}
-
 export function readControlRole(raw: string): ControlRole | null {
   return isControlRole(raw) ? raw : null;
 }
@@ -380,18 +366,6 @@ export function readAssignableControlRole(
   raw: FormDataEntryValue | null,
 ): Exclude<ControlRole, "owner"> | null {
   return typeof raw === "string" && isAssignableControlRole(raw) ? raw : null;
-}
-
-function isCapabilityProfile(raw: string): raw is CapabilityProfile {
-  return raw === "read_and_propose" || raw === "approved_provider_writes";
-}
-
-function isCuePresetId(raw: string): raw is SetupFormDefaults["cuePresetId"] {
-  return (
-    raw === "observe_commerce" ||
-    raw === "commerce_operator" ||
-    raw === "proactive_triage"
-  );
 }
 
 function isControlRole(raw: string): raw is ControlRole {
@@ -406,8 +380,8 @@ function isAssignableControlRole(
   return raw === "admin" || raw === "operator" || raw === "viewer";
 }
 
-type SetupSelectionResult =
-  | { readonly ok: true; readonly value: SetupSelection }
+type SetupChannelResult =
+  | { readonly ok: true; readonly value: SetupSelection["cueTarget"] }
   | {
       readonly ok: false;
       readonly error: {
@@ -416,11 +390,7 @@ type SetupSelectionResult =
       };
     };
 
-export function buildSetupSelection(
-  form: FormData,
-  capabilityProfile: CapabilityProfile,
-  cuePresetId: SetupFormDefaults["cuePresetId"],
-): SetupSelectionResult {
+export function readSetupChannel(form: FormData): SetupChannelResult {
   const workspaceId = form.get("workspaceId");
   const channelId = form.get("channelId");
   if (typeof workspaceId !== "string" || workspaceId.trim().length === 0) {
@@ -444,13 +414,8 @@ export function buildSetupSelection(
   return {
     ok: true,
     value: {
-      policyTemplateId: "commerce_operator",
-      capabilityProfile,
-      cuePresetId,
-      cueTarget: {
-        workspaceId: workspaceId.trim(),
-        channelId: channelId.trim(),
-      },
+      workspaceId: workspaceId.trim(),
+      channelId: channelId.trim(),
     },
   };
 }

@@ -6,7 +6,7 @@ import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-p
 import { commerceHeaders } from "./commerce-support";
 import { network } from "./network";
 import { fixtureDatabase } from "./organisation-database";
-import { lifecycleCommand } from "./organisation-fixture";
+import { operateSignedIn } from "./passkey-support";
 import {
   ORGANISATION_ID,
   ROOT_TS,
@@ -40,8 +40,13 @@ async function archiveJourney(context: TestContext): Promise<void> {
   await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(1);
   expect(model.requests).toBe(1);
 
-  const archived = await lifecycleCommand(ORGANISATION_ID, ownerSession, "archive");
-  expect(archived.status, await archived.clone().text()).toBe(200);
+  const archived = await operateSignedIn(
+    ORGANISATION_ID,
+    { session: ownerSession },
+    "organisation.archive",
+    {},
+  );
+  expect(archived.status, JSON.stringify(archived.body)).toBe(200);
 
   const during = await mention("EvArchive_DURING", "1787500300.000001");
   expect(during.status).toBe(200);
@@ -50,8 +55,13 @@ async function archiveJourney(context: TestContext): Promise<void> {
   expect(archivedRead.status).toBe(200);
   expect(archivedRead.text).toContain('"archived"');
 
-  const restored = await lifecycleCommand(ORGANISATION_ID, ownerSession, "restore");
-  expect(restored.status, await restored.clone().text()).toBe(200);
+  const restored = await operateSignedIn(
+    ORGANISATION_ID,
+    { session: ownerSession },
+    "organisation.restore",
+    {},
+  );
+  expect(restored.status, JSON.stringify(restored.body)).toBe(200);
   const restoredRead = await readOrganisation(ownerSession);
   expect(restoredRead.status).toBe(200);
   const lifecycle = await fixtureDatabase()

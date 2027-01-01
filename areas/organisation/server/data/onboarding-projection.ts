@@ -1123,12 +1123,12 @@ function actionRoute(
     case "connect_commerce":
       return `/portal/${organisationId}/integrations`;
     case "save_operating_profile":
-      return `/v1/control/organisations/${organisationId}/setup`;
+      return `/v1/control/organisations/${organisationId}/operations/organisation_setup.save`;
     case "activate_organisation":
     case "retry_activation":
-      return `/v1/control/organisations/${organisationId}/activate`;
+      return `/v1/control/organisations/${organisationId}/operations/organisation.activate`;
     case "restore_organisation":
-      return `/v1/control/organisations/${organisationId}/restore`;
+      return `/v1/control/organisations/${organisationId}/operations/organisation.restore`;
     case "onboarding_complete":
       return `/v1/control/organisations/${organisationId}`;
     default:
