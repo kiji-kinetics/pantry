@@ -50,6 +50,8 @@ CREATE TABLE operation_decision_next (
   ),
   -- The strong sign-in of a level 4 step: who proved it, and for which card.
   sign_in_json TEXT CHECK (sign_in_json IS NULL OR json_valid(sign_in_json)),
+  -- The shared screen that answered. Null: a person on their own device.
+  decided_screen_id TEXT,
   created_at INTEGER NOT NULL CHECK (created_at >= 0),
   expires_at INTEGER NOT NULL CHECK (expires_at > created_at),
   decided_at INTEGER CHECK (decided_at IS NULL OR decided_at >= created_at),
@@ -69,7 +71,7 @@ INSERT INTO operation_decision_next (
   input_digest, facts_json, digest, level,
   reason, requested_by_person_id, flow_json, asker_person_id,
   role, case_id, activity_id, state,
-  refusal_code, decided_by_user_id, decided_factor, sign_in_json,
+  refusal_code, decided_by_user_id, decided_factor, sign_in_json, decided_screen_id,
   created_at, expires_at, decided_at
 )
 SELECT
@@ -77,7 +79,7 @@ SELECT
   input_digest, facts_json, digest, level,
   reason, requested_by_person_id, flow_json, asker_person_id,
   role, case_id, activity_id, state,
-  refusal_code, decided_by_user_id, decided_factor, sign_in_json,
+  refusal_code, decided_by_user_id, decided_factor, sign_in_json, decided_screen_id,
   created_at, expires_at, decided_at
   FROM operation_decision;
 DROP TABLE operation_decision;

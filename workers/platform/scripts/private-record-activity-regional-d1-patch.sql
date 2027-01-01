@@ -17,6 +17,10 @@ CREATE TABLE activity_next (
   caller TEXT NOT NULL CHECK (caller IN ('page', 'voice', 'agent', 'workflow')),
   -- The person who acts, or for whom the agent acts.
   person_id TEXT CHECK (person_id IS NULL OR length(person_id) BETWEEN 1 AND 200),
+  -- The name of the shared screen that acted. The person is the one who paired it.
+  screen_name TEXT CHECK (
+    screen_name IS NULL OR length(screen_name) BETWEEN 1 AND 80
+  ),
   reader_key TEXT NOT NULL CHECK (length(reader_key) BETWEEN 1 AND 600),
   -- The lowest role that may read the line. Null: only the reader of the key.
   read_role TEXT CHECK (
@@ -57,14 +61,14 @@ CREATE TABLE activity_next (
   CHECK (operation IS NOT NULL OR read_role IS NULL)
 ) STRICT;
 INSERT INTO activity_next (
-  organisation_id, activity_id, caller, person_id, reader_key,
+  organisation_id, activity_id, caller, person_id, screen_name, reader_key,
   read_role, operation, tool, effect, subject_type,
   subject_id, case_id, session_id, turn_id, call_id,
   execution_id, status, ref_kind, ref_id, started_at,
   settled_at
 )
 SELECT
-  organisation_id, activity_id, caller, person_id, reader_key,
+  organisation_id, activity_id, caller, person_id, screen_name, reader_key,
   read_role, operation, tool, effect, subject_type,
   subject_id, case_id, session_id, turn_id, call_id,
   execution_id, status, ref_kind, ref_id, started_at,
