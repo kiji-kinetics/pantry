@@ -20,6 +20,7 @@ const DIALOG_EXITS = new WeakMap<HTMLDialogElement, () => void>();
 const EXIT_LIMIT_MS = 400;
 const DIALOG_SIZES = new WeakMap<HTMLDialogElement, DialogSize>();
 const OPEN_MODALS: HTMLDialogElement[] = [];
+const BACKDROP_PRESSES = new WeakSet<HTMLDialogElement>();
 
 export function DialogHeading(
   props: Readonly<{ id: string; title: string; close: () => void }>,
@@ -282,9 +283,25 @@ export function cancelDialog(
   close();
 }
 
-export function isBackdropClick(
-  event: React.MouseEvent<HTMLDialogElement>,
-): boolean {
+export function backdropDismiss(
+  close: () => void,
+): Required<
+  Pick<React.DOMAttributes<HTMLDialogElement>, "onPointerDown" | "onClick">
+> {
+  return {
+    onPointerDown: (event) => {
+      if (isBackdropClick(event)) BACKDROP_PRESSES.add(event.currentTarget);
+      else BACKDROP_PRESSES.delete(event.currentTarget);
+    },
+    onClick: (event) => {
+      const startedOnBackdrop = BACKDROP_PRESSES.delete(event.currentTarget);
+      if (event.detail > 0 && !startedOnBackdrop) return;
+      if (isBackdropClick(event)) close();
+    },
+  };
+}
+
+function isBackdropClick(event: React.MouseEvent<HTMLDialogElement>): boolean {
   if (event.target !== event.currentTarget) return false;
   const bounds = event.currentTarget.getBoundingClientRect();
   return (

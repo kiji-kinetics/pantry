@@ -629,7 +629,7 @@ export const COSTS_MESSAGES = defineMessages({
       syncTitle: "Sync Costs & margins with Google Sheets",
       button: "Sheets",
       linkedDescription:
-        "Push the saved model to your Sheet, or pull its edits into the draft.",
+        "Exporting replaces the linked tabs. Pull edits into the draft first to keep them.",
       unlinkedDescription:
         "Model your costs in a Google Sheet and sync the changes both ways.",
       connectDrive: "Connect Google Drive to create or link a Google Sheet.",
@@ -640,17 +640,17 @@ export const COSTS_MESSAGES = defineMessages({
       syncing: "Syncing…",
       push: "Push to Sheet",
       pull: "Pull to draft",
-      pushOnSave: "Push on Save changes",
+      pushOnSave: "Overwrite tabs on each save",
       unlink: "Unlink Sheet",
       driveAccount: (email: string) => `Google Drive: ${email}`,
       creating: "Creating the Sheet…",
-      create: "Create a Google Sheet",
+      create: "Create a Sheet and sync on save",
       orLink: "or link a Sheet that you have",
       paste: "Paste a Google Sheets URL or ID",
       pasteCell: "Google Sheets URL or spreadsheet ID",
-      pushNow: "Push the saved model now",
+      pushNow: "Overwrite the tabs now",
       link: "Link Sheet",
-      askOperator: "Ask an operator or an admin to link a Google Sheet.",
+      askAdmin: "Ask an admin or owner to link a Google Sheet.",
       notice: {
         created: "Created and linked a Google Sheet with live formulas.",
         linkedPushed: "Linked the Google Sheet and pushed the saved model.",
@@ -1235,7 +1235,7 @@ export const COSTS_MESSAGES = defineMessages({
       syncTitle: "原価と利益率を Google スプレッドシートと同期",
       button: "シート",
       linkedDescription:
-        "保存済みのモデルをシートに送るか、シートの編集を下書きに取り込みます。",
+        "送信するとリンク先のタブを上書きします。編集を残すには先に下書きに取り込んでください。",
       unlinkedDescription:
         "Google スプレッドシートで原価を計算し、変更を双方向で同期します。",
       connectDrive:
@@ -1247,18 +1247,18 @@ export const COSTS_MESSAGES = defineMessages({
       syncing: "同期中…",
       push: "シートに送る",
       pull: "下書きに取り込む",
-      pushOnSave: "変更の保存時にシートにも送る",
+      pushOnSave: "保存のたびにタブを上書き",
       unlink: "シートの接続を解除",
       driveAccount: (email) => `Google ドライブ: ${email}`,
       creating: "シートを作成中…",
-      create: "Google スプレッドシートを作成",
+      create: "シートを作成して保存時に同期",
       orLink: "または、お持ちのシートを接続",
       paste: "Google スプレッドシートの URL または ID を貼り付け",
       pasteCell: "Google スプレッドシートの URL またはスプレッドシート ID",
-      pushNow: "保存済みのモデルを今すぐ送る",
+      pushNow: "今すぐタブを上書きする",
       link: "シートを接続",
-      askOperator:
-        "Google スプレッドシートの接続は、オペレーターか管理者に依頼してください。",
+      askAdmin:
+        "Google スプレッドシートの接続は、管理者かオーナーに依頼してください。",
       notice: {
         created: "数式付きの Google スプレッドシートを作成して接続しました。",
         linkedPushed:

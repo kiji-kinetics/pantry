@@ -27,6 +27,7 @@ import {
   waitingOperations,
 } from "./operation-support";
 import {
+  createProject,
   createSharedProject,
   press,
   refusalOf,
@@ -390,6 +391,93 @@ it(
       settings,
       ownersActivity: lines,
       adminsActivity: others,
+    });
+  },
+);
+
+it(
+  "makes one change of two equal presses at the same moment, and both get the true answer",
+  { timeout: 120_000 },
+  async (): Promise<void> => {
+    const {
+      author: owner,
+      reviewer: admin,
+      route,
+    } = await installMemoryFixture();
+    const plan = newConversationId();
+    const draft = newConversationId();
+    for (const id of [plan, draft]) await createConversation(owner, id, route);
+    const projectId = await createProject(owner, { name: "Spring team" });
+    const answers: Record<string, unknown> = {};
+    const twice = async (operation: string, input: object) => {
+      const both = await Promise.all([
+        press(owner, operation, input),
+        press(owner, operation, input),
+      ]);
+      answers[operation] = both;
+      return both;
+    };
+    const oneChange = async (operation: string, input: object) => {
+      const both = await twice(operation, input);
+      expect(
+        both.map(({ changed }) => changed).sort(),
+        `${operation}: ${JSON.stringify(both)}`,
+      ).toEqual([false, true]);
+    };
+
+    await oneChange("chat.rename", {
+      chatId: plan,
+      title: PLAN,
+      from: await titleOf(owner, plan),
+    });
+    await oneChange("chat.move", { chatId: plan, projectId, before: null });
+    await oneChange("project.edit", {
+      projectId,
+      revision: 1,
+      name: "Spring menu",
+      brief: null,
+      references: null,
+    });
+
+    const people = [{ personId: admin.personId, role: "editor" }];
+    const shared = { projectId, members: people.length };
+    expect(
+      await twice("project.share", { projectId, members: people }),
+    ).toEqual([shared, shared]);
+    expect(
+      await refusalOf(owner, "project.share", { projectId, members: [] }),
+    ).toBe("project_shared_already");
+    const roles = await twice("project_member.set", {
+      projectId,
+      personId: admin.personId,
+      role: "viewer",
+    });
+    expect(roles.map(({ before }) => before).sort()).toEqual([
+      "editor",
+      "viewer",
+    ]);
+    await oneChange("chat.share", {
+      chatId: plan,
+      projectId,
+      readersRevision: null,
+    });
+    await oneChange("project.set_default", { projectId });
+
+    await Promise.all([
+      press(owner, "chat.rename", {
+        chatId: draft,
+        title: TITLE,
+        from: await titleOf(owner, draft),
+      }),
+      press(owner, "chat.set_archived", { chatId: draft, archived: true }),
+    ]);
+    expect(await titleOf(owner, draft)).toBe(TITLE);
+    await twice("chat.delete", { chatId: draft });
+    expect(await seen(owner, draft)).toBe(404);
+
+    await writeArtifact("plan-200/equal-presses.json", {
+      answers,
+      project: await view(owner, "project.read", { projectId }),
     });
   },
 );

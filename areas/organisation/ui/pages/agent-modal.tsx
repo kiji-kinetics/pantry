@@ -1,10 +1,10 @@
 import React from "react";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import {
+  backdropDismiss,
   cancelDialog,
   closeDialogNow,
   closeDialogThen,
-  isBackdropClick,
   showDialog,
 } from "@kiji-kinetics/ui/dialog";
 import { useMessages } from "@kiji-kinetics/ui/language";
@@ -30,7 +30,7 @@ export function AgentModal(props: {
       }
       aria-label={props.title}
       onCancel={cancelDialog.bind(null, close)}
-      onClick={closeAgentModalFromBackdrop.bind(null, close)}
+      {...backdropDismiss(close)}
       ref={dialog}
     >
       <div className="agent-modal-panel">
@@ -62,13 +62,6 @@ function openAgentModal(
   if (element === null) return;
   showDialog(element);
   return closeDialogNow.bind(null, element, undefined);
-}
-
-function closeAgentModalFromBackdrop(
-  close: () => void,
-  event: React.MouseEvent<HTMLDialogElement>,
-): void {
-  if (isBackdropClick(event)) close();
 }
 
 function CloseIcon(): React.ReactNode {

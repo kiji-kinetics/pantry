@@ -36,6 +36,7 @@ import {
 import { createPortal } from "react-dom";
 
 import {
+  backdropDismiss,
   cancelDialog,
   DialogHeading,
   syncDialog,
@@ -389,6 +390,7 @@ export function VoiceDialog(
       className="voice-dialog"
       aria-labelledby={titleId}
       onCancel={cancelDialog.bind(null, close)}
+      {...backdropDismiss(close)}
     >
       {view === "shop_mac" ? (
         <ShopMacView

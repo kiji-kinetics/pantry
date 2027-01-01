@@ -349,7 +349,12 @@ function MainAction(
         variant={unknown ? "secondary" : "primary"}
         label={resume.label}
         question={resume.question(device.name)}
-        consequence={resume.consequence}
+        consequence={
+          device.readiness.kind === "blocked" &&
+          device.readiness.reason !== "paused"
+            ? resume.consequence + " " + kitchenAnswer(device)
+            : resume.consequence
+        }
         confirmLabel={resume.confirm}
         busy={tools.busy}
         onConfirm={() => {

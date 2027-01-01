@@ -1,6 +1,5 @@
 export { marketIndicatorsSearch } from "./costs";
 export { PASTRY_BENCH_VIEW_TOOLS } from "./pastry-bench";
-export { productionPlanRead } from "./production-plan";
 export { recipeWorkflowProposal, recipeWorkflowRead } from "./recipe-workflow";
 export { savedBakeryRunRead } from "./saved-runs";
 export { supplierRead } from "./suppliers";

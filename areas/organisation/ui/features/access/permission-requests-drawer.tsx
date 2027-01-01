@@ -11,6 +11,7 @@ import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/acc
 import { PermissionRequestRows } from "./permission-request-queue";
 import { roleName } from "@kiji-kinetics/control-api/texts/role-names";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { backdropDismiss } from "@kiji-kinetics/ui/dialog";
 import { useLanguage } from "@kiji-kinetics/ui/language";
 import { ACCESS_MESSAGES } from "./access-messages";
 import "./permission-requests-drawer.css";
@@ -44,9 +45,7 @@ export default function PermissionRequestsDrawer(
         className="permission-requests-drawer"
         data-own-motion=""
         aria-labelledby={headingId}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) props.onClose();
-        }}
+        {...backdropDismiss(props.onClose)}
         onCancel={(event) => {
           event.preventDefault();
           props.onClose();

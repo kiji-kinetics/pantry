@@ -26,7 +26,7 @@ import {
   type OperationRun,
   type Words,
 } from "@kiji-kinetics/operations/operation";
-import { orNull } from "@kiji-kinetics/operations/read";
+import { plannedQuantities } from "./production-plan";
 import { isPlanQuantity } from "@kiji-kinetics/production-plan-crdt";
 import { sha256Hex } from "@kiji-kinetics/std";
 import { Type, type Static } from "typebox";
@@ -35,7 +35,6 @@ import { quantityText, textWithUnit } from "../quantity-text";
 import { PRODUCTION_LIST, itemName, openDesk, type Desk } from "./requests";
 import { RECORD_ID } from "./stock-parts";
 
-const MAX_FACT_LINES = 8;
 const STEP_ATTEMPTS = 3;
 
 const lineSchema = Type.Object(
@@ -80,7 +79,7 @@ const inputSchema = Type.Object(
           quantity: Type.String({
             pattern: "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,6})?$",
           }),
-          requestRevision: orNull(Type.Integer({ minimum: 1 })),
+          requestRevision: Type.Integer({ minimum: 1 }),
         },
         { additionalProperties: false },
       ),
@@ -95,7 +94,6 @@ type PlanLine = AcceptInput["lines"][number];
 
 const LABELS = {
   accepted: { en: "Accepted quantity", ja: "受付数量" },
-  more: { en: "More requests", ja: "ほかの依頼" },
   gone: { en: "Requests that no longer wait", ja: "受付待ちでない依頼" },
 } as const satisfies Readonly<Record<string, Words>>;
 
@@ -262,11 +260,7 @@ async function acceptLine(
   if (fields.status !== "requested")
     return end("refused", "request_changed", false);
   const asPlanned = sameQuantity(planned, fields.quantity);
-  if (
-    !asPlanned &&
-    line.requestRevision !== null &&
-    line.requestRevision !== current.revision
-  )
+  if (line.requestRevision !== current.revision)
     return end("refused", "request_changed", false);
   let first = current;
   let revised = false;
@@ -338,7 +332,7 @@ export const productionPlanAccept = defineOperation({
   title: { en: "Accept the production plan", ja: "製造計画を受け付ける" },
   description:
     "Accept production requests of one location with their planned quantities, as Accept plan does on the Production requests page. " +
-    `Give locationId and lines, a list of 1 to ${String(PRODUCTION_PLAN_ACCEPT_LIMIT)}: each has a requestId and its quantity from production_plan_read, and requestRevision null. A request is in the list one time. A request that counts pieces takes a whole number. ` +
+    `Give locationId and lines, a list of 1 to ${String(PRODUCTION_PLAN_ACCEPT_LIMIT)}: each has the requestId and requestRevision from production_plan_read. Set quantity to plannedQuantity if present, otherwise requestedQuantity. Never guess a revision or accept a truncated plan as complete. A request is in the list one time. A request that counts pieces takes a whole number. ` +
     "Each request gets its quantity and the status accepted: the kitchen then plans its day from it. No step takes an acceptance back. It bakes nothing and changes no stock. " +
     "The result has one line for each request: accepted, refused with a reason (request_missing, request_changed, quantity_invalid), or not_reached when Commerce gave no answer. Tell the person each request that is not accepted.",
   input: inputSchema,
@@ -351,7 +345,7 @@ export const productionPlanAccept = defineOperation({
   refusals: REFUSALS,
   subject: ({ locationId }) => ({ type: "production_plan", id: locationId }),
   authority: {
-    capability: CAPABILITY_KEYS.commerceStockRequestChange,
+    capability: CAPABILITY_KEYS.commerceProductionRequestAdvance,
     role: "operator",
     readRole: "viewer",
   },
@@ -384,24 +378,27 @@ export const productionPlanAccept = defineOperation({
         : [];
     });
     if (waiting.length === 0) return refused("plan_nothing_waits");
-    const facts: OperationFact[] = waiting
-      .slice(0, MAX_FACT_LINES)
-      .map(({ line, entry, fields }) => {
-        const name = `${itemName(desk, entry.itemId)} (${fields.neededBy.slice(0, 10)})`;
-        const { unit } = fields.quantity;
-        return {
-          label: LABELS.accepted,
-          before: `${name} · ${textWithUnit(quantityText(fields.quantity), unit)}`,
-          after: `${name} · ${textWithUnit(line.quantity, unit)}`,
-          written: true,
-        };
-      });
-    if (waiting.length > MAX_FACT_LINES)
-      facts.push({
-        label: LABELS.more,
-        before: null,
-        after: String(waiting.length - MAX_FACT_LINES),
-      });
+    const planned = await plannedQuantities(context, locationId);
+    const facts: OperationFact[] = waiting.map(({ line, entry, fields }) => {
+      const name = `${itemName(desk, entry.itemId)} (${fields.neededBy.slice(0, 10)})`;
+      const { unit } = fields.quantity;
+      const requested = quantityText(fields.quantity);
+      const draft = planned.get(line.requestId) ?? requested;
+      const before = textWithUnit(requested, unit);
+      const current = textWithUnit(draft, unit);
+      return {
+        label: LABELS.accepted,
+        before:
+          draft === requested
+            ? `${name} · ${before}`
+            : {
+                en: `${name} · ${before} requested · ${current} planned`,
+                ja: `${name} · 依頼 ${before} · 計画 ${current}`,
+              },
+        after: `${name} · ${textWithUnit(line.quantity, unit)}`,
+        written: true,
+      };
+    });
     if (waiting.length < lines.length)
       facts.push({
         label: LABELS.gone,

@@ -311,7 +311,14 @@ async function eraseAdmittedChat(
         .bind(organisationId, ...placementBindings(execution)),
       ...prepareErasedChatRemains(execution, conversationId, erased.value),
     ]);
-    return settlement?.meta.changes === 1 && (removed?.meta.changes ?? 0) > 0
+    if (settlement?.meta.changes === 1 && (removed?.meta.changes ?? 0) > 0)
+      return { kind: "deleted", conversationId };
+    const receipt = await readDeletionReceipt(
+      db,
+      { organisationId, userId },
+      conversationId,
+    );
+    return receipt?.kind === "deleted"
       ? { kind: "deleted", conversationId }
       : { kind: "rejected", code: "chat_delete_conflict" };
   } catch {

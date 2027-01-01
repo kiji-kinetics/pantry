@@ -45,8 +45,11 @@ export function CostsGoogleSheetsPopover(props: Props): React.ReactNode {
   const [open, setOpen] = React.useState(false);
   const [running, setRunning] = React.useState(false);
   const [linkInput, setLinkInput] = React.useState("");
-  const [pushNow, setPushNow] = React.useState(true);
+  const [pushNow, setPushNow] = React.useState(false);
+  const [autoPushOnSave, setAutoPushOnSave] = React.useState(false);
 
+  const exportAccess = props.status?.exportAccess ?? "none";
+  const canManage = exportAccess === "manage";
   const driveConnected = props.status?.driveConnected === true;
   const link = props.status?.link ?? null;
   const busy = running || props.saving;
@@ -94,14 +97,18 @@ export function CostsGoogleSheetsPopover(props: Props): React.ReactNode {
 
         {!driveConnected ? (
           <div className="costs-sheets-connect-box">
-            <p className="costs-sheets-muted">{text.connectDrive}</p>
-            <ButtonLink
-              to={props.integrationsHref}
-              variant="primary"
-              onClick={() => setOpen(false)}
-            >
-              {text.openIntegrations}
-            </ButtonLink>
+            <p className="costs-sheets-muted">
+              {canManage ? text.connectDrive : text.askAdmin}
+            </p>
+            {canManage && (
+              <ButtonLink
+                to={props.integrationsHref}
+                variant="primary"
+                onClick={() => setOpen(false)}
+              >
+                {text.openIntegrations}
+              </ButtonLink>
+            )}
           </div>
         ) : link !== null ? (
           <div className="costs-sheets-body">
@@ -136,14 +143,16 @@ export function CostsGoogleSheetsPopover(props: Props): React.ReactNode {
             {props.canEdit && (
               <>
                 <div className="costs-sheets-action-row">
-                  <Button
-                    variant="primary"
-                    disabled={busy}
-                    onClick={() => run({ kind: "google_sheets_push" })}
-                  >
-                    <Upload size={13} aria-hidden="true" />
-                    {running ? text.syncing : text.push}
-                  </Button>
+                  {exportAccess !== "none" && (
+                    <Button
+                      variant="primary"
+                      disabled={busy}
+                      onClick={() => run({ kind: "google_sheets_push" })}
+                    >
+                      <Upload size={13} aria-hidden="true" />
+                      {running ? text.syncing : text.push}
+                    </Button>
+                  )}
                   <Button
                     disabled={busy}
                     onClick={() => run({ kind: "google_sheets_pull" })}
@@ -153,30 +162,37 @@ export function CostsGoogleSheetsPopover(props: Props): React.ReactNode {
                   </Button>
                 </div>
 
-                <label className="costs-pop-toggle-row">
-                  <span>{text.pushOnSave}</span>
-                  <Switch
-                    disabled={busy}
-                    aria-label={text.pushOnSave}
-                    checked={link.autoPushOnSave}
-                    onCheckedChange={(autoPushOnSave) =>
-                      run({ kind: "google_sheets_settings", autoPushOnSave })
-                    }
-                  />
-                </label>
+                {canManage && (
+                  <>
+                    <label className="costs-pop-toggle-row">
+                      <span>{text.pushOnSave}</span>
+                      <Switch
+                        disabled={busy}
+                        aria-label={text.pushOnSave}
+                        checked={link.autoPushOnSave}
+                        onCheckedChange={(autoPushOnSave) =>
+                          run({
+                            kind: "google_sheets_settings",
+                            autoPushOnSave,
+                          })
+                        }
+                      />
+                    </label>
 
-                <div className="costs-sheets-footer">
-                  <Button
-                    variant="danger"
-                    disabled={busy}
-                    onClick={() =>
-                      run({ kind: "google_sheets_settings", unlink: true })
-                    }
-                  >
-                    <Unlink size={12} aria-hidden="true" />
-                    {text.unlink}
-                  </Button>
-                </div>
+                    <div className="costs-sheets-footer">
+                      <Button
+                        variant="danger"
+                        disabled={busy}
+                        onClick={() =>
+                          run({ kind: "google_sheets_settings", unlink: true })
+                        }
+                      >
+                        <Unlink size={12} aria-hidden="true" />
+                        {text.unlink}
+                      </Button>
+                    </div>
+                  </>
+                )}
               </>
             )}
           </div>
@@ -187,7 +203,7 @@ export function CostsGoogleSheetsPopover(props: Props): React.ReactNode {
                 {text.driveAccount(props.status.driveAccountEmail)}
               </p>
             )}
-            {props.canEdit ? (
+            {canManage ? (
               <>
                 <Button
                   variant="primary"
@@ -223,6 +239,15 @@ export function CostsGoogleSheetsPopover(props: Props): React.ReactNode {
                       onCheckedChange={setPushNow}
                     />
                   </label>
+                  <label className="costs-pop-toggle-row">
+                    <span>{text.pushOnSave}</span>
+                    <Switch
+                      disabled={busy}
+                      aria-label={text.pushOnSave}
+                      checked={autoPushOnSave}
+                      onCheckedChange={setAutoPushOnSave}
+                    />
+                  </label>
                   <Button
                     disabled={busy || linkInput.trim().length === 0}
                     onClick={() => {
@@ -232,9 +257,11 @@ export function CostsGoogleSheetsPopover(props: Props): React.ReactNode {
                         kind: "google_sheets_link",
                         spreadsheetIdOrUrl,
                         pushNow,
-                        autoPushOnSave: true,
+                        autoPushOnSave,
                       });
                       setLinkInput("");
+                      setPushNow(false);
+                      setAutoPushOnSave(false);
                     }}
                   >
                     <Link2 size={13} aria-hidden="true" />
@@ -243,7 +270,7 @@ export function CostsGoogleSheetsPopover(props: Props): React.ReactNode {
                 </div>
               </>
             ) : (
-              <p className="costs-sheets-muted">{text.askOperator}</p>
+              <p className="costs-sheets-muted">{text.askAdmin}</p>
             )}
           </div>
         )}

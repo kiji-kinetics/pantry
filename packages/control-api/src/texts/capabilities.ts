@@ -133,8 +133,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
     "スタッフが「レシピ」のページで行うように、レシピを追加するか、新しいバージョンを保存します。以前の製造は、そのときのバージョンのままです。このページでこの操作ができる人だけが使えます。",
   "Save supplier pack prices and cost plan":
     "仕入れ先のパック価格と原価の計画を保存する",
-  "Save a stock item's supplier pack price, unit or 7-day bulk tier, or save fixed daily labor, rent and Mon-Sun product unit plans, as staff do on the Costs & margins page. Link or unlink the Google Sheet of that page, push the saved model to it, and pull the Sheet's edits into the draft. Choose a market price for a stock item. It moves no stock, changes no menu prices and pays nothing. Only for a person who may do this on the page.":
-    "スタッフが「原価と利益率」のページで行うように、在庫品目の仕入れ先のパック価格、単位、7日間のまとめ買い価格を保存するか、1日の固定の人件費、家賃、月曜から日曜の商品の数量の計画を保存します。そのページの Google スプレッドシートをリンクまたはリンク解除し、保存したモデルをそこに送り、スプレッドシートでの編集を下書きに取り込みます。在庫品目の市場価格も選びます。在庫は動かさず、メニューの価格は変えず、支払いもしません。このページでこの操作ができる人だけが使えます。",
+  "Save a stock item's supplier pack price, unit or 7-day bulk tier, or save fixed daily labor, rent and Mon-Sun product unit plans, as staff do on the Costs & margins page. Pull edits from the linked Google Sheet into the draft. Choose a market price for a stock item. It moves no stock, changes no menu prices and pays nothing. Only for a person who may do this on the page.":
+    "スタッフが「原価と利益率」のページで行うように、在庫品目の仕入れ先のパック価格、単位、7日間のまとめ買い価格を保存するか、1日の固定の人件費、家賃、月曜から日曜の商品の数量の計画を保存します。リンク済みの Google スプレッドシートでの編集を下書きに取り込みます。在庫品目の市場価格も選びます。在庫は動かさず、メニューの価格は変えず、支払いもしません。このページでこの操作ができる人だけが使えます。",
   "Add suppliers": "仕入れ先を追加する",
   "Add a supplier to the supplier directory, or set a supplier's invoice registration number (T-number), as staff do on the Suppliers page. It gives no bank details and pays nothing. Only for a person who may do this on the page.":
     "スタッフが「仕入れ先」のページで行うように、仕入れ先の一覧に仕入れ先を追加するか、仕入れ先の適格請求書発行事業者登録番号（T番号）を設定します。口座情報は渡さず、支払いもしません。このページでこの操作ができる人だけが使えます。",
@@ -143,14 +143,20 @@ export const CAPABILITY_TEXTS = defineServerTexts({
     "スタッフが「在庫」のページで行うように、入荷、数えた数量、廃棄・破損・修正による在庫の変更を記録します。依頼した人が、変更ごとにカードで確認します。お金は動きません。このページでこの操作ができる人だけが使えます。",
   "Accept, schedule and complete production requests":
     "製造依頼の受付・予定の登録・完了を記録する",
-  "Update one production request at a time. Accept and Schedule run immediately. In chat, the person who asked confirms completion. This does not change stock or give purchasing access.":
-    "製造依頼を1件ずつ更新します。受付と予定の登録はすぐに反映されます。チャットで完了を記録する場合は、依頼した本人が確認します。在庫は変わらず、仕入れの権限も付与されません。",
+  "Accept or schedule individual production requests immediately. In chat, review and confirm a whole plan or confirm completion. This does not change stock or give purchasing access.":
+    "個別の製造依頼の受付と予定の登録はすぐに反映されます。チャットでは計画全体の受付と完了の記録を本人が確認します。在庫は変わらず、仕入れの権限も付与されません。",
+  "Export costs to Google Sheets": "原価を Google スプレッドシートに送る",
+  "Replace the linked spreadsheet tabs with saved costs. Only admins and owners can choose the spreadsheet or change automatic exports. Operators need this grant on the page and in chat.":
+    "保存済みの原価でリンク先のシートを上書きします。リンク先と自動送信を変更できるのは管理者とオーナーのみです。オペレーターはページでもチャットでもこの権限が必要です。",
+  "Resume a paused device": "一時停止中のデバイスを再開する",
+  "Clear a pause after a person confirms the device. Restrictions and unresolved task results still block new work.":
+    "対象を人が確認してから一時停止を解除します。制限や結果未確認の作業がある場合、新しい作業は開始できません。",
   "Manage purchasing": "仕入れを管理する",
   "Record and update supplier orders, refresh the purchase list and maintain suppliers. An admin or owner with this grant can set up purchasing. This grant applies on the page and in chat. It does not send orders or authorize payments.":
     "仕入れ先への発注の記録と更新、発注リストの更新、仕入れ先の管理ができます。この権限を持つ管理者またはオーナーは、仕入れを設定できます。ページとチャットの両方に適用されます。注文の送信や支払いの承認はできません。",
-  "Request production and accept plans": "製造を依頼し、製造計画を受け付ける",
-  "Ask the kitchen to make a product, accept a production plan or set up production requests. This does not give purchasing access.":
-    "商品の製造をキッチンに依頼し、製造計画を受け付け、製造依頼を設定できます。仕入れの権限は付与されません。",
+  "Request production": "製造を依頼する",
+  "Ask the kitchen to make a product or set up production requests. This does not give purchasing access.":
+    "商品の製造をキッチンに依頼し、製造依頼を設定できます。仕入れの権限は付与されません。",
   "Read shop devices": "ショップのデバイスを読む",
   "Read the shop's gateways and kitchen devices: if each one can take the next task, its connection, its health and its current work.":
     "ショップのゲートウェイとキッチンのデバイスを読みます。それぞれが次のタスクを受けられるか、接続、状態、現在の作業がわかります。",
@@ -182,8 +188,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Stop new work on one kitchen device and ask its gateway to pause, as staff do on the Devices page. It is not an emergency stop. Only for a person who may do this on the page.":
     "スタッフが「デバイス」のページで行うように、キッチンのデバイス1台で新しい作業を止め、そのゲートウェイに一時停止を依頼します。非常停止ではありません。このページでこの操作ができる人だけが使えます。",
   "Change shop devices": "ショップのデバイスを変更する",
-  "Resume, restrict, rename, move, confirm or remove a gateway or a kitchen device, set the limits of a sensor, and change the alert times and the camera switch, as staff do on the Devices page. A person confirms each change on a card. It sends no motion command. Only for a person who may do this on the page.":
-    "スタッフが「デバイス」のページで行うように、ゲートウェイまたはキッチンのデバイスの再開、制限、名前の変更、移動、確認、削除を行い、センサーのしきい値を設定し、アラート時間とカメラの切り替えを変更します。変更ごとに人がカードで確認します。動作の指令は送りません。このページでこの操作ができる人だけが使えます。",
+  "Restrict, rename, move, confirm or remove a gateway or a kitchen device, set the limits of a sensor, and change the alert times and the camera switch, as staff do on the Devices page. A person confirms each change on a card. It sends no motion command. Only for a person who may do this on the page.":
+    "スタッフが「デバイス」のページで行うように、ゲートウェイまたはキッチンのデバイスの制限、名前の変更、移動、確認、削除を行い、センサーのしきい値を設定し、アラート時間とカメラの切り替えを変更します。変更ごとに人がカードで確認します。動作の指令は送りません。このページでこの操作ができる人だけが使えます。",
   "Ask a camera for a snapshot": "カメラにスナップショットを依頼する",
   "Ask one shop camera for one still image, as a person does on the Devices page. The person who asked confirms it on a card, and sees the image on the Devices page. The image never reaches a model. Only for a person who may see camera snapshots.":
     "人が「デバイス」のページで行うように、ショップのカメラ1台に静止画1枚を依頼します。依頼した人がカードで確認し、画像は「デバイス」のページで見ます。画像がモデルに渡ることはありません。カメラのスナップショットを見られる人だけが使えます。",
@@ -264,8 +270,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Let an approved bake start the oven and the cobots of a kitchen, or put the kitchen back in shadow mode. An admin or the owner confirms the start of devices with a passkey or a Google sign-in.":
     "承認した焼成でキッチンのオーブンと協働ロボットを動かす、またはキッチンをシャドーモードに戻します。デバイスを動かす変更は、管理者またはオーナーがパスキーまたはGoogleログインで確認します。",
   "Plan production in the shared plan": "共有の計画で製造を計画する",
-  "Read a location's shared production plan and change the planned quantities of its production requests. A person accepts the plan.":
-    "ある場所の共有の製造計画を読み、製造依頼の計画数量を変更します。計画を受け入れるのは人です。",
+  "Change quantities in the shared production draft. Accepting the plan requires production request access.":
+    "共有の製造計画の下書きで数量を変更します。計画の受付には製造依頼を進める権限が必要です。",
   "Move a workflow canvas object": "ワークフローのキャンバスの要素を動かす",
   "Change one existing workflow object's shared position within the canvas bounds.":
     "既存のワークフローの要素1つの共有の位置を、キャンバスの範囲内で変更します。",

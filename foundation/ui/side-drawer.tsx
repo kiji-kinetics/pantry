@@ -2,8 +2,8 @@ import React from "react";
 import { X } from "lucide-react";
 import { COMMON_MESSAGES } from "./common-messages";
 import {
+  backdropDismiss,
   cancelDialog,
-  isBackdropClick,
   useHeldWhileClosed,
   useSyncedDialog,
 } from "./dialog";
@@ -33,7 +33,6 @@ function ModalPanel(
 ): React.ReactNode {
   const ownRef = React.useRef<HTMLDialogElement>(null);
   const dialog = props.dialogRef ?? ownRef;
-  const backdropPress = React.useRef(false);
   const headingId = React.useId();
   const common = useMessages(COMMON_MESSAGES);
   const present = useSyncedDialog(dialog, props.open);
@@ -44,15 +43,7 @@ function ModalPanel(
       className={`${props.placement === "side" ? "side-drawer" : "center-dialog"} ${props.className ?? ""}`}
       data-own-motion={props.placement === "side" ? "" : undefined}
       aria-labelledby={headingId}
-      onPointerDown={(event) => {
-        backdropPress.current = isBackdropClick(event);
-      }}
-      onClick={(event) => {
-        const startedOnBackdrop = backdropPress.current;
-        backdropPress.current = false;
-        if (event.detail > 0 && !startedOnBackdrop) return;
-        if (isBackdropClick(event)) props.close();
-      }}
+      {...backdropDismiss(props.close)}
       onCancel={cancelDialog.bind(null, props.close)}
     >
       {present ? (

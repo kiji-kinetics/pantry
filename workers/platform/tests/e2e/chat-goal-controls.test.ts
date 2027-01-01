@@ -113,12 +113,20 @@ async function goalControlsJourney(context: TestContext): Promise<void> {
   expect(await change(session, "resume", { revision: 3 })).toMatchObject({
     outcome: { state: "active", changed: true },
   });
-  expect(
-    await change(session, "complete", {
-      revision: 4,
-      evidence: "Operator verified inventory",
-    }),
-  ).toMatchObject({ outcome: { state: "completed", changed: true } });
+  const complete = { revision: null, evidence: "Operator verified inventory" };
+  const both = await Promise.all([
+    change(session, "complete", complete),
+    change(session, "complete", complete),
+  ]);
+  expect(both).toEqual(
+    expect.arrayContaining(
+      [true, false].map((changed) =>
+        expect.objectContaining({
+          outcome: expect.objectContaining({ state: "completed", changed }),
+        }),
+      ),
+    ),
+  );
   expect(await change(session, "clear", { revision: 5 })).toMatchObject({
     outcome: { changed: true },
   });

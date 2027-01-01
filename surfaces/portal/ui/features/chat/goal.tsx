@@ -9,7 +9,11 @@ import {
 import { errorMessage } from "@kiji-kinetics/std";
 import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
-import { syncDialog, cancelDialog } from "@kiji-kinetics/ui/dialog";
+import {
+  backdropDismiss,
+  cancelDialog,
+  syncDialog,
+} from "@kiji-kinetics/ui/dialog";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
 import { changeChatGoal } from "./chat-changes";
@@ -617,9 +621,6 @@ export class ChatGoalControl extends React.Component<Props, State> {
       </div>
     );
   }
-  private closeFromBackdrop(event: React.MouseEvent<HTMLDialogElement>): void {
-    if (event.target === event.currentTarget) this.close();
-  }
   render(): React.ReactNode {
     const { view, error, open } = this.state;
     const goal = view === null ? null : presentGoal(view);
@@ -642,7 +643,7 @@ export class ChatGoalControl extends React.Component<Props, State> {
           className="chat-goal-drawer"
           data-own-motion=""
           aria-labelledby={this.heading}
-          onClick={this.closeFromBackdrop.bind(this)}
+          {...backdropDismiss(this.close.bind(this))}
           onCancel={cancelDialog.bind(null, this.close.bind(this))}
         >
           <header className="chat-goal-drawer-header">

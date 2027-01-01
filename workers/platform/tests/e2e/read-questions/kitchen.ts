@@ -143,6 +143,18 @@ export const KITCHEN_QUESTIONS = {
       "キッチンのタブレットはいつサインアウトしますか？",
     ],
   },
+  "production_plan.read": {
+    en: [
+      "How many cookies are planned at this location?",
+      "Which planned quantities differ from the requests?",
+      "Show the plan before I accept it.",
+    ],
+    ja: [
+      "この店舗のクッキーの予定数は？",
+      "依頼数と予定数が違うものは？",
+      "受付前に製造計画を確認したい。",
+    ],
+  },
   "production_requests.read": {
     en: [
       "What is the kitchen asked to make this week?",

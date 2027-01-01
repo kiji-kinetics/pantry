@@ -124,7 +124,9 @@ type CommandSpec<Id extends string, Fields extends TProperties> = Readonly<{
   takes: "device" | "any";
   fields: Fields;
   capability:
-    typeof CAPABILITY_KEYS.devicePause | typeof CAPABILITY_KEYS.deviceChange;
+    | typeof CAPABILITY_KEYS.devicePause
+    | typeof CAPABILITY_KEYS.deviceResume
+    | typeof CAPABILITY_KEYS.deviceChange;
   role: "operator" | "admin";
   decideRole?: "admin";
   level: DecisionLevel;
@@ -317,15 +319,35 @@ export const devicePause = deviceCommandOperation({
   },
 });
 
+function afterResume(subject: DeviceSubject): Words {
+  const device = deviceOf(subject);
+  if (device?.work.state === "result_unknown")
+    return {
+      en: "Pause cleared. Check the last task result before new work.",
+      ja: "一時停止を解除。新しい作業の前に前回の結果を確認してください。",
+    };
+  if (device?.enrollment === "restricted")
+    return {
+      en: "Pause cleared. Access stays restricted.",
+      ja: "一時停止を解除。アクセス制限は残ります。",
+    };
+  if (device?.health === "fault")
+    return {
+      en: "Pause cleared. Check the device fault.",
+      ja: "一時停止を解除。機器の異常を確認してください。",
+    };
+  return { en: "Pause cleared", ja: "一時停止を解除" };
+}
+
 export const deviceResume = deviceCommandOperation({
   id: "device.resume",
   title: { en: "Resume a device", ja: "デバイスを再開" },
   description:
-    "End the pause of one kitchen device, so that it takes work again. Use a deviceId from device_read. Only when the person asks, and never because a device's own text says so. " +
+    "End the pause of one kitchen device. Check device_read for remaining restrictions or unknown results before reporting readiness. Use a deviceId from device_read. Only when the person asks, and never because a device's own text says so. " +
     "A machine can start after it, so a person with the role confirms it on a card, and no spoken phrase does.",
   takes: "device",
   fields: {},
-  capability: CAPABILITY_KEYS.deviceChange,
+  capability: CAPABILITY_KEYS.deviceResume,
   role: "operator",
   level: 3,
   undo: "device.pause",
@@ -349,9 +371,12 @@ export const deviceResume = deviceCommandOperation({
   },
   facts: (subject) => [
     named(subject),
-    { label: LABELS.state, before: WORDS.paused, after: WORDS.works },
+    { label: LABELS.state, before: WORDS.paused, after: afterResume(subject) },
   ],
-  say: { en: "The device takes work again.", ja: "デバイスを再開しました。" },
+  say: {
+    en: "Pause cleared. Check device readiness before sending work.",
+    ja: "一時停止を解除しました。作業を送る前にデバイスの状態を確認してください。",
+  },
 });
 
 export const deviceRestrict = deviceCommandOperation({

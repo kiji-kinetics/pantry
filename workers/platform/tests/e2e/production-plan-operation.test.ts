@@ -26,6 +26,8 @@ import {
 import { providerClient } from "./pi-sdk-effect-support";
 import { LOCATION, PlanRoomClient } from "./production-plan-support";
 
+import { pageOnScreen } from "./read-journey-support";
+
 const MERCHANT = "merchant_production_plan_operation";
 const DAY = 86_400_000;
 function line(quantity: string): unknown {
@@ -55,11 +57,12 @@ it(
     await grantToRoles(
       owner,
       [
-        CAPABILITY_KEYS.commerceProductionPlanEdit,
-        CAPABILITY_KEYS.commerceStockRequestChange,
+        CAPABILITY_KEYS.commerceProductionRequestAdvance,
+        CAPABILITY_KEYS.portalPagesRead,
       ],
       ["owner", "admin", "operator"],
     );
+    await grantToRoles(owner, [CAPABILITY_KEYS.commerceProductionPlanEdit]);
     const model = new ChatSteps();
     model.install();
     const base = `${controlBase(organisationId)}/commerce`;
@@ -88,7 +91,17 @@ it(
     expect(setup.status, JSON.stringify(setup.body)).toBe(200);
     const cookieItemId = await cookie();
     const ids: string[] = [];
-    for (const [index, quantity] of ["24", "12", "36"].entries()) {
+    for (const [index, quantity] of [
+      "24",
+      "12",
+      "36",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "21",
+    ].entries()) {
       const created = await operate(
         fixture,
         operator,
@@ -230,7 +243,7 @@ it(
       await model.turn(fixture, admin, chat, "Which requests wait?", [
         model.find("production_requests_read"),
         model.call("production_requests_read", { status: "requested" }),
-        model.reply("Three requests for cookies wait."),
+        model.reply("Nine requests for cookies wait."),
       ]);
       const called = await ask(
         "Plan 48 cookies for the first request and 20 for the second.",
@@ -310,64 +323,110 @@ it(
       results.press = { redone: redone.body, again: second_undo.body };
 
       const waiting = await requests();
-      const planned = page.lines();
-      await model.turn(fixture, admin, chat, "Accept the plan.", [
-        model.find("production_plan_accept"),
-        model.call("production_plan_accept", {
-          locationId: LOCATION,
-          lines: waiting.map((request) => ({
-            requestId: request.id,
-            requestRevision: null,
-            quantity: planned[request.id] ?? String(request.amount),
-          })),
-        }),
-        model.reply("I asked for the acceptance."),
-      ]);
+      const operatorChat = newConversationId();
+      const production = pageOnScreen(
+        "production-requests",
+        null,
+        "kitchen-tablet",
+      );
+      await model.turn(
+        fixture,
+        operator,
+        operatorChat,
+        "Review the plan.",
+        [
+          model.find("production_plan_read"),
+          model.call("production_plan_read", { locationId: LOCATION }),
+          model.reply("Nine quantities are ready for review."),
+        ],
+        production,
+      );
+      const review = model.lastValue<{
+        requests: {
+          requestId: string;
+          requestRevision: number;
+          plannedQuantity: string | null;
+          requestedQuantity: string;
+        }[];
+      }>();
+      expect(review.requests).toHaveLength(waiting.length);
+      await model.turn(
+        fixture,
+        operator,
+        operatorChat,
+        "Accept the plan.",
+        [
+          model.find("production_plan_accept"),
+          model.call("production_plan_accept", {
+            locationId: LOCATION,
+            lines: review.requests.map(
+              ({
+                requestId,
+                requestRevision,
+                plannedQuantity,
+                requestedQuantity,
+              }) => ({
+                requestId,
+                requestRevision,
+                quantity: plannedQuantity ?? requestedQuantity,
+              }),
+            ),
+          }),
+          model.reply("I asked for the acceptance."),
+        ],
+        production,
+      );
       expect(model.lastValue<Answer>().kind).toBe("operation_staged");
       const [acceptCard, ...otherCards] = await waitingOperations(
         fixture,
-        admin,
+        operator,
       );
       expect(otherCards).toEqual([]);
       if (acceptCard === undefined) throw new Error("No card for the accept");
       expect(acceptCard).toMatchObject({
         operation: "production_plan.accept",
         level: 2,
-        facts: [
-          { label: { en: "Accepted quantity" }, written: true },
-          { label: { en: "Accepted quantity" }, written: true },
-          { label: { en: "Accepted quantity" }, written: true },
-        ],
       });
-      expect((await requests()).map(({ status }) => status)).toEqual([
-        "requested",
-        "requested",
-        "requested",
-      ]);
+      expect(acceptCard.facts).toHaveLength(9);
+      expect(acceptCard.facts.at(-1)).toMatchObject({ after: line("21") });
       expect(
-        (await decideOperation(fixture, operator, acceptCard, "allow")).status,
+        (await decideOperation(fixture, admin, acceptCard, "allow")).status,
       ).toBe(404);
-      model.add(model.tell("The plan is accepted."));
-      const accepted = await decideOperation(
+      const last = ids.at(-1);
+      if (!last) throw new Error("Missing last request");
+      await page.submit("adjust-last", page.set(last, "25"));
+      const changed = await decideOperation(
         fixture,
-        admin,
+        operator,
         acceptCard,
         "allow",
       );
+      expect(changed.body).toMatchObject({ error: "operation_values_changed" });
+      const [updated] = await waitingOperations(fixture, operator);
+      if (!updated) throw new Error("No updated plan to review");
+      expect(updated.facts.at(-1)).toMatchObject({
+        before: { en: expect.stringContaining("25 planned") },
+        after: line("21"),
+      });
+      expect(await requests()).toEqual(waiting);
+      const accepted = await decideOperation(
+        fixture,
+        operator,
+        updated,
+        "allow",
+      );
       expect(accepted.status, JSON.stringify(accepted.body)).toBe(200);
-      await model.settled(admin, chat);
       expect(accepted.body).toMatchObject({
-        outcome: { accepted: 3, refused: 0, notReached: 0 },
+        outcome: { accepted: 9, refused: 0, notReached: 0 },
       });
       const after = await requests();
       expect(
         Object.fromEntries(after.map(({ id, amount }) => [id, amount])),
-      ).toEqual({ [first]: 50, [second]: 20, [third]: 40 });
-      expect(after.map(({ status }) => status)).toEqual([
-        "accepted",
-        "accepted",
-        "accepted",
-      ]);
+      ).toMatchObject({ [first]: 50, [second]: 20, [third]: 40, [last]: 21 });
+      expect(after.filter(({ status }) => status === "accepted")).toHaveLength(
+        9,
+      );
+      results.reviewed = updated;
       await expect.poll(() => page.lines(), { timeout: 15_000 }).toEqual({});
       const late = await operate(
         fixture,

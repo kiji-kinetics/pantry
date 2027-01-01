@@ -130,7 +130,11 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
     RESUMEDEVICE: {
       tool: "device_resume",
       args: () => ({ deviceId: journey.cobotId }),
-      ask: ["device.change"],
+      ask: ["device.resume"],
+    },
+    STAFFRESUME: {
+      tool: "device_resume",
+      args: () => ({ deviceId: journey.cobotId }),
     },
     RESUMEAGAIN: {
       tool: "device_resume",
@@ -139,6 +143,7 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
     RESTRICTDEVICE: {
       tool: "device_restrict",
       args: () => ({ deviceId: journey.cobotId, reason: "Guard check" }),
+      ask: ["device.change"],
     },
     REVOKEDEVICE: {
       tool: "device_revoke",
@@ -389,7 +394,7 @@ it(
         {
           label: { en: "State" },
           before: { en: "paused" },
-          after: { en: "takes work" },
+          after: { en: "Pause cleared" },
         },
       ],
     });
@@ -401,7 +406,7 @@ it(
     expect(lastOutput(journey, "RESUMEAGAIN")).toContain("was not paused");
     expect(await waitingOperations(fixture, author)).toEqual([]);
 
-    const restrict = await chatDirect(fixture, author, "RESTRICTDEVICE");
+    const restrict = await chatThrough(fixture, author, "RESTRICTDEVICE");
     expect((await cobotNow()).enrollment).toBe("active");
     const restrictCard = await onlyCard(fixture, author);
     expect(restrictCard).toMatchObject({
@@ -431,6 +436,33 @@ it(
       (await deviceCommand(control, staff.session, journey.cobotId, "revoke"))
         .body,
     ).toMatchObject({ error: "organisation_role_insufficient" });
+    await grantToRoles(author, ["device.resume"], ["operator"]);
+    expect(
+      (await deviceCommand(control, staff.session, journey.cobotId, "pause"))
+        .status,
+    ).toBe(200);
+    await chatAtRegister(fixture, staff, "STAFFRESUME");
+    const restrictedResume = await onlyCard(fixture, staff);
+    expect(restrictedResume).toMatchObject({
+      operation: "device.resume",
+      level: 3,
+      facts: [
+        { after: "Tray cobot" },
+        { after: { en: "Pause cleared. Access stays restricted." } },
+      ],
+    });
+    expect((await cobotNow()).paused).toBe(true);
+    const cleared = await decideOperation(
+      fixture,
+      staff,
+      restrictedResume,
+      "allow",
+    );
+    expect(cleared.status, JSON.stringify(cleared.body)).toBe(200);
+    expect(await cobotNow()).toMatchObject({
+      paused: false,
+      readiness: { kind: "blocked", reason: "restricted" },
+    });
     const revoke = await chatDirect(fixture, author, "REVOKEDEVICE");
     const revokeCard = await onlyCard(fixture, author);
     expect(revokeCard).toMatchObject({
@@ -654,6 +686,7 @@ it(
           ).devices.find((device) => device.deviceId === journey.fridgeId),
           cards: {
             resume: resumeCard,
+            restrictedResume,
             restrict: restrictCard,
             revoke: revokeCard,
             limits: limitsCard,

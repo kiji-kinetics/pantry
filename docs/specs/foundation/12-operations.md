@@ -251,13 +251,13 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `costs_sheet.edit_undo`                 | `commerce.supply_cost.save`               | Operator                   |           1 | Itself: the change again              | `value` | No caller                                          |
 | `production.set_up`                     | `commerce.stock_request.change`           | Admin                      |           2 | Final                                 | `value` | Production requests (COM-03)                       |
 | `production_recipe.link`                | `commerce.recipe.save`                    | Operator                   |           2 | Final                                 | `key`   | Stock: Link a recipe (COM-03)                      |
-| `production_plan.accept`                | `commerce.stock_request.change`           | Operator                   |           2 | Final                                 | `key`   | Production requests: Accept plan                   |
+| `production_plan.accept`                | `commerce.production_request.advance`     | Operator                   |           2 | Final                                 | `key`   | Production requests: Accept plan                   |
 | `purchasing.activate`                   | `commerce.purchasing.manage`              | Admin                      |           2 | Final                                 | `value` | Suppliers: Activate purchasing                     |
 | `purchasing.reconcile`                  | `commerce.purchasing.manage`              | Operator                   |           2 | Final                                 | `value` | Purchasing: Check stock (COM-05)                   |
-| `costs_google_sheet.link`               | `commerce.supply_cost.save`               | Operator                   |           2 | Final                                 | `value` | Costs: Sheets popover (KIT-04)                     |
-| `costs_google_sheet.unlink`             | `commerce.supply_cost.save`               | Operator                   |           2 | Final                                 | `value` | Costs: Sheets popover (KIT-04)                     |
-| `costs_google_sheet.auto_push_set`      | `commerce.supply_cost.save`               | Operator                   |           1 | Itself, with the setting before       | `value` | Costs: Sheets popover (KIT-04)                     |
-| `costs_google_sheet.push`               | `commerce.supply_cost.save`               | Operator                   |           2 | Final                                 | `value` | Costs: Push to Sheet (KIT-04)                      |
+| `costs_google_sheet.link`               | `commerce.costs.export`                   | Admin                      |           2 | Final                                 | `value` | Costs: Sheets popover (KIT-04)                     |
+| `costs_google_sheet.unlink`             | `commerce.costs.export`                   | Admin                      |           2 | Final                                 | `value` | Costs: Sheets popover (KIT-04)                     |
+| `costs_google_sheet.auto_push_set`      | `commerce.costs.export`                   | Admin                      |           1 | Itself, with the setting before       | `value` | Costs: Sheets popover (KIT-04)                     |
+| `costs_google_sheet.push`               | `commerce.costs.export`                   | Operator                   |           2 | Final                                 | `value` | Costs: Push to Sheet (KIT-04)                      |
 | `costs_google_sheet.pull`               | `commerce.supply_cost.save`               | Operator                   |           1 | `costs_sheet.edit_undo`               | `value` | Costs: Pull to draft (KIT-04)                      |
 | `market_indicator.link`                 | `commerce.supply_cost.save`               | Operator                   |           1 | Itself, with the link before          | `value` | Costs: the market price (KIT-04)                   |
 | `email_draft.edit`                      | `marketing.email_draft.edit`              | Operator                   |           1 | `email_draft.edit_undo`               | `value` | The agent (INB-01)                                 |
@@ -280,7 +280,7 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `order_ahead.pause`                     | `commerce.order_ahead.manage`             | Operator                   |           1 | Itself, with the other state          | `value` | Menu items sheet (CAFE-01)                         |
 | `roster.people_set`                     | `cafe.roster.save`                        | Operator                   |           2 | Final                                 | `key`   | Hours & roster (CAFE-01)                           |
 | `device.pause`                          | `device.pause`                            | Operator                   |           1 | `device.resume`                       | `value` | Devices (DEV-01)                                   |
-| `device.resume`                         | `device.change`                           | Operator                   |           3 | `device.pause`                        | `value` | Devices (DEV-01)                                   |
+| `device.resume`                         | `device.resume`                           | Operator                   |           3 | `device.pause`                        | `value` | Devices (DEV-01)                                   |
 | `device.restrict`                       | `device.change`                           | Operator                   |           2 | `device.restriction_lift`             | `key`   | Devices (DEV-01)                                   |
 | `device.restriction_lift`               | `device.change`                           | Admin                      |           2 | Final                                 | `key`   | Devices (DEV-01)                                   |
 | `device.rename`                         | `device.change`                           | Operator                   |           2 | Final                                 | `key`   | Devices (DEV-01)                                   |
@@ -825,6 +825,13 @@ the change, and the store writes nothing when it has that value.
   after the change. If not, a `key` step stays `unknown`, and the agent tells the person
   what the record shows. A `value` step gets a new card.
 - **A run with no person** recovers nothing by itself: a person decides.
+- **Two equal calls at the same moment** have two keys, for example from two tabs, or from a
+  person and the agent. The store accepts one of them. An operation of a chat, a project, a
+  Case or a goal then reads the record again and runs one more time (`lookAgain` of
+  `foundation/conversation/operations/parts.ts`). So the second caller gets `changed: false`,
+  or the refusal that is true now. If the store refuses two times, the answer is
+  `unavailable`. `project.share` with the members that the project has already is done, not
+  refused.
 
 ### The callers of a change
 

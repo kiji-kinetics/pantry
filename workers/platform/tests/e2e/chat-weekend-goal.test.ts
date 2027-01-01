@@ -79,10 +79,10 @@ it.each([1, 6])(
     };
     const accept = {
       locationId: LOCATION,
-      lines: requested.map(({ id, quantity }) => ({
+      lines: requested.map(({ id, revision, quantity }) => ({
         requestId: id,
         quantity: planned(id, quantity.amount),
-        requestRevision: null,
+        requestRevision: revision,
       })),
     };
     const afterPlanCard: string[] = [];

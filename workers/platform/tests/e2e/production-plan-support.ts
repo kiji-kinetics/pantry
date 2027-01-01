@@ -36,7 +36,7 @@ export const PRODUCTION = "/inventory/production-requests";
 
 export type AcceptLine = Readonly<{
   requestId: string;
-  requestRevision: number | null;
+  requestRevision: number;
   quantity: string;
 }>;
 

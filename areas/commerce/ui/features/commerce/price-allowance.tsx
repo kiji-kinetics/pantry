@@ -1,8 +1,8 @@
 import * as React from "react";
 import {
+  backdropDismiss,
   cancelDialog,
   DialogHeading,
-  isBackdropClick,
   syncDialog,
 } from "@kiji-kinetics/ui/dialog";
 import { formatOfferPrice } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
@@ -131,7 +131,7 @@ export function OfferPriceAllowanceControl(
         className="access35-dialog commerce-allowance-dialog"
         aria-labelledby={titleId}
         onCancel={cancelDialog.bind(null, close)}
-        onClick={dismissAllowanceBackdrop.bind(null, close)}
+        {...backdropDismiss(close)}
       >
         <form
           aria-label={text.formLabel(
@@ -215,13 +215,6 @@ export function OfferPriceAllowanceControl(
       </dialog>
     </div>
   );
-}
-
-function dismissAllowanceBackdrop(
-  close: () => void,
-  event: React.MouseEvent<HTMLDialogElement>,
-): void {
-  if (isBackdropClick(event)) close();
 }
 
 type AllowanceWrite = Readonly<{

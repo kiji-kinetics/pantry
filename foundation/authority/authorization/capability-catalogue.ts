@@ -50,6 +50,7 @@ export const CAPABILITY_KEYS = {
   commerceDeliveryScheduleManage: "commerce.delivery_schedule.manage",
   commerceShopLocationManage: "commerce.shop_location.manage",
   commerceRecipeSave: "commerce.recipe.save",
+  commerceCostsExport: "commerce.costs.export",
   commerceSupplyCostSave: "commerce.supply_cost.save",
   commerceSupplierCreate: "commerce.supplier.create",
   commerceStockChange: "commerce.stock.change",
@@ -79,6 +80,7 @@ export const CAPABILITY_KEYS = {
   workspaceQuery: "workspace.query",
   voiceTranscription: "voice.transcription",
   deviceRead: "device.read",
+  deviceResume: "device.resume",
   devicePause: "device.pause",
   deviceChange: "device.change",
   deviceCameraCapture: "device.camera.capture",
@@ -534,10 +536,21 @@ const CAPABILITY_SEEDS = {
     providerDependency: BUILTIN_COMMERCE,
     policyModes: "enabled_approval_required_disabled",
   },
+  [CAPABILITY_KEYS.commerceCostsExport]: {
+    label: capabilityText("Export costs to Google Sheets"),
+    description: capabilityText(
+      "Replace the linked spreadsheet tabs with saved costs. Only admins and owners can choose the spreadsheet or change automatic exports. Operators need this grant on the page and in chat.",
+    ),
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: BUILTIN_COMMERCE,
+    policyModes: "enabled_approval_required_disabled",
+  },
   [CAPABILITY_KEYS.commerceSupplyCostSave]: {
     label: capabilityText("Save supplier pack prices and cost plan"),
     description: capabilityText(
-      "Save a stock item's supplier pack price, unit or 7-day bulk tier, or save fixed daily labor, rent and Mon-Sun product unit plans, as staff do on the Costs & margins page. Link or unlink the Google Sheet of that page, push the saved model to it, and pull the Sheet's edits into the draft. Choose a market price for a stock item. It moves no stock, changes no menu prices and pays nothing. Only for a person who may do this on the page.",
+      "Save a stock item's supplier pack price, unit or 7-day bulk tier, or save fixed daily labor, rent and Mon-Sun product unit plans, as staff do on the Costs & margins page. Pull edits from the linked Google Sheet into the draft. Choose a market price for a stock item. It moves no stock, changes no menu prices and pays nothing. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",
@@ -570,7 +583,7 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.commerceProductionRequestAdvance]: {
     label: capabilityText("Accept, schedule and complete production requests"),
     description: capabilityText(
-      "Update one production request at a time. Accept and Schedule run immediately. In chat, the person who asked confirms completion. This does not change stock or give purchasing access.",
+      "Accept or schedule individual production requests immediately. In chat, review and confirm a whole plan or confirm completion. This does not change stock or give purchasing access.",
     ),
     category: "commerce",
     risk: "external_effect",
@@ -590,9 +603,9 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceStockRequestChange]: {
-    label: capabilityText("Request production and accept plans"),
+    label: capabilityText("Request production"),
     description: capabilityText(
-      "Ask the kitchen to make a product, accept a production plan or set up production requests. This does not give purchasing access.",
+      "Ask the kitchen to make a product or set up production requests. This does not give purchasing access.",
     ),
     category: "commerce",
     risk: "external_effect",
@@ -688,6 +701,17 @@ const CAPABILITY_SEEDS = {
     providerDependency: NONE,
     policyModes: "enabled_disabled",
   },
+  [CAPABILITY_KEYS.deviceResume]: {
+    label: capabilityText("Resume a paused device"),
+    description: capabilityText(
+      "Clear a pause after a person confirms the device. Restrictions and unresolved task results still block new work.",
+    ),
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_approval_required_disabled",
+  },
   [CAPABILITY_KEYS.devicePause]: {
     label: capabilityText("Pause work on a shop device"),
     description: capabilityText(
@@ -702,7 +726,7 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.deviceChange]: {
     label: capabilityText("Change shop devices"),
     description: capabilityText(
-      "Resume, restrict, rename, move, confirm or remove a gateway or a kitchen device, set the limits of a sensor, and change the alert times and the camera switch, as staff do on the Devices page. A person confirms each change on a card. It sends no motion command. Only for a person who may do this on the page.",
+      "Restrict, rename, move, confirm or remove a gateway or a kitchen device, set the limits of a sensor, and change the alert times and the camera switch, as staff do on the Devices page. A person confirms each change on a card. It sends no motion command. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",
@@ -1087,7 +1111,7 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.commerceProductionPlanEdit]: {
     label: capabilityText("Plan production in the shared plan"),
     description: capabilityText(
-      "Read a location's shared production plan and change the planned quantities of its production requests. A person accepts the plan.",
+      "Change quantities in the shared production draft. Accepting the plan requires production request access.",
     ),
     category: "commerce",
     risk: "external_effect",

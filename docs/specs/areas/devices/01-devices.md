@@ -457,7 +457,7 @@ id with `_` for the dot, such as `device_pause`.
 | Operation                   | Capability              | Lowest role | Level | Who decides when the agent asks      | What it does                                                                                             |
 | --------------------------- | ----------------------- | ----------- | ----: | ------------------------------------ | -------------------------------------------------------------------------------------------------------- |
 | `device.pause`              | `device.pause`          | Operator    |     1 | Nobody: it runs at once              | Stops new work on one device and asks its gateway to pause. `device.resume` takes it back                |
-| `device.resume`             | `device.change`         | Operator    |     3 | Each person with the role, on a card | Ends the pause. A machine can start after it, so no spoken phrase decides it                             |
+| `device.resume`             | `device.resume`         | Operator    |     3 | Each person with the role, on a card | Ends the pause. A machine can start after it, so no spoken phrase decides it                             |
 | `device.restrict`           | `device.change`         | Operator    |     2 | The person who asked                 | The device takes no task, with a reason that each member reads                                           |
 | `device.restriction_lift`   | `device.change`         | Admin       |     2 | The person who asked                 | The device takes tasks again                                                                             |
 | `device.rename`             | `device.change`         | Operator    |     2 | The person who asked                 | A new name for a gateway or a device                                                                     |
@@ -479,7 +479,7 @@ id with `_` for the dot, such as `device_pause`.
   card they are values that are marked as written, never labels.
 - The start of a gateway enrollment is not an operation. Its answer holds a one-time code,
   which only the page of the admin shows. An agent sends the person to the Devices page.
-- An Organisation can set `device.pause`, `device.change` and `device.camera.capture` to
+- An Organisation can set `device.pause`, `device.resume`, `device.change` and `device.camera.capture` to
   "with approval" (FND-06). Then each step waits for a person with the role.
 
 ### What an agent reads
@@ -559,7 +559,7 @@ this area.
 this area, the configuration drafts that waited before the operations (the
 `deviceCommands` port) and the Plan 24 bake runs. The gate checks the role of an
 operation. A draft checks `roleMayOperate`. A bake run uses no role map. The same key of a
-call gives the same receipt. The capabilities `device.read`, `device.pause`,
+call gives the same receipt. The capabilities `device.read`, `device.pause`, `device.resume`,
 `device.change`, `device.camera.capture` and `device.camera.read` are in
 `foundation/authority/authorization/capability-catalogue.ts`. An agent can ask for each
 in the permission prompt. Each needs `scripts/capability-policy-backfill-sql.mjs`. An

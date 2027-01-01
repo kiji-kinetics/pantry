@@ -28,10 +28,13 @@ import {
   chatReaders,
   HISTORY_CLOSED,
   LABELS,
+  lookAgain,
   NONE,
+  OVERTAKEN,
   REVISION,
   stepId,
   writtenFact,
+  type Attempt,
   type StepContext,
 } from "./parts";
 
@@ -256,7 +259,7 @@ async function changeGoal(
   input: GoalInput,
   turn: (chat: OpenChatGoal) => Turned,
   command: CaseGoalCommand,
-): Promise<OperationRun<GoalChange, Refusal>> {
+): Promise<Attempt<GoalChange, Refusal>> {
   const opened = await openGoal(context, input);
   if (opened.kind !== "open") return opened;
   const { chat } = opened;
@@ -284,6 +287,7 @@ async function changeGoal(
     };
   switch (changed.error.code) {
     case "goal_revision_conflict":
+      return OVERTAKEN;
     case "goal_missing":
     case "goal_terminal":
     case "goal_budget_exhausted":
@@ -408,12 +412,13 @@ export const chatGoalSet = defineOperation({
       ja: "チャットにはすでにこの目標があります。",
     },
   ),
-  run: (context: OperationContext<Env>, input) =>
+  run: lookAgain((context: OperationContext<Env>, input) =>
     changeGoal(context, input, setTurn(input), {
       kind: "set",
       objective: input.objective,
       tokenBudget: input.tokenBudget,
     }),
+  ),
 });
 
 export const chatGoalPause = defineOperation({
@@ -438,8 +443,9 @@ export const chatGoalPause = defineOperation({
     { en: "The goal is paused.", ja: "目標を一時停止しました。" },
     { en: "The goal did not run.", ja: "目標は動いていませんでした。" },
   ),
-  run: (context: OperationContext<Env>, input) =>
+  run: lookAgain((context: OperationContext<Env>, input) =>
     changeGoal(context, input, pauseTurn, { kind: "pause" }),
+  ),
 });
 
 export const chatGoalResume = defineOperation({
@@ -467,8 +473,9 @@ export const chatGoalResume = defineOperation({
       ja: "チャットはすでに目標に取り組んでいます。",
     },
   ),
-  run: (context: OperationContext<Env>, input) =>
+  run: lookAgain((context: OperationContext<Env>, input) =>
     changeGoal(context, input, resumeTurn, { kind: "resume" }),
+  ),
 });
 
 export const chatGoalClear = defineOperation({
@@ -489,8 +496,9 @@ export const chatGoalClear = defineOperation({
     { en: "The chat has no goal now.", ja: "目標を削除しました。" },
     { en: "The chat had no goal.", ja: "目標はありませんでした。" },
   ),
-  run: (context: OperationContext<Env>, input) =>
+  run: lookAgain((context: OperationContext<Env>, input) =>
     changeGoal(context, input, clearTurn, { kind: "clear" }),
+  ),
 });
 
 export const chatGoalComplete = defineOperation({
@@ -519,9 +527,11 @@ export const chatGoalComplete = defineOperation({
       ja: "目標はすでに完了しています。",
     },
   ),
-  run: (context: OperationContext<Env>, { chatId, revision, evidence }) =>
-    changeGoal(context, { chatId, revision }, completeTurn, {
-      kind: "complete",
-      evidence,
-    }),
+  run: lookAgain(
+    (context: OperationContext<Env>, { chatId, revision, evidence }) =>
+      changeGoal(context, { chatId, revision }, completeTurn, {
+        kind: "complete",
+        evidence,
+      }),
+  ),
 });
