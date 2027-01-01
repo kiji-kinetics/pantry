@@ -83,7 +83,7 @@ async function chatAgentPermissionJourney({
   expect(recorded.turns).toHaveLength(1);
   const askingRequests = recorded.requests.length;
   expect(pause.permission).toMatchObject({
-    action: "Read product records and read scoped commerce context",
+    action: "Read product records and read the commerce data of the shop",
     items: [
       {
         kind: "agent_request",
@@ -141,7 +141,11 @@ async function chatAgentPermissionJourney({
     viewer.organisationId,
     viewer.session,
   );
-  expect(viewerList).toEqual({ mayDecide: false, requests: [], heldOutputs: [] });
+  expect(viewerList).toEqual({
+    mayDecide: false,
+    requests: [],
+    heldOutputs: [],
+  });
 
   const early = await resumeChat(author, paths.chat, conversationId, pause.id);
   expect(early.status).toBe(409);
@@ -157,7 +161,12 @@ async function chatAgentPermissionJourney({
   expect(
     await readPendingRequests(author.organisationId, author.session),
   ).toEqual({ mayDecide: true, requests: [], heldOutputs: [] });
-  const resumed = await resumeChat(author, paths.chat, conversationId, pause.id);
+  const resumed = await resumeChat(
+    author,
+    paths.chat,
+    conversationId,
+    pause.id,
+  );
   expect(resumed.status, JSON.stringify(resumed.body)).toBe(200);
   await expect
     .poll(workKind.bind(null, author, conversationId), { timeout: 60_000 })
@@ -198,7 +207,12 @@ async function chatAgentPermissionJourney({
     readPause.id,
   );
   expect(readAllowed.status, await readAllowed.clone().text()).toBe(200);
-  const answered = await resumeChat(author, paths.chat, secondChat, readPause.id);
+  const answered = await resumeChat(
+    author,
+    paths.chat,
+    secondChat,
+    readPause.id,
+  );
   expect(answered.status, JSON.stringify(answered.body)).toBe(200);
   await expect
     .poll(workKind.bind(null, author, secondChat), { timeout: 60_000 })

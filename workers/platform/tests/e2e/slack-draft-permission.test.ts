@@ -94,7 +94,7 @@ async function draftPermissionJourney(test: TestContext): Promise<void> {
   expect(recorded.requests.length - recorded.searches).toBe(2);
   expect(textsOf(slack.messages)).toEqual([
     expect.stringContaining(
-      "Sous Chef needs permission to read product records, read scoped commerce context and edit a product description draft",
+      "Sous Chef needs permission to read product records, read the commerce data of the shop and edit a product description draft",
     ),
     ANSWERS.askedEdit,
   ]);
