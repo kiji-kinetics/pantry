@@ -12,7 +12,6 @@ import {
 } from "@kiji-kinetics/operations/operation";
 import { sha256Hex } from "@kiji-kinetics/std";
 import { Type } from "typebox";
-import { memberMayUseSnapshots } from "../snapshot-access";
 import {
   requestSnapshotFromPage,
   setSnapshotsEnabled,
@@ -109,15 +108,7 @@ async function cameraOf(
   { scope, actor }: OperationCardContext<Env>,
   deviceId: string,
 ): Promise<DeviceRecord | OperationRefused<TakeRefusal>> {
-  if (
-    actor.kind !== "person" ||
-    !(await memberMayUseSnapshots({
-      organisationId: scope.organisationId,
-      executionScope: scope,
-      membership: actor.member,
-    }))
-  )
-    return refused("device_camera_access_needed");
+  if (actor.kind !== "person") return refused("device_camera_access_needed");
   const device = await readDevice(
     scope.database,
     scope.organisationId,

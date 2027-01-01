@@ -412,8 +412,11 @@ export function defineOperation<
 
 export function requiredMemberGrant(
   operation: Pick<Operation, "authority">,
+  role: ControlRole,
 ): CapabilityKey | null {
   switch (operation.authority.capability) {
+    case CAPABILITY_KEYS.deviceCameraCapture:
+      return role === "operator" ? CAPABILITY_KEYS.deviceCameraRead : null;
     case CAPABILITY_KEYS.commercePurchasingManage:
     case CAPABILITY_KEYS.commerceSupplierCreate:
       return CAPABILITY_KEYS.commercePurchasingManage;

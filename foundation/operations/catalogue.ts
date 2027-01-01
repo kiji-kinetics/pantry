@@ -298,9 +298,13 @@ export function defineCatalogueReads<Bindings>(
   return [definitionsRead, definitionRead] as const;
 }
 
-function needsMemberGrant<Bindings>(entry: Entry<Bindings>): boolean {
+function needsMemberGrant<Bindings>(
+  role: ReadContext<Bindings>["member"]["role"],
+  entry: Entry<Bindings>,
+): boolean {
   return (
-    entry.kind === "operation" && requiredMemberGrant(entry.definition) !== null
+    entry.kind === "operation" &&
+    requiredMemberGrant(entry.definition, role) !== null
   );
 }
 
@@ -318,7 +322,7 @@ async function usableBy<Bindings>(
   if (inRole.length === 0) return [];
   const capabilities = await context.agentCapabilities();
   if (capabilities === null) return null;
-  const needsGrant = inRole.some(needsMemberGrant);
+  const needsGrant = inRole.some((needsMemberGrant<Bindings>).bind(null, role));
   const memberGrants = needsGrant
     ? await memberCapabilityIds({
         organisationId: context.scope.organisationId,
@@ -338,7 +342,7 @@ async function usableBy<Bindings>(
     inRole.map(async (entry): Promise<UsableEntry<Bindings>> => {
       const grant =
         entry.kind === "operation"
-          ? requiredMemberGrant(entry.definition)
+          ? requiredMemberGrant(entry.definition, role)
           : null;
       const byPage =
         entry.kind === "read"

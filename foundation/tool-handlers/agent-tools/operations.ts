@@ -162,7 +162,7 @@ function toolValue(
     case "forbidden":
       if (answer.because === "grant")
         throw new ToolRequestError(
-          "This person needs Manage purchasing access for this change. Nothing changed.",
+          `This person needs a separate grant for ${operation.title.en}. Nothing changed.`,
         );
       throw new ToolRequestError(
         answer.because === "role"

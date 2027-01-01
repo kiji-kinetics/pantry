@@ -224,7 +224,6 @@ function DrawerBody(
           organisationId={organisationId}
           enabled={props.snapshotsEnabled}
           tools={tools}
-          askRole={props.askRole}
         />
       ) : null}
       {!managed ? (
@@ -629,10 +628,9 @@ function CameraSnapshots(
     organisationId: string;
     enabled: boolean;
     tools: DeviceTools;
-    askRole: (action: RoleAction, need: NeededRole) => void;
   }>,
 ): React.ReactNode {
-  const { deviceId, organisationId, enabled, tools, askRole } = props;
+  const { deviceId, organisationId, enabled, tools } = props;
   const { snapshots: text } = tools.words;
   const mayAsk = tools.allowed("operator");
   const [busy, setBusy] = React.useState(false);
@@ -665,7 +663,7 @@ function CameraSnapshots(
     const answer = await takeDeviceSnapshot(organisationId, deviceId);
     if (answer === "no_access") {
       setBusy(false);
-      askRole("seeSnapshots", "admin");
+      setRead({ kind: "no_access" });
       return;
     }
     if (answer === "failed") {
@@ -711,9 +709,7 @@ function CameraSnapshots(
     return (
       <section className="devices-section">
         <h3>{text.title}</h3>
-        <Button variant="link" onClick={() => askRole("seeSnapshots", "admin")}>
-          {text.askAccess}
-        </Button>
+        <p>{mayAsk ? text.askAccess : text.operatorNeeded}</p>
       </section>
     );
   const snapshots = read?.kind === "read" ? read.snapshots : [];

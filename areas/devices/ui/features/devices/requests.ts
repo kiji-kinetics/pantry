@@ -196,7 +196,7 @@ export async function takeDeviceSnapshot(
   );
   if (
     isRecord(response.body) &&
-    response.body.error === "device_camera_access_needed"
+    response.body.error === "operation_grant_required"
   )
     return "no_access";
   return response.ok ? "asked" : "failed";

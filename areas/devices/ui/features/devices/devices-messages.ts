@@ -239,7 +239,6 @@ export const DEVICES_MESSAGES = defineMessages({
       liftRestriction: "lift a restriction",
       restrictDevice: "restrict a device",
       setLimits: "set a sensor's limits",
-      seeSnapshots: "see camera snapshots",
       turnOnSnapshots: "turn on snapshots",
       turnOffSnapshots: "turn off snapshots",
     },
@@ -338,7 +337,10 @@ export const DEVICES_MESSAGES = defineMessages({
       turnOnQuestion: "Turn on snapshots for this workspace?",
       turnOnConsequence: `An image of staff is personal data. Check your privacy duties and tell your staff first. A camera sends one still image on a fault or when a person asks. ${SNAPSHOT_RETENTION_EN}`,
       turnOn: "Turn on snapshots",
-      askAccess: "Ask for access to snapshots",
+      askAccess:
+        "Ask an owner or admin to grant you “See camera snapshots” in Access and data flow.",
+      operatorNeeded:
+        "To see snapshots, you need the Operator role and access to camera snapshots.",
       retention: SNAPSHOT_RETENTION_EN,
       take: "Take a snapshot",
       turnOff: "Turn off snapshots",
@@ -655,7 +657,6 @@ export const DEVICES_MESSAGES = defineMessages({
       liftRestriction: "制限を解除する",
       restrictDevice: "デバイスを制限する",
       setLimits: "センサーのしきい値を設定する",
-      seeSnapshots: "カメラのスナップショットを見る",
       turnOnSnapshots: "スナップショットをオンにする",
       turnOffSnapshots: "スナップショットをオフにする",
     },
@@ -755,7 +756,10 @@ export const DEVICES_MESSAGES = defineMessages({
       turnOnQuestion: "このワークスペースでスナップショットをオンにしますか？",
       turnOnConsequence: `スタッフが写った画像は個人情報です。先にプライバシー上の義務を確認し、スタッフに知らせてください。カメラは、故障時か担当者の依頼時に静止画を1枚送ります。${SNAPSHOT_RETENTION_JA}`,
       turnOn: "スナップショットをオンにする",
-      askAccess: "スナップショットへのアクセスを依頼",
+      askAccess:
+        "オーナーまたは管理者に、カメラのスナップショットを閲覧する権限を依頼してください。",
+      operatorNeeded:
+        "閲覧にはオペレーターの役割とカメラのスナップショットへのアクセス権が必要です。",
       retention: SNAPSHOT_RETENTION_JA,
       take: "スナップショットを撮る",
       turnOff: "スナップショットをオフにする",
