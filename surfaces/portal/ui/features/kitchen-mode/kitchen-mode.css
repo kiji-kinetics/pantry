@@ -77,7 +77,19 @@
   color: var(--pantry-ink-muted);
 }
 
-@media (min-width: 1000px) and (min-height: 780px) {
+.kitchen-mode[data-view="quiet"] {
+  gap: clamp(12px, 1.9vh, 24px);
+  padding-block: clamp(16px, 2.6vh, 40px);
+}
+
+@media (min-width: 1000px) and (min-height: 815px) {
+  .kitchen-mode .pantry-glance-frame,
+  .kitchen-mode-counter {
+    zoom: 1.08;
+  }
+}
+
+@media (min-width: 1000px) and (min-height: 940px) {
   .kitchen-mode .pantry-glance-frame,
   .kitchen-mode-counter {
     zoom: 1.12;
