@@ -6,7 +6,13 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { RecipeAuthorForm, RecipeChoice } from "../shared/recipe-form";
 import { ENGINE_LIMIT_MS } from "../execution-client";
-import { runExchange, type Frame, type Scenario, type Status } from "./run";
+import {
+  runExchange,
+  type Frame,
+  type Report,
+  type Scenario,
+  type Status,
+} from "./run";
 import type { Camera, OverheadScene } from "./scene.mjs";
 import "./exchange.css";
 
@@ -36,6 +42,8 @@ const MESSAGES = defineMessages({
       "hot-tray": "Hot baked tray · 180 °C",
       "hot-offset": "Hot tray · misaligned",
       "uneven-heat": "Uneven heat · misaligned tray",
+      "cycle-1": "Restrained cooling · 1 prior cycle",
+      "cycle-12": "Restrained cooling · 12 prior cycles",
       "blocked-view": "Retry pickup · blocked camera",
       "missed-pickup": "Tray 6 mm too deep",
       "missed-latch": "Missed door latch",
@@ -78,6 +86,18 @@ const MESSAGES = defineMessages({
     deck: "Deck",
     rim: "Rim",
     profile: "Side view · 150× vertical",
+    edges:
+      "Green shows the left edge. Blue shows the right. The dashed line shows the centre with heat alone.",
+    twist: "Twist",
+    twistHint:
+      "Difference in left-to-right height drop from front to rear, across the nominal 400 mm width",
+    cold: "Unloaded · 22 °C · 800×",
+    coldChart: "Cold shape at 800× vertical scale and permanent twist by cycle",
+    count: "Cycle",
+    cycle: "Cold inspection cycle",
+    residual: "Permanent twist",
+    cycleNote:
+      "Stress test with estimated fold strength. The tray was held flat while opposite corners cooled rapidly. Inspect the unloaded shape after each cycle.",
     freeBow: "Heat alone",
     freeHint: "Bend from uneven cooling if nothing holds the tray flat",
     opening: "Missed grip · Opening jaws",
@@ -151,6 +171,8 @@ const MESSAGES = defineMessages({
       "hot-tray": "焼成後の天板（180 °C）",
       "hot-offset": "高温の天板（位置ずれ）",
       "uneven-heat": "温度差のある天板（位置ずれ）",
+      "cycle-1": "拘束冷却を1回行った天板",
+      "cycle-12": "拘束冷却を12回行った天板",
       "blocked-view": "再把持（カメラの視界不良）",
       "missed-pickup": "天板が奥に6 mmずれた場合",
       "missed-latch": "取っ手の把持失敗",
@@ -194,6 +216,16 @@ const MESSAGES = defineMessages({
     deck: "底面",
     rim: "縁",
     profile: "側面・高さ方向150倍",
+    edges: "緑は左端、青は右端、破線は熱だけによる中央の変形です。",
+    twist: "ねじれ",
+    twistHint: "幅400 mmでの左右の高低差を手前と奥で比較した値",
+    cold: "22 °C・無荷重・800倍",
+    coldChart: "冷却後の形状（高さ方向800倍）と残留ねじれの推移",
+    count: "回数",
+    cycle: "冷却後の検査回数",
+    residual: "残留ねじれ",
+    cycleNote:
+      "負荷試験では天板を平らに固定し、対角の2か所を急冷します。スライダーで各回の固定解除・冷却後の形状を確認できます。",
     freeBow: "熱による反り",
     freeHint: "天板を拘束せずに冷却したときの反り",
     opening: "把持失敗・グリッパーを開いています",
@@ -273,6 +305,8 @@ const scenarios: readonly Scenario[] = [
   "hot-tray",
   "hot-offset",
   "uneven-heat",
+  "cycle-1",
+  "cycle-12",
   "blocked-view",
   "missed-latch",
   "missed-pickup",
@@ -280,6 +314,10 @@ const scenarios: readonly Scenario[] = [
   "missing-rack",
   "wrist-conflict",
 ];
+
+function cycled(scenario: Scenario) {
+  return scenario === "cycle-1" || scenario === "cycle-12";
+}
 
 function option(text: Text, value: Scenario) {
   return { value, label: text.scenarios[value] };
@@ -291,7 +329,11 @@ export function OverheadExchange() {
   return (
     <>
       <RecipeAuthorForm
-        text={{ label: text.title, notes: [text.intro], prepare: text.run }}
+        text={{
+          label: text.title,
+          notes: [cycled(scenario) ? text.cycleNote : text.intro],
+          prepare: text.run,
+        }}
         submit={start.bind(null, toggle)}
       >
         <RecipeChoice<Scenario>
@@ -414,20 +456,139 @@ function bowMm([front, rear]: Bend) {
   return (95 / 2) * (Math.sin(front) - Math.sin(rear));
 }
 
-function profilePoints([front, rear]: Bend) {
-  const scale = 95 * (210 / 300) * 150;
-  return `0,${32 + scale * Math.sin(front)} 66.5,32 143.5,32 210,${32 - scale * Math.sin(rear)}`;
+type Shape = Report["cycles"][number];
+
+function edgeDrop(bend: number, twist: number) {
+  return Math.sin(twist) * Math.cos(bend);
+}
+
+function twistMm({ bend, twist }: Shape) {
+  return 400 * (edgeDrop(bend[0], twist[0]) - edgeDrop(bend[1], twist[1]));
+}
+
+function edgeHeights({ bend, twist }: Shape, x: -200 | 0 | 200) {
+  return {
+    front: -95 * Math.sin(bend[0]) - x * edgeDrop(bend[0], twist[0]),
+    rear: 95 * Math.sin(bend[1]) - x * edgeDrop(bend[1], twist[1]),
+  };
+}
+
+function profilePoints(shape: Shape, x: -200 | 0 | 200) {
+  const scale = (210 / 300) * 150;
+  const { front, rear } = edgeHeights(shape, x);
+  return `0,${32 - scale * front} 66.5,32 143.5,32 210,${32 - scale * rear}`;
+}
+
+function ColdShape({ shape }: { shape: Shape }) {
+  const scale = (70 / 400) * 800;
+  const left = edgeHeights(shape, -200);
+  const right = edgeHeights(shape, 200);
+  const front = `4,${39 - scale * left.front} 74,${49 - scale * right.front}`;
+  const rear = `100,${13 - scale * right.rear} 30,${3 - scale * left.rear}`;
+  return (
+    <g strokeWidth="1.15" strokeLinejoin="round">
+      <path
+        d="M4 39 74 49 100 13 30 3Z"
+        fill="none"
+        stroke="#98a4ab"
+        strokeDasharray="3 2"
+      />
+      <g stroke="#644797">
+        <polygon points={`${rear} 21.75,14.4 91.75,24.4`} fill="#c4b2e3" />
+        <polygon
+          points="21.75,14.4 91.75,24.4 82.25,37.6 12.25,27.6"
+          fill="#ece7f6"
+        />
+        <polygon points={`${front} 82.25,37.6 12.25,27.6`} fill="#dacdf1" />
+      </g>
+    </g>
+  );
+}
+
+function selectCycle(
+  setCycle: (cycle: number) => void,
+  event: React.ChangeEvent<HTMLInputElement>,
+) {
+  setCycle(event.currentTarget.valueAsNumber);
+}
+
+function ColdInspection({
+  text,
+  history,
+}: {
+  text: Text;
+  history: Report["cycles"];
+}) {
+  const [cycle, setCycle] = React.useState(history.length);
+  const initial: Shape = { bend: [0, 0], twist: [0, 0] };
+  const samples = [initial, ...history];
+  const shape = samples[cycle];
+  if (!shape) return null;
+  const points = [];
+  const scale = 36 / Math.max(0.1, ...samples.map(twistMm).map(Math.abs));
+  for (const [index, sample] of samples.entries()) {
+    const x = 114 + (index / history.length) * 92;
+    points.push(`${x},${46 - Math.abs(twistMm(sample)) * scale}`);
+  }
+  return (
+    <div className="overhead-cycles" title={text.cycleNote}>
+      <strong>{text.cold}</strong>
+      <span>
+        {text.count} {cycle} / {history.length}
+      </span>
+      <div>
+        <svg viewBox="0 0 210 54" role="img" aria-label={text.coldChart}>
+          <ColdShape shape={shape} />
+          <path d="M114 46H206" stroke="#cbd6db" />
+          <polyline
+            points={points.join(" ")}
+            stroke="#6a4ea2"
+            strokeWidth="2"
+            fill="none"
+          />
+          <circle
+            cx={114 + (92 * cycle) / history.length}
+            cy={46 - Math.abs(twistMm(shape)) * scale}
+            r="3"
+            fill="#6a4ea2"
+          />
+        </svg>
+        <input
+          aria-label={text.cycle}
+          type="range"
+          min={0}
+          max={history.length}
+          value={cycle}
+          onChange={selectCycle.bind(null, setCycle)}
+        />
+      </div>
+      <span>
+        {text.bow}{" "}
+        <b>
+          {Math.abs(bowMm(shape.bend)).toFixed(3)} {text.millimetres}
+        </b>
+      </span>
+      <span>
+        {text.residual}{" "}
+        <b>
+          {Math.abs(twistMm(shape)).toFixed(3)} {text.millimetres}
+        </b>
+      </span>
+    </div>
+  );
 }
 
 function TrayProfile({
   text,
   thermal,
-  bend,
+  shape,
+  report,
   scene,
 }: {
   text: Text;
   thermal: NonNullable<Frame["thermal"]>;
-  bend: Bend;
+  shape: Shape;
+  report: Report | null;
   scene: OverheadScene;
 }) {
   const cells = [];
@@ -463,16 +624,26 @@ function TrayProfile({
             {text.rack} {thermal.rackC.toFixed(1)} °C
           </span>
         </div>
-        <svg viewBox="0 0 210 64" aria-hidden="true">
+        <svg viewBox="0 0 210 64" role="img" aria-label={text.edges}>
+          <title>{text.edges}</title>
           <path d="M0 32H210 M66.5 6V58 M143.5 6V58" stroke="#d8e1df" />
           <polyline
-            points={profilePoints(bend)}
+            points={profilePoints(shape, -200)}
             fill="none"
             stroke="#156b61"
-            strokeWidth="3"
+            strokeWidth="2.5"
           />
           <polyline
-            points={profilePoints(thermal.freeBend)}
+            points={profilePoints(shape, 200)}
+            fill="none"
+            stroke="#3967af"
+            strokeWidth="2"
+          />
+          <polyline
+            points={profilePoints(
+              { bend: thermal.freeBend, twist: thermal.freeTwist },
+              0,
+            )}
             fill="none"
             stroke="#bf591a"
             strokeWidth="2"
@@ -483,7 +654,13 @@ function TrayProfile({
           <span title={text.bowHint}>
             {text.bow}{" "}
             <b>
-              {Math.abs(bowMm(bend)).toFixed(3)} {text.millimetres}
+              {Math.abs(bowMm(shape.bend)).toFixed(3)} {text.millimetres}
+            </b>
+          </span>
+          <span title={text.twistHint}>
+            {text.twist}{" "}
+            <b>
+              {Math.abs(twistMm(shape)).toFixed(3)} {text.millimetres}
             </b>
           </span>
           <span title={text.freeHint}>
@@ -494,6 +671,9 @@ function TrayProfile({
           </span>
         </div>
       </div>
+      {report && report.cycles.length > 0 && (
+        <ColdInspection text={text} history={report.cycles} />
+      )}
     </div>
   );
 }
@@ -583,6 +763,12 @@ function ArmReadings({
             {bow.toFixed(2)} {text.millimetres}
           </b>
         </span>
+        <span title={text.twistHint}>
+          {text.twist}{" "}
+          <b>
+            {Math.abs(twistMm(arm)).toFixed(3)} {text.millimetres}
+          </b>
+        </span>
         <span title={text.dropHint}>
           {text.drop}{" "}
           <b>
@@ -634,7 +820,7 @@ class Viewer extends React.Component<Props, State> {
     playing: true,
     slow: false,
     details: false,
-    heatMap: false,
+    heatMap: cycled(this.props.scenario),
     view:
       (this.props.scenario === "exchange" ||
         this.props.scenario === "heavy-tray" ||
@@ -644,6 +830,7 @@ class Viewer extends React.Component<Props, State> {
         this.props.scenario === "hot-tray" ||
         this.props.scenario === "hot-offset" ||
         this.props.scenario === "uneven-heat" ||
+        cycled(this.props.scenario) ||
         this.props.scenario === "blocked-view" ||
         this.props.scenario === "off-centre") &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -686,6 +873,7 @@ class Viewer extends React.Component<Props, State> {
       });
       await this.scene.load();
       if (job.signal.aborted) return;
+      this.scene.setHeatMap(this.state.heatMap);
       this.refit();
       await runExchange(
         this.props.scenario,
@@ -896,7 +1084,8 @@ class Viewer extends React.Component<Props, State> {
                   <TrayProfile
                     text={text}
                     thermal={frame.thermal}
-                    bend={frame.unloader.bend}
+                    shape={frame.unloader}
+                    report={report}
                     scene={this.scene}
                   />
                 </>

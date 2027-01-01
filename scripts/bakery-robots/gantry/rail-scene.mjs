@@ -15,7 +15,7 @@ async function loadContactReplay(signal) {
   if (
     replay.frames?.length !== duration * replay.hz + 1 ||
     !replay.report?.physicsHz ||
-    !Object.hasOwn(replay.frames[0], "thermal")
+    !replay.frames[0].unloader.twist
   )
     throw new Error(
       "Regenerate overhead.json with the native overhead-exchange journey.",

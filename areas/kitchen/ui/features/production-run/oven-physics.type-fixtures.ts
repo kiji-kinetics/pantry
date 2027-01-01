@@ -11,6 +11,9 @@ type TrayThermal = NonNullable<import("./overhead/run").Frame["thermal"]>;
 declare const deckOnly: Pick<TrayThermal, "deckC" | "rackC">;
 // @ts-expect-error A heated frame needs both the rim temperatures and free bend.
 export const missingWarp: TrayThermal = { ...deckOnly };
+declare const uncycled: Omit<TrayThermal, "setTwist" | "setBend">;
+// @ts-expect-error An unloaded shape requires both permanent angles at each end.
+export const missingColdTwist: TrayThermal = { ...uncycled, setBend: [0, 0] };
 declare const temperatures: Omit<TrayThermal, "freeBend">;
 // @ts-expect-error The panel angles at both hinges belong to each thermal sample.
 export const oneHinge: TrayThermal = { ...temperatures, freeBend: [0] };

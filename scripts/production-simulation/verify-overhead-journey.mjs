@@ -55,6 +55,8 @@ function checkGripResponse(standard, heavy, offset) {
   const nominal = standard.frames[18 * hz].loader;
   const loaded = heavy.frames[18 * hz].loader;
   const seated = heavy.frames[26 * hz].loader;
+  assert.ok(Math.abs(twistMm(lighter)) > Math.abs(twistMm(nominal)) + 0.1);
+  assert.ok(Math.abs(twistMm(offset.frames.at(-1).loader)) < 0.01);
   assert.ok(
     loaded.bend[0] > nominal.bend[0] && nominal.bend[0] > lighter.bend[0],
   );
@@ -150,6 +152,50 @@ function bowMm([front, rear]) {
   return 47.5 * (Math.sin(front) - Math.sin(rear));
 }
 
+function twistMm({ twist: [front, rear] }) {
+  return 400 * (Math.sin(front) - Math.sin(rear));
+}
+
+async function checkCycles(host, name, steps, fresh) {
+  const once = await run(host, "cycle-1", steps);
+  const aged = await run(host, "cycle-12", steps);
+  for (const trial of [once, aged]) {
+    assert.equal(trial.kind, "completed", trial.reason);
+    checkRetry(trial);
+    checkTransfer(trial, "unloader", 2.255, 15.2, 23.36);
+  }
+  const history = aged.report.cycles;
+  assert.equal(history.length, 12);
+  assert.deepEqual(once.report.cycles, history.slice(0, 1));
+  assert.deepEqual(fresh.report.cycles, []);
+  const first = twistMm(history[0]);
+  const last = twistMm(history.at(-1));
+  assert.ok(
+    first > 0 && last > first && last < 12 * first,
+    "Repeated exposure did not harden the tray",
+  );
+  const carry = 18 * aged.hz;
+  const held = aged.frames[carry];
+  const seated = aged.frames.at(-1);
+  assert.ok(
+    Math.abs(
+      twistMm(held.unloader) - twistMm(fresh.frames[carry].unloader) - last,
+    ) < 0.01,
+  );
+  assert.ok(
+    Math.abs(twistMm(seated.unloader)) < last / 4,
+    "The rack did not restrain the twist",
+  );
+  assert.deepEqual(seated.thermal.setTwist, history.at(-1).twist);
+  assert.deepEqual(seated.thermal.setBend, history.at(-1).bend);
+  assert.ok(
+    Math.max(...seated.thermal.freeTwist.map(Math.abs)) > 0,
+    "Both sides cooled identically despite unequal contact",
+  );
+  writeFileSync(join(output, name + "-cycle-12.json"), JSON.stringify(aged));
+  return { once: once.report, aged: aged.report };
+}
+
 function checkCooling(run) {
   const { frames, hz } = run;
   const oven = frames[14 * hz].thermal;
@@ -227,7 +273,10 @@ async function checkOvenPickups(host, name, steps, standard) {
     Math.abs(supportForce(uneven.frames.at(-1).unloader) - 2.255 * 9.81) < 0.5,
   );
   writeFileSync(join(output, name + "-uneven.json"), JSON.stringify(uneven));
+  const { once, aged } = await checkCycles(host, name, steps, uneven);
   return {
+    once,
+    aged,
     uneven: uneven.report,
     cooling,
     frontExpansion,
@@ -469,12 +518,12 @@ function compareReports(run, localReport, webReport) {
 }
 for (const run of ["report", "heavy", "lowFriction", "offCentre"])
   compareReports(run, native[run], browser[run]);
-for (const run of ["retry", "hot", "combined", "uneven"])
+for (const run of ["retry", "hot", "combined", "uneven", "once", "aged"])
   compareReports(run, native.oven[run], browser.oven[run]);
 writeFileSync(
   join(output, "report.json"),
   JSON.stringify({ native, browser }, null, 2) + "\n",
 );
 console.log(
-  "Passed eight tray exchanges, an interrupted run and nine fault cases on both targets.",
+  "Passed ten tray exchanges, an interrupted run and nine fault cases on both targets.",
 );

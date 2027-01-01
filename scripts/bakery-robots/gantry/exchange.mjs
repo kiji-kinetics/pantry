@@ -47,6 +47,15 @@ export const cooling = {
   rack_capacity: 1000,
   rack_air: 4,
   bend_per_k: (expansionPerK * 0.1025) / 0.017,
+  across_link: (201 * 0.1 * 0.0023) / 0.2,
+  fixture_link: [
+    [22, 0, 0],
+    [0, 0, 14],
+  ],
+  yield_cold: 0.008,
+  yield_hot: 0.0028,
+  relaxation_s: 24,
+  hardening: 0.22,
 };
 function station(name, [x, top, z], width, depth) {
   const parts = [];
