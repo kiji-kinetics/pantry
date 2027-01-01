@@ -2,7 +2,6 @@ import { evictDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
 import {
   newConversationId,
-  newProjectId,
   parseEvalListResponse,
   type EvalCommand,
   type EvalContent,
@@ -20,9 +19,9 @@ import {
   type Member,
   post,
   postJson,
-  storedConversation,
 } from "./memory-support";
 import { OTHER_ORGANISATION_ID } from "./slack-journey-support";
+import { createSharedProject, openSharedChat } from "./project-support";
 
 const MAILBOX = "integration_account_eval_mailbox";
 
@@ -43,48 +42,14 @@ async function evalCommandJourney({ task }: TestContext): Promise<void> {
     route,
     paths,
   } = await installMemoryFixture();
-  const { chat: CHAT, projects: PROJECTS, evals: EVALS } = paths;
+  const { evals: EVALS } = paths;
 
-  const projectId = newProjectId();
-  expect(
-    (
-      await post(author, PROJECTS, {
-        kind: "create_project",
-        operationId: crypto.randomUUID(),
-        projectId,
-        content: {
-          name: "Supplier operations",
-          brief: "Supplier ordering notes.",
-          references: [],
-        },
-      })
-    ).status,
-  ).toBe(200);
-  expect(
-    await postJson(author, `${PROJECTS}/${projectId}/access`, {
-      kind: "share_project",
-      operationId: crypto.randomUUID(),
-      expectedAccessRevision: 0,
-      members: [{ userId: reviewer.userId, role: "editor" }],
-    }),
-  ).toMatchObject({ status: 200 });
-  const sharedConversationId = newConversationId();
-  await createConversation(author, sharedConversationId, route);
-  const unshared = await storedConversation(author, sharedConversationId);
-  if (unshared === null) throw new Error("conversation missing");
-  expect(
-    await postJson(
-      author,
-      `${CHAT}/conversations/${sharedConversationId}/access`,
-      {
-        kind: "share_conversation",
-        operationId: crypto.randomUUID(),
-        expectedRevision: unshared.revision,
-        projectId,
-        expectedProjectAccessRevision: 1,
-      },
-    ),
-  ).toMatchObject({ status: 200, body: { kind: "accepted" } });
+  const projectId = await createSharedProject(
+    author,
+    { name: "Supplier operations", brief: "Supplier ordering notes." },
+    [{ userId: reviewer.userId, role: "editor" }],
+  );
+  const sharedConversationId = await openSharedChat(author, route, projectId);
   await instruct(author, sharedConversationId, "eval_commands_shared");
   const sharedEntry = await instructionEntry(author, sharedConversationId);
   const privateConversationId = newConversationId();

@@ -1,10 +1,9 @@
-import { env, exports } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import {
   isConversationId,
   newConversationId,
-  newProjectId,
   sideCaseHereRequestId,
   type ConversationId,
 } from "@kiji-kinetics/control-api";
@@ -20,13 +19,11 @@ import {
   lastCalledTool,
 } from "./chat-permission-support";
 import { finished } from "./chat-journey-support";
-import { commerceHeaders } from "./commerce-support";
 import {
   emptyConversation,
   installMemoryFixture,
   post,
   postJson,
-  storedConversation,
   type Member,
 } from "./memory-support";
 import { network } from "./network";
@@ -37,6 +34,7 @@ import {
   requireLastToolOutput,
 } from "./slack-journey-support";
 import { toolNamesCalledIn } from "./model-request-support";
+import { createProject, deleteArchivedChat } from "./project-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -101,18 +99,7 @@ async function sideCaseJourney({ task }: TestContext): Promise<void> {
       replyToModel.bind(null, recorded),
     ),
   );
-  const launch = newProjectId();
-  const created = await postJson(owner, paths.projects, {
-    kind: "create_project",
-    operationId: "create-launch",
-    projectId: launch,
-    content: { name: "Launch", brief: "", references: [] },
-  });
-  expect(created.body).toEqual({
-    kind: "accepted",
-    projectId: launch,
-    revision: 1,
-  });
+  const launch = await createProject(owner, { name: "Launch" });
   const parentId = newConversationId();
   expect(
     await saveConversation(
@@ -268,23 +255,7 @@ async function sideCaseJourney({ task }: TestContext): Promise<void> {
   });
   expect(recorded.childRequests).toHaveLength(1);
 
-  const parent = await storedConversation(owner, parentId);
-  if (parent === null) throw new Error("Source chat missing");
-  const conversationPath = `${paths.chat}/conversations/${parentId}`;
-  expect(
-    (
-      await patch(owner, conversationPath, {
-        action: "archive",
-        expectedRevision: parent.revision,
-      })
-    ).status,
-  ).toBe(200);
-  const deleted = await patch(owner, conversationPath, {
-    action: "delete",
-    operationId: "delete-source-chat",
-    expectedRevision: parent.revision,
-  });
-  expect(deleted.status, await deleted.clone().text()).toBe(200);
+  await deleteArchivedChat(owner, parentId);
   const orphan = await readChat(owner, paths.chat, childId);
   expect(orphan.conversation).toMatchObject({ id: childId, title: TITLE });
   expect(orphan.sideCaseSource).toEqual({ kind: "unavailable" });
@@ -466,14 +437,6 @@ function sideCasePath(
   action: "start" | "dismiss",
 ): string {
   return `${chatPath}/conversations/${conversationId}/side-cases/${proposalId}/${action}`;
-}
-
-function patch(person: Member, path: string, body: unknown): Promise<Response> {
-  return exports.default.fetch(`https://localhost${path}`, {
-    method: "PATCH",
-    headers: commerceHeaders(person.session),
-    body: JSON.stringify(body),
-  });
 }
 
 async function proposalStates(

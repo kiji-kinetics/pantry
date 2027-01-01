@@ -6,10 +6,10 @@ import type {
   ChatHistoryRule,
 } from "@kiji-kinetics/control-api/portal/chat";
 import { defineMessages } from "@kiji-kinetics/std/language";
-import { errorMessage } from "@kiji-kinetics/std";
 import { Button } from "@kiji-kinetics/ui/index";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
 import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
-import { updateChatConversation } from "./api";
+import { setChatPinned } from "./chat-changes";
 import "./chat-expiry.css";
 
 const EXPIRY_MESSAGES = defineMessages({
@@ -62,11 +62,11 @@ export async function keepChat(
   conversation: Pick<ChatConversationSummary, "id" | "title">,
 ): Promise<boolean> {
   try {
-    await updateChatConversation(organisationId, conversation.id, "keep");
+    await setChatPinned(organisationId, conversation.id, true);
     toast.success(expiryText().kept(conversation.title));
     return true;
   } catch (error) {
-    toast.error(errorMessage(error, expiryText().keepFailed));
+    toast.error(operationFailure(error, expiryText().keepFailed));
     return false;
   }
 }

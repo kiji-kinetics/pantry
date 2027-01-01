@@ -118,6 +118,10 @@ export const CAPABILITY_KEYS = {
   kitchenScenarioEdit: "kitchen.scenario.edit",
   kitchenPhysicsRun: "kitchen.physics.run",
   portalPagesRead: "portal.pages.read",
+  chatManage: "chat.manage",
+  chatShare: "chat.share",
+  projectManage: "project.manage",
+  memberPreferencesSet: "member.preferences.set",
 } as const;
 
 export const WHATSAPP_SUPPORT_ACTIVE_CASES_SCOPE = "active_cases";
@@ -991,6 +995,50 @@ const CAPABILITY_SEEDS = {
     target: "platform",
     providerDependency: NONE,
     policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.chatManage]: {
+    label: capabilityText("Keep the chats in order"),
+    description: capabilityText(
+      "Rename, pin, archive, move, branch or delete a Portal chat of the person who asked, and set, pause, resume, clear or complete its goal. A person confirms a goal, a branch and a delete on a card. The agent reaches only a chat that this person can open.",
+    ),
+    category: "agent_operations",
+    risk: "propose",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.chatShare]: {
+    label: capabilityText("Share a chat or a project"),
+    description: capabilityText(
+      "Share a Portal chat with the members of a shared project, share a project with other members of the shop, or change the members of a project. The person who asked confirms each step on a card that names who can read it.",
+    ),
+    category: "agent_operations",
+    risk: "propose",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.projectManage]: {
+    label: capabilityText("Create and change projects"),
+    description: capabilityText(
+      "Create, edit or delete a project of the person who asked, choose the default project, or move a Case to another project. A person confirms each change of a project on a card. The agent reaches only a project that this person can open.",
+    ),
+    category: "agent_operations",
+    risk: "propose",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.memberPreferencesSet]: {
+    label: capabilityText("Change the display of the person who asked"),
+    description: capabilityText(
+      "Change the language, the light or dark mode or the theme of Pantry for the person who asked. It changes nothing for other people, and each change has an Undo.",
+    ),
+    category: "agent_operations",
+    risk: "propose",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.portalPagesRead]: {
     label: capabilityText("Read the pages of the person who asked"),

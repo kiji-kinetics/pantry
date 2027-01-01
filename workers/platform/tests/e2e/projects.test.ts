@@ -40,11 +40,9 @@ import { mutateProject } from "@kiji-kinetics/conversation/projects/commands";
 import { isRecord } from "@kiji-kinetics/std";
 import {
   parseChatPlacement,
-  parseProjectCommand,
   type ChatDirectoryCommand,
   type ProjectCommand,
   type ProjectAccessCommand,
-  type ProjectId,
   type ConversationId,
   parseConversationId,
   newUserId,
@@ -70,6 +68,20 @@ import {
   type ConversationScope,
 } from "@kiji-kinetics/conversation/chat/store";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
+import {
+  archiveChat,
+  createProject,
+  deleteArchivedChat as deleteChat,
+  pinChat,
+  press,
+  type Presser,
+  refusalOf,
+  setProjectMember,
+  shareChat,
+  shareProject,
+} from "./project-support";
+import { forkChat } from "@kiji-kinetics/conversation/chat/forks";
+import { readChatControlAuthority } from "@kiji-kinetics/conversation/chat/information-flow";
 
 it(
   "organizes an owned directory atomically, preserving unseen chats and fencing competing tabs and retries",
@@ -78,32 +90,17 @@ it(
 
 async function directoryJourney(context: TestContext): Promise<void> {
   const fixture = await createProjectFixture();
+  const { presser } = fixture;
   await seedProjectChats(fixture.scope, 61);
   const directory = await projectRequest(fixture.session, "GET", null);
   expect(directory.status).toBe(200);
   const raw = await directory.json();
   if (!isRecord(raw) || typeof raw.revision !== "number")
     throw new Error("Missing directory");
-  const create: ProjectCommand = {
-    kind: "create_project",
-    projectId: requireProjectId("project_2d912df0-930f-5fbb-93b5-b3746e99b40b"),
-    operationId: "create-project_2d912df0-930f-5fbb-93b5-b3746e99b40b",
-    content: {
-      name: "Bakery capacity",
-      brief: "Plan cold-tray handoff",
-      references: [],
-    },
-  };
-  const accepted = await projectCommandRequest(fixture.session, create);
-  expect(accepted.status).toBe(200);
-  expect(await accepted.json()).toEqual({
-    kind: "accepted",
-    projectId: create.projectId,
-    revision: 1,
+  const projectId = await createProject(presser, {
+    name: "Bakery capacity",
+    brief: "Plan cold-tray handoff",
   });
-  expect(
-    await (await projectCommandRequest(fixture.session, create)).json(),
-  ).toEqual({ kind: "accepted", projectId: create.projectId, revision: 1 });
   expect(
     (await readProjectDirectory(fixtureDatabase(), fixture.scope)).revision,
   ).toBe(raw.revision + 1);
@@ -146,40 +143,35 @@ async function directoryJourney(context: TestContext): Promise<void> {
     expectedDirectoryRevision: raw.revision + 1,
     conversationId: fixtureConversationId(0),
     expectedMembershipRevision: 1,
-    destination: {
-      projectId: requireProjectId(
-        "project_2d912df0-930f-5fbb-93b5-b3746e99b40b",
-      ),
-    },
+    destination: { projectId },
     insertion: { kind: "end" },
   };
-  const simultaneousMoves = await Promise.all([
-    projectRequest(fixture.session, "POST", move),
-    projectRequest(fixture.session, "POST", move),
-  ]);
-  for (const response of simultaneousMoves) {
-    expect(await response.json()).toEqual({
+  const sendMove = async (command: ChatDirectoryCommand) =>
+    mutateChatDirectory(
+      await currentDirectoryScope(),
+      fixture.scope.userId,
+      command,
+      Date.now(),
+    );
+  for (const accepted of await Promise.all([sendMove(move), sendMove(move)]))
+    expect(accepted).toEqual({
       kind: "accepted",
       directoryRevision: raw.revision + 2,
     });
-    expect(response.status).toBe(200);
-  }
   expect(
-    (
-      await projectRequest(fixture.session, "POST", {
-        ...move,
-        operationId: "competing-move",
-        conversationId: fixtureConversationId(60),
-      })
-    ).status,
-  ).toBe(409);
+    await sendMove({
+      ...move,
+      operationId: "competing-move",
+      conversationId: fixtureConversationId(60),
+    }),
+  ).toMatchObject({ kind: "rejected" });
   const placement = await fixtureDatabase()
     .prepare(
       "SELECT cp.project_id, cp.revision AS membership_revision, u.manual_position FROM portal_conversation c JOIN case_project cp ON cp.organisation_id = c.organisation_id AND cp.case_id = c.case_id JOIN portal_conversation_user u ON u.organisation_id = c.organisation_id AND u.conversation_id = c.conversation_id AND u.user_id = c.user_id WHERE c.conversation_id = 'conv_00000000-0000-4000-8000-000000000000'",
     )
     .first();
   expect(placement).toMatchObject({
-    project_id: "project_2d912df0-930f-5fbb-93b5-b3746e99b40b",
+    project_id: projectId,
     membership_revision: 2,
   });
   const moved = await readConversation(
@@ -201,27 +193,29 @@ async function directoryJourney(context: TestContext): Promise<void> {
       )
     ).kind,
   ).toBe("conflict");
-  const noOp: ChatDirectoryCommand = {
-    ...move,
-    operationId: "same-place",
-    expectedDirectoryRevision: raw.revision + 2,
-    expectedMembershipRevision: 2,
+  const sameOrder = {
+    chatId: move.conversationId,
+    projectId,
+    before: null,
   };
-  expect(
-    await (await projectRequest(fixture.session, "POST", noOp)).json(),
-  ).toEqual({ kind: "accepted", directoryRevision: raw.revision + 2 });
-  const unseen = await projectRequest(fixture.session, "POST", {
-    ...move,
-    operationId: "move-unseen",
-    expectedDirectoryRevision: raw.revision + 2,
-    conversationId: fixtureConversationId(60),
-    insertion: { kind: "before", conversationId: fixtureConversationId(0) },
+  expect(await press(presser, "chat.move", sameOrder)).toMatchObject({
+    changed: false,
   });
-  expect(unseen.status).toBe(200);
+  expect(
+    (await readProjectDirectory(fixtureDatabase(), fixture.scope)).revision,
+  ).toBe(raw.revision + 2);
+  expect(
+    await press(presser, "chat.move", {
+      chatId: fixtureConversationId(60),
+      projectId,
+      before: move.conversationId,
+    }),
+  ).toMatchObject({ changed: true });
   const rows = await fixtureDatabase()
     .prepare(
-      "SELECT c.conversation_id FROM portal_conversation c JOIN portal_conversation_user u ON u.organisation_id = c.organisation_id AND u.conversation_id = c.conversation_id AND u.user_id = c.user_id JOIN case_project cp ON cp.organisation_id = c.organisation_id AND cp.case_id = c.case_id WHERE cp.project_id = 'project_2d912df0-930f-5fbb-93b5-b3746e99b40b' ORDER BY u.manual_position",
+      "SELECT c.conversation_id FROM portal_conversation c JOIN portal_conversation_user u ON u.organisation_id = c.organisation_id AND u.conversation_id = c.conversation_id AND u.user_id = c.user_id JOIN case_project cp ON cp.organisation_id = c.organisation_id AND cp.case_id = c.case_id WHERE cp.project_id = ? ORDER BY u.manual_position",
     )
+    .bind(projectId)
     .all();
   expect(rows.results).toEqual([
     { conversation_id: "conv_00000000-0000-4000-8000-000000000060" },
@@ -232,17 +226,6 @@ async function directoryJourney(context: TestContext): Promise<void> {
       .prepare("SELECT COUNT(*) AS count FROM portal_conversation")
       .first("count"),
   ).toBe(61);
-  expect(
-    parseProjectCommand({
-      ...move,
-      destination: {
-        kind: "project",
-        projectId: requireProjectId(
-          "project_2d912df0-930f-5fbb-93b5-b3746e99b40b",
-        ),
-      },
-    }),
-  ).toBeNull();
   expect(parseChatPlacement({ position: 1, membershipRevision: 1 })).toBeNull();
   await verifyQueuedProjectBinding(fixture.scope);
   const firstPage = await chatApiRequest(
@@ -283,89 +266,49 @@ async function directoryJourney(context: TestContext): Promise<void> {
     nextActiveCursor: null,
     conversations: expect.any(Array),
   });
-  const path = `/v1/control/organisations/${ORGANISATION_ID}/chat/conversations/conv_00000000-0000-4000-8000-000000000000`;
-  await chatApiRequest(fixture.session, path, "PATCH", { action: "pin" });
-  const archived = await chatApiRequest(fixture.session, path, "PATCH", {
-    action: "archive",
-    expectedRevision: 2,
+  const organized = move.conversationId;
+  await pinChat(presser, organized);
+  await archiveChat(presser, organized);
+  const archived = await readConversation(
+    fixtureDatabase(),
+    fixture.scope,
+    organized,
+  );
+  if (archived === null) throw new Error("Missing archived chat");
+  expect(archived.metadata).toEqual({
+    lifecycle: "archived",
+    archivedAt: expect.any(Number),
+    pinnedAt: expect.any(Number),
   });
-  expect(archived.status).toBe(200);
-  const archiveBody = await archived.json();
-  if (!isRecord(archiveBody) || !isRecord(archiveBody.conversation))
-    throw new Error("Missing archive result");
-  expect(archiveBody.conversation.pinnedAt).toEqual(expect.any(Number));
-  expect(
-    (
-      await chatApiRequest(fixture.session, path, "PATCH", {
-        action: "restore",
-        expectedRevision: 2,
-      })
-    ).status,
-  ).toBe(200);
+  await archiveChat(presser, organized, false);
   const restored = await readConversation(
     fixtureDatabase(),
     fixture.scope,
-    "conv_00000000-0000-4000-8000-000000000000",
+    organized,
   );
   if (restored === null) throw new Error("Missing restored chat");
   expect(restored.placement).toMatchObject({
-    projectId: requireProjectId("project_2d912df0-930f-5fbb-93b5-b3746e99b40b"),
+    projectId,
     membershipRevision: 2,
   });
-  expect(restored.metadata.pinnedAt).toBe(archiveBody.conversation.pinnedAt);
+  expect(restored.metadata.pinnedAt).toBe(archived.metadata.pinnedAt);
+  await press(presser, "chat.rename", {
+    chatId: organized,
+    title: "Accepted production plan",
+    from: restored.conversation.title,
+  });
+  await archiveChat(presser, organized, false);
+  expect(await refusalOf(presser, "chat.delete", { chatId: organized })).toBe(
+    "chat_not_archived",
+  );
+  await deleteChat(presser, organized);
+  await press(presser, "chat.delete", { chatId: organized });
   expect(
-    (
-      await chatApiRequest(fixture.session, path, "PATCH", {
-        action: "rename",
-        title: "Accepted production plan",
-        expectedRevision: restored.revision,
-      })
-    ).status,
-  ).toBe(200);
-  expect(
-    (
-      await chatApiRequest(fixture.session, path, "PATCH", {
-        action: "restore",
-        expectedRevision: archiveBody.conversation.revision,
-      })
-    ).status,
-  ).toBe(200);
-  expect(
-    (
-      await chatApiRequest(fixture.session, path, "PATCH", {
-        action: "delete",
-        operationId: "delete-active",
-        expectedRevision: 3,
-      })
-    ).status,
-  ).toBe(409);
-  expect(
-    (
-      await chatApiRequest(fixture.session, path, "PATCH", {
-        action: "archive",
-        expectedRevision: 3,
-      })
-    ).status,
-  ).toBe(200);
-  const deletion = {
-    action: "delete",
-    operationId: "delete-archived",
-    expectedRevision: 3,
-  };
-  expect(
-    (await chatApiRequest(fixture.session, path, "PATCH", deletion)).status,
-  ).toBe(200);
-  expect(
-    (await chatApiRequest(fixture.session, path, "PATCH", deletion)).status,
-  ).toBe(200);
-  expect(
-    (
-      await chatApiRequest(fixture.session, path, "PATCH", {
-        action: "restore",
-        expectedRevision: 3,
-      })
-    ).status,
-  ).toBe(404);
+    await refusalOf(presser, "chat.set_archived", {
+      chatId: organized,
+      archived: false,
+    }),
+  ).toBe("chat_not_found");
   expect(
     await readConversation(
       fixtureDatabase(),
@@ -426,11 +369,8 @@ async function verifyArchivedPagination(
   }>
 > {
   const path = `/v1/control/organisations/${ORGANISATION_ID}/chat`;
-  const pinnedPath = `${path}/conversations/conv_00000000-0000-4000-8000-000000000060`;
-  expect(
-    (await chatApiRequest(session, pinnedPath, "PATCH", { action: "pin" }))
-      .status,
-  ).toBe(200);
+  const pinnedId = fixtureConversationId(60);
+  await pinChat({ organisationId: ORGANISATION_ID, session }, pinnedId);
   const pinned = await readConversation(
     fixtureDatabase(),
     scope,
@@ -438,17 +378,10 @@ async function verifyArchivedPagination(
   );
   if (pinned === null) throw new Error("Missing pinned project chat");
   for (let index = 1; index < 61; index += 1) {
-    const id = fixtureConversationId(index);
-    const stored = await readConversation(fixtureDatabase(), scope, id);
-    if (stored === null) throw new Error("Missing archive candidate");
-    expect(
-      (
-        await chatApiRequest(session, `${path}/conversations/${id}`, "PATCH", {
-          action: "archive",
-          expectedRevision: stored.revision,
-        })
-      ).status,
-    ).toBe(200);
+    await archiveChat(
+      { organisationId: ORGANISATION_ID, session },
+      fixtureConversationId(index),
+    );
   }
   const first: unknown = await (
     await chatApiRequest(session, path, "GET", null)
@@ -495,20 +428,11 @@ async function verifyArchivedPagination(
     ),
   );
   expect(ids.size).toBe(60);
-  const archived = await readConversation(
-    fixtureDatabase(),
-    scope,
-    "conv_00000000-0000-4000-8000-000000000060",
+  await archiveChat(
+    { organisationId: ORGANISATION_ID, session },
+    pinnedId,
+    false,
   );
-  if (archived === null) throw new Error("Missing pinned archive");
-  expect(
-    (
-      await chatApiRequest(session, pinnedPath, "PATCH", {
-        action: "restore",
-        expectedRevision: archived.revision,
-      })
-    ).status,
-  ).toBe(200);
   const restored = await readConversation(
     fixtureDatabase(),
     scope,
@@ -533,6 +457,7 @@ function readArchivedId(raw: unknown): string {
 export async function createProjectFixture(): Promise<{
   scope: ConversationScope;
   session: IssuedControlSession;
+  presser: Presser;
 }> {
   await installSlackActorFixture();
   const identity = parseUserId("user_ddea8ec2-b424-5505-a2f4-8f66b89b13ab");
@@ -552,6 +477,7 @@ export async function createProjectFixture(): Promise<{
   return {
     scope: { organisationId: ORGANISATION_ID, userId: identity.value },
     session,
+    presser: { organisationId: ORGANISATION_ID, session },
   };
 }
 
@@ -603,18 +529,6 @@ export async function projectRequest(
     session,
     `/v1/control/organisations/${ORGANISATION_ID}/chat/projects`,
     method,
-    body,
-  );
-}
-
-export async function projectCommandRequest(
-  session: IssuedControlSession,
-  body: ProjectCommand,
-): Promise<Response> {
-  return chatApiRequest(
-    session,
-    `/v1/control/organisations/${ORGANISATION_ID}/projects`,
-    "POST",
     body,
   );
 }
@@ -788,13 +702,17 @@ async function directoryPlacementJourney({ task }: TestContext) {
   expect(
     await mutateProject(env, execution, placementActor, create, Date.now()),
   ).toMatchObject({ kind: "rejected" });
-  expect((await projectCommandRequest(fixture.session, create)).status).toBe(
-    200,
-  );
+  const send = async (command: ProjectCommand) =>
+    mutateProject(
+      env,
+      await currentDirectoryScope(),
+      placementActor,
+      command,
+      Date.now(),
+    );
+  expect(await send(create)).toMatchObject({ kind: "accepted" });
   const created = await directoryPlacementEvidence();
-  expect((await projectCommandRequest(fixture.session, create)).status).toBe(
-    200,
-  );
+  expect(await send(create)).toMatchObject({ kind: "accepted" });
   expect(await directoryPlacementEvidence()).toEqual(created);
 
   await seedProjectChats(fixture.scope, 2);
@@ -829,13 +747,16 @@ async function directoryPlacementJourney({ task }: TestContext) {
       .run();
   }
   expect(await directoryPlacementEvidence()).toEqual(beforeMove);
-  expect((await projectRequest(fixture.session, "POST", move)).status).toBe(
-    200,
-  );
+  const sendMove = async () =>
+    mutateChatDirectory(
+      await currentDirectoryScope(),
+      fixture.scope.userId,
+      move,
+      Date.now(),
+    );
+  expect(await sendMove()).toMatchObject({ kind: "accepted" });
   const moved = await directoryPlacementEvidence();
-  expect((await projectRequest(fixture.session, "POST", move)).status).toBe(
-    200,
-  );
+  expect(await sendMove()).toMatchObject({ kind: "accepted" });
   expect(await directoryPlacementEvidence()).toEqual(moved);
   expect(
     (
@@ -863,18 +784,13 @@ async function directoryPlacementJourney({ task }: TestContext) {
     )?.placement,
   ).toMatchObject({ projectId: defaultProjectId, membershipRevision: 1 });
 
-  const edit: ProjectCommand = {
-    kind: "edit_project",
-    operationId: "p55_edit",
+  await press(fixture.presser, "project.edit", {
     projectId: create.projectId,
-    expectedProjectRevision: 1,
-    content: {
-      name: "Regional bakery revised",
-      brief: "Ready for dispatch",
-      references: [],
-    },
-  };
-  expect((await projectCommandRequest(fixture.session, edit)).status).toBe(200);
+    revision: 1,
+    name: "Regional bakery revised",
+    brief: "Ready for dispatch",
+    references: null,
+  });
   const arrange: ChatDirectoryCommand = {
     kind: "set_project_placement",
     operationId: "p55_arrange",
@@ -886,16 +802,9 @@ async function directoryPlacementJourney({ task }: TestContext) {
   expect((await projectRequest(fixture.session, "POST", arrange)).status).toBe(
     200,
   );
-  const remove: ProjectCommand = {
-    kind: "delete_project",
-    operationId: "p55_remove",
+  await press(fixture.presser, "project.delete", {
     projectId: create.projectId,
-    expectedProjectRevision: 2,
-    expectedAccessRevision: 0,
-  };
-  expect((await projectCommandRequest(fixture.session, remove)).status).toBe(
-    200,
-  );
+  });
   expect(
     (
       await readConversation(
@@ -1142,11 +1051,7 @@ async function operatorPlacementJourney({ task }: TestContext) {
     ),
   ).toMatchObject({ ok: false });
   expect(await directoryPlacementEvidence()).toEqual(before);
-  const path = `/v1/control/organisations/${ORGANISATION_ID}/chat/conversations/${id}`;
-  expect(
-    (await chatApiRequest(fixture.session, path, "PATCH", { action: "pin" }))
-      .status,
-  ).toBe(200);
+  await pinChat(fixture.presser, id);
   const edited = await readConversation(fixtureDatabase(), fixture.scope, id);
   if (!edited) throw new Error("Missing edited chat");
   expect(edited.metadata.pinnedAt).not.toBeNull();
@@ -1187,26 +1092,12 @@ async function operatorPlacementJourney({ task }: TestContext) {
       .run();
   }
   expect(await directoryPlacementEvidence()).toEqual(uninitialized);
-  expect(
-    (
-      await chatApiRequest(fixture.session, path, "PATCH", {
-        action: "archive",
-        expectedRevision: edited.revision,
-      })
-    ).status,
-  ).toBe(200);
+  await archiveChat(fixture.presser, id);
   expect(
     (await readConversation(fixtureDatabase(), fixture.scope, id))?.metadata
       .lifecycle,
   ).toBe("archived");
-  expect(
-    (
-      await chatApiRequest(fixture.session, path, "PATCH", {
-        action: "restore",
-        expectedRevision: edited.revision,
-      })
-    ).status,
-  ).toBe(200);
+  await archiveChat(fixture.presser, id, false);
   expect(
     (await readConversation(fixtureDatabase(), fixture.scope, id))?.metadata
       .lifecycle,
@@ -1473,33 +1364,10 @@ async function revokedConversationPlacementJourney({ task }: TestContext) {
       Date.now(),
     )
     .run();
-  const projectAccess = `/v1/control/organisations/${ORGANISATION_ID}/projects/${projectId}/access`;
-  expect(
-    (
-      await chatApiRequest(fixture.session, projectAccess, "POST", {
-        kind: "share_project",
-        operationId: crypto.randomUUID(),
-        expectedAccessRevision: 0,
-        members: [{ userId: contributor, role: "editor" }],
-      })
-    ).status,
-  ).toBe(200);
-  expect(
-    (
-      await chatApiRequest(
-        fixture.session,
-        `/v1/control/organisations/${ORGANISATION_ID}/chat/conversations/${id}/access`,
-        "POST",
-        {
-          kind: "share_conversation",
-          operationId: crypto.randomUUID(),
-          projectId,
-          expectedRevision: 1,
-          expectedProjectAccessRevision: 1,
-        },
-      )
-    ).status,
-  ).toBe(200);
+  await shareProject(fixture.presser, projectId, [
+    { userId: contributor, role: "editor" },
+  ]);
+  await shareChat(fixture.presser, id, projectId);
   expect(
     await saveConversation(
       await currentDirectoryScope(),
@@ -1557,16 +1425,7 @@ async function revokedConversationPlacementJourney({ task }: TestContext) {
       shared.revision,
     ),
   ).toEqual({ kind: "saved" });
-  expect(
-    (
-      await chatApiRequest(fixture.session, projectAccess, "POST", {
-        kind: "remove_project_member",
-        operationId: crypto.randomUUID(),
-        expectedAccessRevision: 1,
-        userId: contributor,
-      })
-    ).status,
-  ).toBe(200);
+  await setProjectMember(fixture.presser, projectId, contributor, null);
   const before = await directoryPlacementEvidence();
   const snapshot = await readConversation(fixtureDatabase(), fixture.scope, id);
   expect(snapshot?.conversation.work.kind).toBe("running");
@@ -1694,40 +1553,30 @@ async function sharingPlacementJourney({ task }: TestContext) {
   const fixture = await createProjectFixture();
   await seedProjectChats(fixture.scope, 1);
   const contributor = await installRevocationContributor();
-  const projectId = requireProjectId(
-    "project_00000000-0000-4000-8000-000000000056",
-  );
-  const targetId = requireProjectId(
-    "project_00000000-0000-4000-8000-000000000057",
-  );
-  await createPlacementProject(fixture, projectId, "Shared handoff");
-  await createPlacementProject(fixture, targetId, "New audience");
+  const { presser } = fixture;
+  const projectId = await createProject(presser, { name: "Shared handoff" });
+  const targetId = await createProject(presser, { name: "New audience" });
   const projectCommand: ProjectAccessCommand = {
     kind: "share_project",
     operationId: crypto.randomUUID(),
     expectedAccessRevision: 0,
     members: [{ userId: contributor, role: "editor" }],
   };
-  const projectPath = `/v1/control/organisations/${ORGANISATION_ID}/projects/${projectId}/access`;
-  expect(
-    (await chatApiRequest(fixture.session, projectPath, "POST", projectCommand))
-      .status,
-  ).toBe(200);
+  const sendShare = async () =>
+    mutateProjectAccess(
+      env,
+      await currentDirectoryScope(),
+      fixture.scope.userId,
+      projectId,
+      projectCommand,
+    );
+  expect(await sendShare()).toMatchObject({ kind: "accepted" });
   const projectAccepted = await sharingDeletionEvidence();
-  expect(
-    (await chatApiRequest(fixture.session, projectPath, "POST", projectCommand))
-      .status,
-  ).toBe(200);
+  expect(await sendShare()).toMatchObject({ kind: "accepted" });
   expect(await sharingDeletionEvidence()).toEqual(projectAccepted);
-  const targetPath = `/v1/control/organisations/${ORGANISATION_ID}/projects/${targetId}/access`;
-  expect(
-    (
-      await chatApiRequest(fixture.session, targetPath, "POST", {
-        ...projectCommand,
-        operationId: crypto.randomUUID(),
-      })
-    ).status,
-  ).toBe(200);
+  await shareProject(presser, targetId, [
+    { userId: contributor, role: "editor" },
+  ]);
   const id = fixtureConversationId(0);
   const share: ConversationSharingCommand = {
     kind: "share_conversation",
@@ -1752,16 +1601,9 @@ async function sharingPlacementJourney({ task }: TestContext) {
   } finally {
     await fixtureDatabase().prepare("DROP TRIGGER sharing_batch_failure").run();
   }
-  const conversationPath = `/v1/control/organisations/${ORGANISATION_ID}/chat/conversations/${id}/access`;
-  expect(
-    (await chatApiRequest(fixture.session, conversationPath, "POST", share))
-      .status,
-  ).toBe(200);
+  await shareChat(presser, id, projectId);
   const shared = await sharingDeletionEvidence();
-  expect(
-    (await chatApiRequest(fixture.session, conversationPath, "POST", share))
-      .status,
-  ).toBe(200);
+  await shareChat(presser, id, projectId);
   expect(await sharingDeletionEvidence()).toEqual(shared);
   const move: ConversationSharingCommand = {
     kind: "move_shared_conversation",
@@ -1795,10 +1637,7 @@ async function sharingPlacementJourney({ task }: TestContext) {
   expect(
     await shareConversation(env, moveExecution, fixture.scope.userId, id, move),
   ).toMatchObject({ kind: "rejected" });
-  expect(
-    (await chatApiRequest(fixture.session, conversationPath, "POST", move))
-      .status,
-  ).toBe(200);
+  await shareChat(presser, id, targetId);
   const moved = await readConversation(fixtureDatabase(), fixture.scope, id);
   if (moved === null) throw new Error("Missing moved shared chat");
   const contributorScope = {
@@ -1871,9 +1710,7 @@ async function sharingPlacementJourney({ task }: TestContext) {
   } finally {
     await fixtureDatabase().prepare("DROP TRIGGER sharing_batch_failure").run();
   }
-  expect(
-    (await chatApiRequest(fixture.session, targetPath, "POST", remove)).status,
-  ).toBe(200);
+  await setProjectMember(presser, targetId, contributor, null);
   expect(
     await readConversation(fixtureDatabase(), contributorScope, id),
   ).toBeNull();
@@ -1893,9 +1730,7 @@ async function sharingPlacementJourney({ task }: TestContext) {
     membershipRevision: 2,
   });
   const removed = await sharingDeletionEvidence();
-  expect(
-    (await chatApiRequest(fixture.session, targetPath, "POST", remove)).status,
-  ).toBe(200);
+  await setProjectMember(presser, targetId, contributor, null);
   expect(await sharingDeletionEvidence()).toEqual(removed);
   Object.assign(task.meta, {
     sharingPlacementEvidence: {
@@ -1903,28 +1738,11 @@ async function sharingPlacementJourney({ task }: TestContext) {
       retiredScopes: "cannot create receipts or retry accepted mutations",
       rollback:
         "late directory failure rolls back sharing and membership effects with their receipts",
-      freshHttp: "operations succeed and receipt replay has no new effects",
+      freshHttp: "operations succeed and a second press has no new effects",
       removal: "revokes shared access and detaches private member chat",
       final: removed,
     },
   });
-}
-
-async function createPlacementProject(
-  fixture: Awaited<ReturnType<typeof createProjectFixture>>,
-  projectId: ProjectId,
-  name: string,
-) {
-  expect(
-    (
-      await projectCommandRequest(fixture.session, {
-        kind: "create_project",
-        operationId: crypto.randomUUID(),
-        projectId,
-        content: { name, brief: "", references: [] },
-      })
-    ).status,
-  ).toBe(200);
 }
 
 async function installSharingRollback() {
@@ -1990,32 +1808,27 @@ async function deletionPlacementJourney({ task }: TestContext) {
   const fixture = await createProjectFixture();
   await seedProjectChats(fixture.scope, 2);
   const id = fixtureConversationId(0);
-  const path = `/v1/control/organisations/${ORGANISATION_ID}/chat/conversations/${id}`;
   await fixtureDatabase()
     .prepare(
       "UPDATE organisation_onboarding SET lifecycle = 'active', activation_attempt_id = NULL, readiness_version = NULL, activation_receipt_id = 'receipt_p55_deletion', activated_at = ? WHERE organisation_id = ?",
     )
     .bind(Date.now(), ORGANISATION_ID)
     .run();
-  const fork = await chatApiRequest(fixture.session, path, "PATCH", {
-    action: "fork",
-    operationId: "p55_failed_fork",
-    messageId: "response_not_accepted",
-  });
-  expect(fork.status).toBe(409);
-  const forkBody = await fork.json();
-  if (!isRecord(forkBody) || typeof forkBody.conversationId !== "string")
-    throw new Error("Missing failed fork receipt");
-  const destination = parseConversationId(forkBody.conversationId);
-  if (!destination.ok) throw new Error(destination.error.code);
-  expect(
-    (
-      await chatApiRequest(fixture.session, path, "PATCH", {
-        action: "archive",
-        expectedRevision: 1,
-      })
-    ).status,
-  ).toBe(200);
+  const authority = await readChatControlAuthority(
+    fixtureDatabase(),
+    fixture.scope,
+  );
+  if (authority === null) throw new Error("Missing fork authority");
+  const fork = await forkChat(
+    env,
+    await currentDirectoryScope(),
+    fixture.scope.userId,
+    authority,
+    id,
+    { operationId: "p55_failed_fork", messageId: "response_not_accepted" },
+  );
+  if (fork.kind !== "failed") throw new Error(`The fork is ${fork.kind}`);
+  await archiveChat(fixture.presser, id);
   const command = { operationId: "p55_deletion_cleanup", expectedRevision: 1 };
   const initial = await sharingDeletionEvidence();
   const admissionScope = await currentDirectoryScope();
@@ -2120,7 +1933,7 @@ async function deletionPlacementJourney({ task }: TestContext) {
         .prepare(
           "SELECT status FROM portal_chat_deletion WHERE organisation_id = ? AND conversation_id = ?",
         )
-        .bind(ORGANISATION_ID, destination.value)
+        .bind(ORGANISATION_ID, fork.conversationId)
         .first("status"),
     ).toBe("deleted");
     expect(
@@ -2128,7 +1941,7 @@ async function deletionPlacementJourney({ task }: TestContext) {
         .prepare(
           "SELECT status FROM portal_chat_fork WHERE organisation_id = ? AND destination_conversation_id = ?",
         )
-        .bind(ORGANISATION_ID, destination.value)
+        .bind(ORGANISATION_ID, fork.conversationId)
         .first("status"),
     ).toBe("erased");
   } finally {
@@ -2136,14 +1949,9 @@ async function deletionPlacementJourney({ task }: TestContext) {
       .prepare("DROP TRIGGER deletion_final_failure")
       .run();
   }
-  const deletion = { action: "delete", ...command };
-  expect(
-    (await chatApiRequest(fixture.session, path, "PATCH", deletion)).status,
-  ).toBe(200);
+  await press(fixture.presser, "chat.delete", { chatId: id });
   const accepted = await sharingDeletionEvidence();
-  expect(
-    (await chatApiRequest(fixture.session, path, "PATCH", deletion)).status,
-  ).toBe(200);
+  await press(fixture.presser, "chat.delete", { chatId: id });
   expect(await sharingDeletionEvidence()).toEqual(accepted);
   expect(
     await readConversation(fixtureDatabase(), fixture.scope, id),
@@ -2155,15 +1963,6 @@ async function deletionPlacementJourney({ task }: TestContext) {
       fixtureConversationId(1),
     ),
   ).not.toBeNull();
-  expect(
-    (
-      await chatApiRequest(fixture.session, path, "PATCH", {
-        ...deletion,
-        operationId: "competing_deletion",
-      })
-    ).status,
-  ).toBe(409);
-  expect(await sharingDeletionEvidence()).toEqual(accepted);
   Object.assign(task.meta, {
     deletionPlacementEvidence: {
       admissionFreeze: "no tombstone or cleanup writes",
@@ -2174,8 +1973,7 @@ async function deletionPlacementJourney({ task }: TestContext) {
         "late directory failure preserves root transcript and directory; terminal receipt rolls back",
       descendantRecovery:
         "failed fork journal erased and child tombstone settled before root retry",
-      freshHttp:
-        "retry deletes once; replay is stable and another operation is rejected",
+      freshHttp: "retry deletes once and a second press changes nothing",
       independentChat: "preserved",
       final: accepted,
     },

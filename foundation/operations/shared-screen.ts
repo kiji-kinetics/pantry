@@ -16,11 +16,13 @@ export function answersOnSharedScreen(
   operation: Pick<Operation, "authority" | "destination">,
   decision: Pick<OperationDecision, "level" | "askerPersonId">,
 ): boolean {
+  const { readRole } = operation.authority;
   return (
     decision.level <= HIGHEST_SPOKEN_LEVEL &&
     decision.askerPersonId === null &&
     operation.destination === null &&
-    roleReaches(SCREEN_READER, operation.authority.readRole) &&
+    readRole !== "asker" &&
+    roleReaches(SCREEN_READER, readRole) &&
     (roleReaches(SCREEN_READER, decideRoleOf(operation)) ||
       operation.authority.sharedScreen === "may_decide")
   );

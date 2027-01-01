@@ -162,7 +162,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## foundation/conversation
 
-- Folders: 14
+- Folders: 15
   - `foundation/conversation/`
   - `foundation/conversation/actors/`
   - `foundation/conversation/actors/case/`
@@ -175,6 +175,7 @@ import each of its files. A module with no line for one of these has none.
   - `foundation/conversation/control/routes/agents/`
   - `foundation/conversation/data/`
   - `foundation/conversation/messages/`
+  - `foundation/conversation/operations/`
   - `foundation/conversation/projects/`
   - `foundation/conversation/slack/`
 - Packages: `foundation/conversation`

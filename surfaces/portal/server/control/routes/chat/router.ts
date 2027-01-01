@@ -1,11 +1,7 @@
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { handlePortalChat, type PortalChatExecution } from "../chat";
 import { handlePortalChatCancel } from "./cancel";
-import {
-  handlePortalChatConversation,
-  handlePortalChatDraft,
-  handlePortalChatRead,
-} from "./conversation";
+import { handlePortalChatDraft, handlePortalChatRead } from "./conversation";
 import { handlePortalChatPermission } from "./permission";
 import {
   handlePortalChatSurfaceEffects,
@@ -44,11 +40,6 @@ export type PortalChatControlRoute =
       readonly kind: "portalChatSurfaceReceipt";
       readonly organisationIdRaw: string;
       readonly effectIdRaw: string;
-    }
-  | {
-      readonly kind: "portalChatConversation";
-      readonly organisationIdRaw: string;
-      readonly conversationIdRaw: string;
     }
   | {
       readonly kind:
@@ -201,16 +192,6 @@ export function matchPortalChatControlRoute(
       organisationIdRaw: decode(read[0]),
       conversationIdRaw: decode(read[1]),
     };
-  const conversation = match(
-    pathname,
-    /^\/v1\/control\/organisations\/([^/]+)\/chat\/conversations\/([^/]+)$/u,
-  );
-  if (conversation !== null)
-    return {
-      kind: "portalChatConversation",
-      organisationIdRaw: decode(conversation[0]),
-      conversationIdRaw: decode(conversation[1]),
-    };
   const authoring = match(
     pathname,
     /^\/v1\/control\/organisations\/([^/]+)\/chat$/u,
@@ -257,13 +238,6 @@ export function handlePortalChatControlRoute(
         env,
         route.organisationIdRaw,
         route.effectIdRaw,
-      );
-    case "portalChatConversation":
-      return handlePortalChatConversation(
-        request,
-        env,
-        route.organisationIdRaw,
-        route.conversationIdRaw,
       );
     case "portalChatDraft":
       return handlePortalChatDraft(

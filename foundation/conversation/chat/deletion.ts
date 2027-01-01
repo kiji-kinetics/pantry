@@ -134,6 +134,44 @@ export async function deleteArchivedChat(
   );
 }
 
+export type OpenChatDeletion = ChatDeletionCommand &
+  Readonly<{ state: "open" }>;
+
+export async function readChatDeletion(
+  db: OrganisationDatabase,
+  scope: ConversationScope,
+  conversationId: ConversationId,
+): Promise<OpenChatDeletion | Readonly<{ state: "done" }> | null> {
+  const receipt = await readDeletionReceipt(db, scope, conversationId);
+  if (receipt === null) return null;
+  const { operationId, expectedRevision } = receipt;
+  return receipt.kind === "deleted"
+    ? { state: "done" }
+    : { state: "open", operationId, expectedRevision };
+}
+
+export async function countChatBranches(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  conversationId: ConversationId,
+): Promise<number> {
+  const row = await db
+    .prepare(
+      `WITH RECURSIVE branch (id) AS (
+         SELECT destination_conversation_id FROM portal_chat_fork
+         WHERE organisation_id = ?1 AND source_conversation_id = ?2 AND status <> 'erased'
+         UNION
+         SELECT f.destination_conversation_id FROM portal_chat_fork f
+         JOIN branch b ON b.id = f.source_conversation_id
+         WHERE f.organisation_id = ?1 AND f.status <> 'erased')
+       SELECT COUNT(*) AS branches FROM branch b
+       JOIN portal_conversation c ON c.organisation_id = ?1 AND c.conversation_id = b.id`,
+    )
+    .bind(organisationId, conversationId)
+    .first<{ branches: number }>();
+  return row?.branches ?? 0;
+}
+
 export async function expireChat(
   env: Env,
   execution: OrganisationExecutionScope,
@@ -617,8 +655,6 @@ function parseDeletionCleanup(raw: unknown): DeletionCleanup {
 type PendingChatDeletion = Readonly<{
   conversationId: ConversationId;
   title: string;
-  operationId: string;
-  expectedRevision: number;
   kind: "cleaning" | "failed";
 }>;
 export async function listPendingChatDeletions(
@@ -627,14 +663,12 @@ export async function listPendingChatDeletions(
 ): Promise<readonly PendingChatDeletion[]> {
   const rows = await placement.database
     .prepare(
-      "SELECT x.conversation_id, json_extract(c.state_json, '$.title') AS title, x.operation_id, x.expected_revision, x.status FROM portal_chat_deletion x JOIN portal_conversation c ON c.organisation_id = x.organisation_id AND c.conversation_id = x.conversation_id WHERE x.organisation_id = ? AND x.user_id = ? AND x.status IN ('cleaning', 'failed') ORDER BY x.conversation_id",
+      "SELECT x.conversation_id, json_extract(c.state_json, '$.title') AS title, x.status FROM portal_chat_deletion x JOIN portal_conversation c ON c.organisation_id = x.organisation_id AND c.conversation_id = x.conversation_id WHERE x.organisation_id = ? AND x.user_id = ? AND x.status IN ('cleaning', 'failed') ORDER BY x.conversation_id",
     )
     .bind(scope.organisationId, scope.userId)
     .all<{
       conversation_id: string;
       title: string;
-      operation_id: string;
-      expected_revision: number;
       status: string;
     }>();
   const pending: PendingChatDeletion[] = [];
@@ -647,8 +681,6 @@ export async function listPendingChatDeletions(
     pending.push({
       conversationId: row.conversation_id,
       title: row.title,
-      operationId: row.operation_id,
-      expectedRevision: row.expected_revision,
       kind: row.status,
     });
   }

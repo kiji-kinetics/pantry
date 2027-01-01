@@ -295,8 +295,6 @@ export type ChatModelOption = {
 export type PendingChatDeletion = Readonly<{
   conversationId: ConversationId;
   title: string;
-  operationId: string;
-  expectedRevision: number;
   kind: "cleaning" | "failed";
 }>;
 
@@ -866,17 +864,12 @@ export function parsePendingChatDeletions(
       !isRecord(item) ||
       !isConversationId(item.conversationId) ||
       typeof item.title !== "string" ||
-      typeof item.operationId !== "string" ||
-      typeof item.expectedRevision !== "number" ||
-      !Number.isSafeInteger(item.expectedRevision) ||
       (item.kind !== "cleaning" && item.kind !== "failed")
     )
       throw new Error("Invalid deletion progress.");
     entries.push({
       conversationId: item.conversationId,
       title: item.title,
-      operationId: item.operationId,
-      expectedRevision: item.expectedRevision,
       kind: item.kind,
     });
   }

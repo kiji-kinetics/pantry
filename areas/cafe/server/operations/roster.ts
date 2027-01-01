@@ -19,7 +19,7 @@ import {
   type Words,
 } from "@kiji-kinetics/operations/operation";
 import { orNull } from "@kiji-kinetics/operations/read";
-import { sha256Hex } from "@kiji-kinetics/std";
+import { sha256Hex, uuidOfHex } from "@kiji-kinetics/std";
 import { Type, type Static } from "typebox";
 import {
   readStaffDays,
@@ -438,6 +438,5 @@ function personText({
 }
 
 async function newPersonId(key: string, index: number): Promise<string> {
-  const hex = await sha256Hex(`${key}|${String(index)}`);
-  return `staff_${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+  return `staff_${uuidOfHex(await sha256Hex(`${key}|${String(index)}`))}`;
 }

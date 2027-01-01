@@ -6,11 +6,14 @@ import {
   createConversation,
   installMemoryFixture,
   instruct,
-  postJson,
 } from "./memory-support";
 import { fixtureDatabase } from "./organisation-database";
 import { ReadAgent, readOnPage, rowsOf } from "./read-journey-support";
-import { shareProject, sharedConversation } from "./shared-chat-support";
+import {
+  createSharedProject,
+  openSharedChat,
+  setChatGoal,
+} from "./project-support";
 
 const PRIVATE_CUTOFF = "closes next-day orders at noon";
 const SHARED_NOTE = "We need twenty kilos of butter for the weekend.";
@@ -21,22 +24,20 @@ it(
   { timeout: 180_000 },
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
-    const { author, reviewer, viewer, organisationId, paths } = fixture;
+    const { author, reviewer, viewer, organisationId } = fixture;
     const told = newConversationId();
     await createConversation(author, told, fixture.route);
     await instruct(author, told, "reads_chat_told");
-    const goal = await postJson(
+    await setChatGoal(author, told, GOAL, 5000);
+    const projectId = await createSharedProject(
       author,
-      `${paths.chat}/conversations/${told}/goal`,
       {
-        commandId: "reads_chat_goal",
-        expectedRevision: 0,
-        command: { kind: "set", objective: GOAL, tokenBudget: 5000 },
+        name: "Supplier orders",
+        brief: "Order the supplies of the week together.",
       },
+      [{ userId: reviewer.userId, role: "editor" }],
     );
-    expect(goal.status, JSON.stringify(goal.body)).toBe(200);
-    const projectId = await shareProject(fixture);
-    const shared = await sharedConversation(fixture, projectId);
+    const shared = await openSharedChat(author, fixture.route, projectId);
     await instruct(author, shared, "reads_chat_shared", SHARED_NOTE);
 
     const agent = new ReadAgent();

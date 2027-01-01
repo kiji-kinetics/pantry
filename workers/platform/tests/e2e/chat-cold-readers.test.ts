@@ -2,7 +2,6 @@ import { env } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import {
-  isConversationId,
   newConversationId,
   type ConversationId,
 } from "@kiji-kinetics/control-api";
@@ -25,7 +24,6 @@ import {
   coldRows,
   dailyPass,
   grantSupportAdmin,
-  patchChat,
   setRule,
 } from "./chat-page-support";
 import {
@@ -49,6 +47,7 @@ import { changeMember } from "./passkey-support";
 import { listingNonce, postControl } from "./pi-sdk-effect-support";
 import { ORGANISATION_ID, openRouterText } from "./slack-journey-support";
 import { lastUserText } from "./slack-side-case-support";
+import { forkChat } from "./project-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -109,7 +108,7 @@ async function coldReaders(
   const source = newConversationId();
   await createConversation(reviewer, source, route);
   await instruct(reviewer, source, "cold_source_fact");
-  const fork = await forkFirstAnswer(fixture, reviewer, source);
+  const fork = await forkFirstAnswer(reviewer, source);
 
   await changeRole(fixture, reviewer, "operator");
   const warmRefusal = await refusedTurn(fixture, reviewer, fork, "warm");
@@ -265,23 +264,13 @@ async function refusedTurn(
 }
 
 async function forkFirstAnswer(
-  fixture: MemoryFixture,
   person: Member,
   source: ConversationId,
 ): Promise<ConversationId> {
   const stored = await storedConversation(person, source);
   const messageId = stored?.conversation.historyBindings[0]?.responseId;
   if (typeof messageId !== "string") throw new Error("first answer missing");
-  const forked = await patchChat(
-    fixture,
-    source,
-    { action: "fork", operationId: crypto.randomUUID(), messageId },
-    person,
-  );
-  const body: unknown = await forked.json();
-  if (!isRecord(body) || !isConversationId(body.conversationId))
-    throw new Error(`Fork failed: ${JSON.stringify(body)}`);
-  return body.conversationId;
+  return forkChat(person, source, messageId);
 }
 
 async function changeRole(

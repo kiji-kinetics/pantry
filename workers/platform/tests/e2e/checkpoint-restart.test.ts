@@ -19,13 +19,14 @@ import { readActivationExportSource } from "@kiji-kinetics/actor-runtime/actors/
 import { ORGANISATION_ID } from "./slack-journey-support";
 import {
   chat,
-  goalCommand,
+  CONVERSATION_ID,
   preparePortalChatJourney,
   readWork,
   answerTurn,
 } from "./chat-journey-support";
 import { FakeChatGpt } from "./chatgpt-subscription-support";
 import { runArmedAlarm } from "./durable-object-alarm-support";
+import { setChatGoal } from "./project-support";
 
 type RestartTrial = {
   readonly admission: "open" | "closing";
@@ -89,15 +90,12 @@ async function restartFinalization(
   await expect
     .poll(readWork.bind(null, session), { timeout: 15_000 })
     .toBe("ready");
-  expect(
-    (
-      await goalCommand(session, 0, {
-        kind: "set",
-        objective: "Finish the stock review after a restart",
-        tokenBudget: 1,
-      })
-    ).status,
-  ).toBe(200);
+  await setChatGoal(
+    { organisationId: ORGANISATION_ID, session },
+    CONVERSATION_ID,
+    "Finish the stock review after a restart",
+    1,
+  );
   const fault: Fault = { boundary, checkpointSize, state: { kind: "waiting" } };
   turns.push(armCrash.bind(null, fault));
   expect((await chat(session, 2)).status).toBe(200);

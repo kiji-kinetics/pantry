@@ -21,6 +21,7 @@ import {
 import { fixtureDatabase } from "./organisation-database";
 import { ORGANISATION_ID, SLACK_ACTOR_USER_ID } from "./slack-journey-support";
 import { requireOrganisationId, requireUserId } from "../test-ids";
+import { forkChat } from "./project-support";
 
 it(
   "runs Portal chats on the organisation's Gemini key and keeps thought signatures across a fork",
@@ -266,25 +267,9 @@ async function forkAtLastAnswer(
   const binding = stored?.conversation.historyBindings.at(-1);
   if (binding === undefined || binding.responseId === null)
     throw new Error("The Carbon chat committed no history");
-  const response = await exports.default.fetch(
-    `https://localhost/v1/control/organisations/${ORGANISATION_ID}/chat/conversations/${sourceId}`,
-    {
-      method: "PATCH",
-      headers: commerceHeaders(session),
-      body: JSON.stringify({
-        action: "fork",
-        operationId: "operation_gemini_fork",
-        messageId: binding.responseId,
-      }),
-    },
+  return forkChat(
+    { organisationId: ORGANISATION_ID, session },
+    sourceId,
+    binding.responseId,
   );
-  const raw: unknown = await response.json();
-  if (
-    response.status !== 200 ||
-    !isRecord(raw) ||
-    raw.kind !== "ready" ||
-    typeof raw.conversationId !== "string"
-  )
-    throw new Error(`Fork refused: ${JSON.stringify(raw)}`);
-  return raw.conversationId;
 }

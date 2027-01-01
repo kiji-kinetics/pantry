@@ -10,7 +10,7 @@ import {
   sideCasesPreviewEnabled,
   withSideCasePreview,
 } from "./chat-preview-side-cases";
-import { previewPinResponse, withPreviewPins } from "./chat-preview-pins";
+import { setPreviewPin, withPreviewPins } from "./chat-preview-pins";
 import {
   executionPreviewEnabled,
   executionPreviewEvents,
@@ -67,24 +67,20 @@ async function previewFetch(
     const sideCase = previewSideCaseResponse(url, init);
     if (sideCase !== null) return sideCase;
   }
-  if (url.pathname.endsWith("/goal")) return previewGoal(init);
+  if (url.pathname.includes("/operations/")) return previewOperation(url, init);
+  if (url.pathname.endsWith("/goal")) return previewGoal();
   if (init?.method === "PUT" && url.pathname.endsWith("/draft"))
     return previewDraftSave(init);
   if (
     url.pathname.includes("/chat/conversations/") &&
     url.pathname.endsWith("/access")
   ) {
-    if ((init?.method ?? "GET") !== "GET") {
-      return Response.json(
-        { kind: "rejected", message: "This preview does not change chat visibility." },
-        { status: 409 },
-      );
-    }
     return Response.json({
       project: previewProject(),
       revision: 1,
       members: [{
         userId: "user_00000000-0000-0000-0000-000000000001",
+        personId: "person_00000000-0000-0000-0000-000000000001",
         displayName: "Pta",
         role: "owner",
       }],
@@ -97,11 +93,7 @@ async function previewFetch(
     return previewStreamResponse();
   }
   if (!url.pathname.includes("/chat/") && !url.pathname.endsWith("/chat"))
-    return previewProjectsResponse(url, init);
-  const pin = await previewPinResponse(url, init, previewFetch);
-  if (pin !== null) return pin;
-  if (init?.method === "PATCH")
-    return Response.json({ message: "The preview cannot change a chat." }, { status: 422 });
+    return previewProjectsResponse(url);
   if (init?.method === "POST" && url.pathname.endsWith("/read")) {
     const body = typeof init.body === "string" ? JSON.parse(init.body) : null;
     const id = url.pathname.split("/").at(-2);
@@ -911,27 +903,23 @@ function previewProject(): Project {
     updatedAt: 1,
   };
 }
-const previewProjectCases = [
+let previewProjectCases = [
   { caseId: "case_preview_slack", projectId: PREVIEW_PROJECT_ID, revision: 2, origin: "slack", filedAt: 1_790_000_000_000, conversationId: null },
   { caseId: "case_preview_email", projectId: PREVIEW_PROJECT_ID, revision: 1, origin: "email", filedAt: 1_790_086_400_000, conversationId: null },
 ];
-function previewProjectsResponse(url: URL, init?: RequestInit): Response {
+function previewProjectsResponse(url: URL): Response {
   if (url.pathname.endsWith("/access")) {
-    if ((init?.method ?? "GET") !== "GET") {
-      return Response.json(
-        { kind: "rejected", message: "This preview does not change project access." },
-        { status: 409 },
-      );
-    }
     return Response.json({
       access: { kind: "shared", role: "owner", accessRevision: 1 },
       members: [{
         userId: "user_00000000-0000-0000-0000-000000000001",
+        personId: "person_00000000-0000-0000-0000-000000000001",
         displayName: "Pta",
         role: "owner",
       }],
       candidates: [{
         userId: "user_00000000-0000-0000-0000-000000000002",
+        personId: "person_00000000-0000-0000-0000-000000000002",
         displayName: "Aiko · Pastry operations",
       }],
     });
@@ -941,21 +929,44 @@ function previewProjectsResponse(url: URL, init?: RequestInit): Response {
   }
   if (url.pathname.endsWith("/cases"))
     return Response.json({ cases: previewProjectCases });
-  if (url.pathname.endsWith("/project") && init?.method === "POST") {
-    const caseId = url.pathname.split("/").at(-2);
-    const index = previewProjectCases.findIndex(previewCaseHasId.bind(null, caseId));
-    if (index >= 0) previewProjectCases.splice(index, 1);
-    return Response.json({ kind: "accepted" });
-  }
-  if (init?.method === "POST")
-    return Response.json({ kind: "accepted", projectId: PREVIEW_PROJECT_ID, revision: 2 });
   return Response.json({
     defaultProject: { projectId: PREVIEW_DEFAULT_PROJECT_ID, revision: 1 },
     projects: projectsScenario() ? [previewProject()] : [],
   });
 }
-function previewCaseHasId(caseId: string | undefined, entry: { caseId: string }): boolean {
-  return entry.caseId === caseId;
+function previewOperation(url: URL, init?: RequestInit): Response {
+  const operation = url.pathname.split("/").at(-1) ?? "";
+  const { input } = JSON.parse(String(init?.body));
+  if (operation.startsWith("chat_goal."))
+    return previewGoalChange(operation, input);
+  switch (operation) {
+    case "chat.set_pinned":
+      setPreviewPin(input.chatId, input.pinned);
+      break;
+    case "case.move":
+      previewProjectCases = previewProjectCases.filter(
+        ({ caseId }) => caseId !== input.caseId,
+      );
+      break;
+    case "project.create":
+    case "project.edit":
+    case "project.delete":
+    case "project.set_default":
+      break;
+    default:
+      return previewRefusal({
+        en: "The preview cannot change a chat.",
+        ja: "プレビューではチャットを変更できません。",
+      });
+  }
+  return Response.json({ ok: true, outcome: { changed: true } });
+}
+
+function previewRefusal(words: Readonly<{ en: string; ja: string }>): Response {
+  return Response.json(
+    { ok: false, error: "preview_only", words },
+    { status: 409 },
+  );
 }
 
 function previewConversationId(raw: string) {
@@ -1079,34 +1090,39 @@ function previewGoalView(): Response {
     execution: params.get("goalAccess") === "busy" ? "busy" : "idle",
   });
 }
-function previewGoal(init?: RequestInit): Response {
+function previewGoal(): Response {
   const fault = new URLSearchParams(window.location.search).get("goalFault");
   const journey = window as { previewGoalReadFails?: boolean; previewGoalReadFailures?: number };
-  if ((journey.previewGoalReadFails ?? fault === "read") && init?.method !== "POST") {
+  if (journey.previewGoalReadFails ?? fault === "read") {
     journey.previewGoalReadFailures = (journey.previewGoalReadFailures ?? 0) + 1;
     return Response.json({ error: "Goal is temporarily unavailable." }, { status: 503 });
   }
-  if (init?.method !== "POST" || typeof init.body !== "string")
-    return previewGoalView();
-  if (fault === "conflict") {
-    previewGoalRevision += 1;
-    if (previewGoalValue !== null) previewGoalValue.objective = "Updated by another operator.";
-    return Response.json({ error: "The goal changed in another session. Review it before saving." }, { status: 409 });
-  }
-  const { command } = JSON.parse(init.body);
+  return previewGoalView();
+}
+function previewGoalChange(
+  operation: string,
+  input: Readonly<{ objective: string; tokenBudget: number }>,
+): Response {
   previewGoalRevision += 1;
-  if (command.kind === "set")
+  if (new URLSearchParams(window.location.search).get("goalFault") === "conflict") {
+    if (previewGoalValue !== null) previewGoalValue.objective = "Updated by another operator.";
+    return previewRefusal({
+      en: "The goal changed in the meantime. Nothing changed. Look at it and try again.",
+      ja: "目標はすでに変わっています。変更していません。確認してからもう一度お試しください。",
+    });
+  }
+  if (operation === "chat_goal.set")
     previewGoalValue = {
-      objective: command.objective,
-      tokenBudget: command.tokenBudget,
+      objective: input.objective,
+      tokenBudget: input.tokenBudget,
       tokensUsed: previewGoalValue?.tokensUsed ?? 18400,
       state: previewGoalValue?.state === "paused" ? "paused" : "active",
     };
-  else if (command.kind === "clear") previewGoalValue = null;
+  else if (operation === "chat_goal.clear") previewGoalValue = null;
   else if (previewGoalValue !== null) {
-    if (command.kind === "pause") previewGoalValue.state = "paused";
-    if (command.kind === "resume") previewGoalValue.state = "active";
-    if (command.kind === "complete") previewGoalValue.state = "completed";
+    if (operation === "chat_goal.pause") previewGoalValue.state = "paused";
+    if (operation === "chat_goal.resume") previewGoalValue.state = "active";
+    if (operation === "chat_goal.complete") previewGoalValue.state = "completed";
   }
-  return previewGoalView();
+  return Response.json({ ok: true, outcome: { changed: true } });
 }

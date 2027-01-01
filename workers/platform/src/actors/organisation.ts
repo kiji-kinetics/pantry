@@ -42,7 +42,6 @@ import {
 import { readWorkspaceCanvasChat } from "@kiji-kinetics/surface-portal/server/chat/workspace-canvas-read";
 import {
   CHAT_SIGNAL,
-  SURFACE_EFFECT_SIGNAL,
   encodeDecisionSignal,
   encodeOrderQueueSignal,
   isConversationId,
@@ -1010,9 +1009,7 @@ export class OrganisationDO
           input.organisationId,
         ),
       { open: openCanvasPages, signal: signalCanvasChat },
-      input.kind === SURFACE_EFFECT_SIGNAL
-        ? SURFACE_EFFECT_SIGNAL
-        : CHAT_SIGNAL,
+      input.kind ?? CHAT_SIGNAL,
     );
   }
 

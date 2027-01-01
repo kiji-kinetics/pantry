@@ -6,6 +6,7 @@ import {
   type ProjectMember,
   parseProjectAccess,
   type ProjectAccess,
+  type ProjectCandidate,
   type ProjectPermission,
   type ProjectRole,
 } from "@kiji-kinetics/control-api";
@@ -79,7 +80,7 @@ export async function listProjectMembers(
   const rows = await db
     .prepare(
       `
-    SELECT m.user_id, p.display_name, m.role
+    SELECT m.user_id, p.person_id, p.display_name, m.role
     FROM project_member m
     JOIN service_role_grant tm ON tm.organisation_id = m.organisation_id
       AND tm.user_id = m.user_id AND tm.status = 'active'
@@ -90,11 +91,7 @@ export async function listProjectMembers(
   `,
     )
     .bind(scope.organisationId, projectId)
-    .all<{
-      user_id: unknown;
-      display_name: unknown;
-      role: unknown;
-    }>();
+    .all<ProjectMemberRow>();
   const members: ProjectMember[] = [];
   for (const row of rows.results) {
     const member = parseProjectMemberRow(row);
@@ -109,26 +106,35 @@ export async function listProjectMembers(
   return members;
 }
 
-function parseProjectMemberRow(row: {
+type ProjectMemberRow = Readonly<{
   user_id: unknown;
+  person_id: unknown;
   display_name: unknown;
   role: unknown;
-}): ProjectMember {
+}>;
+
+function parseProjectMemberRow(row: ProjectMemberRow): ProjectMember {
   if (
     !isUserId(row.user_id) ||
+    typeof row.person_id !== "string" ||
     typeof row.display_name !== "string" ||
     !isProjectRole(row.role)
   ) {
     throw new Error("project_member_storage_invalid");
   }
-  return { userId: row.user_id, displayName: row.display_name, role: row.role };
+  return {
+    userId: row.user_id,
+    personId: row.person_id,
+    displayName: row.display_name,
+    role: row.role,
+  };
 }
 
 export async function listProjectCandidates(
   db: OrganisationDatabase,
   scope: ProjectAccessScope,
   projectId: ProjectId,
-): Promise<readonly import("@kiji-kinetics/control-api").ProjectCandidate[]> {
+): Promise<readonly ProjectCandidate[]> {
   const authorized = await authorizeProject(
     db,
     scope,
@@ -138,7 +144,7 @@ export async function listProjectCandidates(
   if (authorized === null) return [];
   const rows = await db
     .prepare(
-      `SELECT tm.user_id, p.display_name FROM service_role_grant tm
+      `SELECT tm.user_id, p.person_id, p.display_name FROM service_role_grant tm
     JOIN person p ON p.organisation_id = tm.organisation_id
       AND p.person_id = tm.person_id
     WHERE tm.organisation_id = ? AND tm.status = 'active' AND tm.user_id <> ?
@@ -147,13 +153,20 @@ export async function listProjectCandidates(
     ORDER BY p.display_name, tm.user_id LIMIT 100`,
     )
     .bind(scope.organisationId, scope.userId, projectId)
-    .all<{ user_id: unknown; display_name: unknown }>();
-  const candidates: import("@kiji-kinetics/control-api").ProjectCandidate[] =
-    [];
+    .all<Omit<ProjectMemberRow, "role">>();
+  const candidates: ProjectCandidate[] = [];
   for (const row of rows.results) {
-    if (!isUserId(row.user_id) || typeof row.display_name !== "string")
+    if (
+      !isUserId(row.user_id) ||
+      typeof row.person_id !== "string" ||
+      typeof row.display_name !== "string"
+    )
       throw new Error("project_candidate_invalid");
-    candidates.push({ userId: row.user_id, displayName: row.display_name });
+    candidates.push({
+      userId: row.user_id,
+      personId: row.person_id,
+      displayName: row.display_name,
+    });
   }
   return candidates;
 }

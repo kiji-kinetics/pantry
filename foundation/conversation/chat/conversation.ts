@@ -555,6 +555,20 @@ export function conversationTimeline(
   return conversation.timeline;
 }
 
+export function branchMessageIds({
+  historyBindings,
+  completedRequests,
+}: Pick<
+  Conversation,
+  "historyBindings" | "completedRequests"
+>): readonly string[] {
+  return historyBindings.flatMap(({ requestId, responseId }) =>
+    responseId !== null && completedRequests.includes(requestId)
+      ? [responseId]
+      : [],
+  );
+}
+
 export function latestPublicTimelineSequence(
   conversation: Conversation,
 ): number {

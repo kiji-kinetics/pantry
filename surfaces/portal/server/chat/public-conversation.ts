@@ -1,5 +1,6 @@
 import { currentProjectSnapshot } from "@kiji-kinetics/conversation/chat/project-context-binding";
 import {
+  branchMessageIds,
   latestPublicTimelineSequence,
   conversationTimeline,
   timelineVisibleMessages,
@@ -31,11 +32,7 @@ export function publicConversation(
     title: conversation.title,
     lineage: conversation.lineage,
     origin: conversationOrigin(conversation),
-    forkableResponseIds: conversation.historyBindings
-      .filter(
-        completedResponseBinding.bind(null, conversation.completedRequests),
-      )
-      .map(responseBindingId),
+    forkableResponseIds: branchMessageIds(conversation),
     projectContext: currentProjectSnapshot(conversation),
     revision,
     model: conversation.modelRoute.model,
@@ -187,19 +184,4 @@ export function publicConversationWork(work: Conversation["work"]): unknown {
           permission: work.permission,
         }
       : work;
-}
-
-function completedResponseBinding(
-  completedRequests: readonly string[],
-  binding: Conversation["historyBindings"][number],
-): boolean {
-  return (
-    binding.responseId !== null && completedRequests.includes(binding.requestId)
-  );
-}
-
-function responseBindingId(
-  binding: Conversation["historyBindings"][number],
-): string | null {
-  return binding.responseId;
 }

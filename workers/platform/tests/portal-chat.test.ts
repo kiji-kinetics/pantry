@@ -178,7 +178,6 @@ vi.mock(
 );
 
 import { handlePortalChat as nativeAdmitPortalChat } from "@kiji-kinetics/surface-portal/server/control/routes/chat";
-import { handlePortalChatConversation as nativeHandlePortalChatConversation } from "@kiji-kinetics/surface-portal/server/control/routes/chat/conversation";
 import { handlePortalChatCancel as nativeHandlePortalChatCancel } from "@kiji-kinetics/surface-portal/server/control/routes/chat/cancel";
 import type { ConversationExecution } from "@kiji-kinetics/conversation/chat/execution";
 import {
@@ -198,6 +197,7 @@ import {
   readConversation,
   saveConversation,
   updateConversationDraft,
+  updateConversationMetadata,
 } from "@kiji-kinetics/conversation/chat/store";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";
 
@@ -403,11 +403,17 @@ function admitPortalChat(
   return nativeAdmitPortalChat(...input);
 }
 
-function handlePortalChatConversation(
-  ...input: Parameters<typeof nativeHandlePortalChatConversation>
-): ReturnType<typeof nativeHandlePortalChatConversation> {
-  input[0] = authenticatedChatRequest(input[0]);
-  return nativeHandlePortalChatConversation(...input);
+function changeChat(
+  conversationId: string,
+  action: Parameters<typeof updateConversationMetadata>[3],
+): ReturnType<typeof updateConversationMetadata> {
+  return updateConversationMetadata(
+    execution,
+    scope.userId,
+    requireConversationId(conversationId),
+    action,
+    Date.now(),
+  );
 }
 
 function handlePortalChatCancel(
@@ -458,24 +464,6 @@ function retryRequest(
       model: "test-model",
     }),
   });
-}
-function metadataRequest(
-  conversationId: string,
-  action: "pin" | "unpin" | "archive" | "restore",
-  expectedRevision = 1,
-): Request {
-  return new Request(
-    `https://portal.example/v1/control/organisations/organisation_chat_test/chat/conversations/${conversationId}`,
-    {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(
-        action === "archive" || action === "restore"
-          ? { action, expectedRevision }
-          : { action },
-      ),
-    },
-  );
 }
 function conversationId(conversation: { readonly id: string }): string {
   return conversation.id;
@@ -679,45 +667,32 @@ describe("persistent portal chat", function chatSuite() {
       kind: "saved",
     });
 
-    const pin = await handlePortalChatConversation(
-      metadataRequest("conv_73ab3e3e-12cf-50ce-941e-f64df2c6ed27", "pin"),
-      env,
-      scope.organisationId,
-      "conv_73ab3e3e-12cf-50ce-941e-f64df2c6ed27",
-    );
-    expect(pin.status).toBe(200);
-    const pinned = await pin.json<{
-      conversation: { lifecycle: string; pinnedAt: number };
-    }>();
-    expect(pinned.conversation.lifecycle).toBe("active");
-    expect(pinned.conversation.pinnedAt).toEqual(expect.any(Number));
-
-    const replay = await handlePortalChatConversation(
-      metadataRequest("conv_73ab3e3e-12cf-50ce-941e-f64df2c6ed27", "pin"),
-      env,
-      scope.organisationId,
-      "conv_73ab3e3e-12cf-50ce-941e-f64df2c6ed27",
-    );
-    expect(
-      (await replay.json<{ conversation: { pinnedAt: number } }>()).conversation
-        .pinnedAt,
-    ).toBe(pinned.conversation.pinnedAt);
+    const pin = async () => {
+      expect(
+        await changeChat("conv_73ab3e3e-12cf-50ce-941e-f64df2c6ed27", {
+          kind: "pin",
+        }),
+      ).toEqual({ ok: true });
+      return (await listConversationDirectory(env.DB, scope)).active.find(
+        ({ id }) => id === "conv_73ab3e3e-12cf-50ce-941e-f64df2c6ed27",
+      )?.pinnedAt;
+    };
+    const pinnedAt = await pin();
+    expect(pinnedAt).toEqual(expect.any(Number));
+    expect(await pin()).toBe(pinnedAt);
     expect((await listConversationDirectory(env.DB, scope)).active).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           id: "conv_73ab3e3e-12cf-50ce-941e-f64df2c6ed27",
-          pinnedAt: pinned.conversation.pinnedAt,
+          pinnedAt,
         }),
       ]),
     );
 
-    const archive = await handlePortalChatConversation(
-      metadataRequest("conv_73ab3e3e-12cf-50ce-941e-f64df2c6ed27", "archive"),
-      env,
-      scope.organisationId,
-      "conv_73ab3e3e-12cf-50ce-941e-f64df2c6ed27",
-    );
-    expect(archive.status).toBe(200);
+    const archive = { kind: "archive", expectedRevision: 1 } as const;
+    expect(
+      await changeChat("conv_73ab3e3e-12cf-50ce-941e-f64df2c6ed27", archive),
+    ).toMatchObject({ ok: true });
     const archivedDirectory = await listConversationDirectory(env.DB, scope);
     expect(archivedDirectory.active.map(conversationId)).toEqual([
       "conv_52f2bc55-f9ee-5ff8-9116-89c8e274b69a",
@@ -725,7 +700,7 @@ describe("persistent portal chat", function chatSuite() {
     expect(archivedDirectory.archived[0]).toMatchObject({
       id: "conv_73ab3e3e-12cf-50ce-941e-f64df2c6ed27",
       lifecycle: "archived",
-      pinnedAt: pinned.conversation.pinnedAt,
+      pinnedAt,
     });
     expect(
       (
@@ -742,17 +717,12 @@ describe("persistent portal chat", function chatSuite() {
       ).status,
     ).toBe(409);
 
-    const restore = await handlePortalChatConversation(
-      metadataRequest(
-        "conv_73ab3e3e-12cf-50ce-941e-f64df2c6ed27",
-        "restore",
-        1,
-      ),
-      env,
-      scope.organisationId,
-      "conv_73ab3e3e-12cf-50ce-941e-f64df2c6ed27",
-    );
-    expect(restore.status).toBe(200);
+    expect(
+      await changeChat("conv_73ab3e3e-12cf-50ce-941e-f64df2c6ed27", {
+        kind: "restore",
+        expectedRevision: 1,
+      }),
+    ).toMatchObject({ ok: true });
     expect((await listConversationDirectory(env.DB, scope)).archived).toEqual(
       [],
     );
@@ -785,13 +755,10 @@ describe("persistent portal chat", function chatSuite() {
         )
       ).ok,
     ).toBe(true);
-    const archive = await handlePortalChatConversation(
-      metadataRequest(conversation.id, "archive", 1),
-      env,
-      scope.organisationId,
-      conversation.id,
-    );
-    expect(archive.status).toBe(200);
+    const archive = { kind: "archive", expectedRevision: 1 } as const;
+    expect(await changeChat(conversation.id, archive)).toMatchObject({
+      ok: true,
+    });
     expect(
       (await readConversation(env.DB, scope, conversation.id))?.conversation,
     ).toMatchObject({ draftText: "Unsaved private draft", draftUpdatedAt: 10 });
@@ -823,13 +790,7 @@ describe("persistent portal chat", function chatSuite() {
     ).toEqual({
       kind: "saved",
     });
-    const rejected = await handlePortalChatConversation(
-      metadataRequest(expired.id, "archive"),
-      env,
-      scope.organisationId,
-      expired.id,
-    );
-    expect(rejected.status).toBe(200);
+    expect(await changeChat(expired.id, archive)).toMatchObject({ ok: true });
   });
 
   it("keeps private context out of unread cursors and isolates draft conflicts", async function protectsConversationProjections() {

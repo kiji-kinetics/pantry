@@ -26,10 +26,8 @@ export const PAGE_CHANGES: PageChanges = {
   "voice/*": "none",
 
   "chat/*": "none",
-  "projects/*": "none",
   "collaboration/*": "none",
   "case-context-discovery/*": "none",
-  "cases/:case/project": "none",
   "cases/commands": "admin",
   "operations/*": "admin",
   "memories/*": "admin",

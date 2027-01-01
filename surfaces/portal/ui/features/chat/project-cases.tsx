@@ -9,9 +9,11 @@ import {
   type ProjectId,
 } from "@kiji-kinetics/control-api";
 import { errorMessage } from "@kiji-kinetics/std";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
-import { moveCaseToProject, readProjectCases } from "./api";
+import { readProjectCases } from "./api";
+import { moveCaseToProject } from "./chat-changes";
 import { chatText } from "./chat-messages";
 
 const CASE_MESSAGES = defineMessages({
@@ -132,13 +134,17 @@ export class ProjectCases extends React.Component<Props, State> {
     if (!isProjectId(destination) || this.state.movingCaseId !== null) return;
     this.setState({ movingCaseId: entry.caseId, error: null });
     try {
-      await moveCaseToProject(this.props.organisationId, entry, destination);
+      await moveCaseToProject(
+        this.props.organisationId,
+        entry.caseId,
+        destination,
+      );
       await this.load("observe");
       await this.props.onChanged();
     } catch (error) {
       await this.load("observe");
       this.setState({
-        error: errorMessage(error, caseText().moveFailed),
+        error: operationFailure(error, caseText().moveFailed),
       });
     } finally {
       this.setState({ movingCaseId: null });

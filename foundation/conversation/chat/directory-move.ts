@@ -3,7 +3,9 @@ import {
   type ChatDirectoryCommand,
   type ChatDirectoryResult,
   type ConversationId,
+  type ProjectId,
 } from "@kiji-kinetics/control-api";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import { prepareChatDirectoryInitialization } from "./projects";
@@ -69,15 +71,7 @@ export async function moveChatDirectoryEntry(
     (await readDefaultProjectId(db, scope.organisationId)) !== destination
   )
     return { kind: "rejected", code: "chat_destination_unavailable" };
-  const rows = await db
-    .prepare(
-      `${VISIBLE_CONVERSATIONS_SQL}
-    SELECT conversation_id FROM visible_conversation WHERE lifecycle = 'active' AND project_id = ?
-    ORDER BY manual_position, conversation_id`,
-    )
-    .bind(scope.organisationId, scope.userId, destination)
-    .all<{ conversation_id: unknown }>();
-  const original = rows.results.map(conversationRowId);
+  const original = await readChatOrder(db, scope, destination);
   const order = original.filter(
     otherConversation.bind(null, command.conversationId),
   );
@@ -215,6 +209,22 @@ export async function moveChatDirectoryEntry(
   return admission?.meta.changes === 1
     ? { kind: "accepted", directoryRevision: nextRevision }
     : { kind: "rejected", code: "chat_directory_conflict" };
+}
+
+export async function readChatOrder(
+  db: OrganisationDatabase,
+  scope: ConversationScope,
+  projectId: ProjectId,
+): Promise<readonly ConversationId[]> {
+  const rows = await db
+    .prepare(
+      `${VISIBLE_CONVERSATIONS_SQL}
+    SELECT conversation_id FROM visible_conversation WHERE lifecycle = 'active' AND project_id = ?
+    ORDER BY manual_position, conversation_id`,
+    )
+    .bind(scope.organisationId, scope.userId, projectId)
+    .all<{ conversation_id: unknown }>();
+  return rows.results.map(conversationRowId);
 }
 
 function conversationRowId(row: { conversation_id: unknown }): ConversationId {

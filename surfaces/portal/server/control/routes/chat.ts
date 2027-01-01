@@ -28,7 +28,7 @@ import { timeThreadRead } from "../../chat/thread-read-timing";
 import { chatRefusal } from "../../chat/open-chat";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import { setAdmittedConversationGoal } from "@kiji-kinetics/conversation/control/routes/chat-goal";
+import { setAdmittedConversationGoal } from "@kiji-kinetics/conversation/chat/goal";
 import { readActiveOrganisationMembershipRevision } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   resolveOrganisationModelRoute,

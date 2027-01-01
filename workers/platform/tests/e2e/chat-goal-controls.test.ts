@@ -1,15 +1,13 @@
 import { env, exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { evictDurableObject } from "cloudflare:test";
-import {
-  newProjectId,
-  type UserId,
-  type ChatGoalCommand,
-} from "@kiji-kinetics/control-api";
+import { newProjectId, type UserId } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 import { expect, it, type TestContext } from "vitest";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { ORGANISATION_ID } from "./slack-journey-support";
 import { commerceClient } from "./commerce-support";
+import { operate } from "./operation-support";
 import {
   preparePortalChatJourney,
   CONVERSATION_ID,
@@ -35,28 +33,41 @@ async function goalControlsJourney(context: TestContext): Promise<void> {
   await expect
     .poll(readWork.bind(null, session), { timeout: 15_000 })
     .toBe("ready");
-  const initial = await requestGoal(session, null);
+  const initial = await requestGoal(session);
   expect(initial.status, await initial.clone().text()).toBe(200);
   expect(await initial.json()).toMatchObject({
     goal: { kind: "none", revision: 0 },
     support: { kind: "supported", backend: "pi" },
   });
-  const set: ChatGoalCommand = {
-    commandId: "set_review",
-    expectedRevision: 0,
-    command: {
-      kind: "set",
-      objective: "Review bakery stock",
-      tokenBudget: 100,
-    },
+  const change = async (
+    person: IssuedControlSession,
+    step: string,
+    input: object,
+  ): Promise<unknown> => {
+    const { status, body } = await operate(
+      { organisationId: ORGANISATION_ID },
+      { session: person },
+      `chat_goal.${step}`,
+      { chatId: CONVERSATION_ID, ...input },
+    );
+    return { status, ...(isRecord(body) ? body : {}) };
   };
-  expect((await requestGoal(session, set, false)).status).toBe(403);
+  const review = {
+    revision: 0,
+    objective: "Review bakery stock",
+    tokenBudget: 100,
+  };
   const outsider = await createOutsider(outsiderClient, outsiderPersonId);
-  expect((await requestGoal(outsider.session, null)).status).toBe(404);
-  expect((await requestGoal(outsider.session, set)).status).toBe(404);
-  const accepted = await requestGoal(session, set);
-  expect(accepted.status, await accepted.clone().text()).toBe(200);
-  const saved = await accepted.json();
+  expect((await requestGoal(outsider.session)).status).toBe(404);
+  expect(await change(outsider.session, "set", review)).toMatchObject({
+    status: 404,
+    error: "chat_not_found",
+  });
+  expect(await change(session, "set", review)).toMatchObject({
+    status: 200,
+    outcome: { state: "active", changed: true },
+  });
+  const saved = await (await requestGoal(session)).json();
   expect(saved).toMatchObject({
     goal: {
       revision: 1,
@@ -68,51 +79,23 @@ async function goalControlsJourney(context: TestContext): Promise<void> {
     },
     support: { kind: "supported", backend: "pi" },
   });
-  expect(await (await requestGoal(session, set)).json()).toEqual(saved);
+  const conflict = { status: 409, error: "goal_revision_conflict" };
   expect(
-    (
-      await requestGoal(session, {
-        ...set,
-        command: {
-          kind: "set",
-          objective: "Changed payload",
-          tokenBudget: 100,
-        },
-      })
-    ).status,
-  ).toBe(409);
+    await change(session, "set", { ...review, objective: "Another goal" }),
+  ).toMatchObject(conflict);
+  expect(await change(session, "pause", { revision: 0 })).toMatchObject(
+    conflict,
+  );
   expect(
-    (
-      await requestGoal(session, {
-        commandId: "stale_pause",
-        expectedRevision: 0,
-        command: { kind: "pause" },
-      })
-    ).status,
-  ).toBe(409);
-  expect(
-    (
-      await requestGoal(session, {
-        commandId: "pause",
-        expectedRevision: 1,
-        command: { kind: "pause" },
-      })
-    ).status,
-  ).toBe(200);
-  expect(
-    await (
-      await requestGoal(session, {
-        commandId: "raise",
-        expectedRevision: 2,
-        command: { kind: "update_budget", tokenBudget: 200 },
-      })
-    ).json(),
-  ).toMatchObject({
-    goal: {
-      revision: 3,
-      goal: { state: { kind: "paused" }, tokenBudget: 200 },
-    },
+    await change(session, "set", { ...review, revision: null }),
+  ).toMatchObject({ outcome: { state: "active", changed: false } });
+  expect(await (await requestGoal(session)).json()).toEqual(saved);
+  expect(await change(session, "pause", { revision: 1 })).toMatchObject({
+    outcome: { state: "paused", changed: true },
   });
+  expect(
+    await change(session, "set", { ...review, revision: 2, tokenBudget: 200 }),
+  ).toMatchObject({ outcome: { state: "paused", changed: true } });
   const row = await fixtureDatabase()
     .prepare(
       "SELECT physical_object_name AS name FROM durable_object_registry WHERE organisation_id = ? AND object_kind = 'case' AND lifecycle_status = 'active'",
@@ -121,96 +104,65 @@ async function goalControlsJourney(context: TestContext): Promise<void> {
     .first<{ name: string }>();
   if (row === null) throw new Error("Missing Case");
   await evictDurableObject(env.CASE.getByName(row.name));
-  expect(await (await requestGoal(session, null)).json()).toMatchObject({
-    goal: { revision: 3, goal: { state: { kind: "paused" } } },
+  expect(await (await requestGoal(session)).json()).toMatchObject({
+    goal: {
+      revision: 3,
+      goal: { state: { kind: "paused" }, tokenBudget: 200 },
+    },
+  });
+  expect(await change(session, "resume", { revision: 3 })).toMatchObject({
+    outcome: { state: "active", changed: true },
   });
   expect(
-    await (
-      await requestGoal(session, {
-        commandId: "resume",
-        expectedRevision: 3,
-        command: { kind: "resume" },
-      })
-    ).json(),
-  ).toMatchObject({
-    goal: { revision: 4, goal: { state: { kind: "active" } } },
+    await change(session, "complete", {
+      revision: 4,
+      evidence: "Operator verified inventory",
+    }),
+  ).toMatchObject({ outcome: { state: "completed", changed: true } });
+  expect(await change(session, "clear", { revision: 5 })).toMatchObject({
+    outcome: { changed: true },
   });
-  expect(
-    (
-      await requestGoal(session, {
-        commandId: "complete",
-        expectedRevision: 4,
-        command: { kind: "complete", evidence: "Operator verified inventory" },
-      })
-    ).status,
-  ).toBe(200);
-  expect(
-    await (
-      await requestGoal(session, {
-        commandId: "clear",
-        expectedRevision: 5,
-        command: { kind: "clear" },
-      })
-    ).json(),
-  ).toMatchObject({ goal: { kind: "none", revision: 6 } });
+  expect(await (await requestGoal(session)).json()).toMatchObject({
+    goal: { kind: "none", revision: 6 },
+  });
   expect(chatgpt.modelRequestCount()).toBe(1);
   const projectId = await shareWithViewer(outsider.userId);
-  const restricted = await requestGoal(outsider.session, null);
+  const restricted = await requestGoal(outsider.session);
   expect(restricted.status).toBe(403);
   expect(await restricted.text()).toContain("chat_history_forbidden");
-  expect(
-    (
-      await requestGoal(outsider.session, {
-        commandId: "viewer_set",
-        expectedRevision: 6,
-        command: {
-          kind: "set",
-          objective: "Viewer cannot change this",
-          tokenBudget: 100,
-        },
-      })
-    ).status,
-  ).toBe(403);
+  const byViewer = await change(outsider.session, "set", {
+    ...review,
+    revision: 6,
+    objective: "Viewer cannot change this",
+  });
+  expect(byViewer).toMatchObject({ error: "chat_history_forbidden" });
   await fixtureDatabase()
     .prepare(
       "DELETE FROM project_member WHERE organisation_id = ? AND project_id = ? AND user_id = ?",
     )
     .bind(ORGANISATION_ID, projectId, outsider.userId)
     .run();
-  expect((await requestGoal(outsider.session, null)).status).toBe(404);
+  expect((await requestGoal(outsider.session)).status).toBe(404);
   Object.assign(context.task.meta, {
     goalControlEvidence: {
       subscriptionRouteRunsGoalsOnPi: true,
       outsiderDenied: true,
       viewerWriteDeniedAndRevocationApplied: true,
-      csrfRequired: true,
       replayStable: true,
       pausedAfterBudgetIncreaseAndEviction: true,
-      final: await (await requestGoal(session, null)).json(),
+      final: await (await requestGoal(session)).json(),
       modelCalls: chatgpt.modelRequestCount(),
     },
   });
 }
 
-function requestGoal(
-  session: IssuedControlSession,
-  command: ChatGoalCommand | null,
-  csrf = true,
-): Promise<Response> {
+function requestGoal(session: IssuedControlSession): Promise<Response> {
   return exports.default.fetch(
     `https://localhost/v1/control/organisations/${ORGANISATION_ID}/chat/conversations/${CONVERSATION_ID}/goal`,
-    {
-      method: command === null ? "GET" : "POST",
-      headers: {
-        origin: "https://localhost",
-        "content-type": "application/json",
-        cookie: `pantry_session=${session.token}; pantry_csrf=${session.csrfToken}`,
-        "x-pantry-csrf": csrf ? session.csrfToken : "invalid",
-      },
-      body: command === null ? undefined : JSON.stringify(command),
-    },
+    { headers: { cookie: `pantry_session=${session.token}` } },
   );
 }
+
 async function createOutsider(
   client: Awaited<ReturnType<typeof commerceClient>>,
   personId: string,

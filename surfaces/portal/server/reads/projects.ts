@@ -17,8 +17,7 @@ import { listVisibleChatTitles } from "@kiji-kinetics/conversation/chat/store";
 import { listProjectMembers } from "@kiji-kinetics/conversation/projects/access";
 import { listProjectCases } from "@kiji-kinetics/conversation/projects/case-moves";
 import { observeProjects } from "@kiji-kinetics/conversation/projects/references";
-import { isProjectId, type ProjectReference } from "@kiji-kinetics/control-api";
-import { assertNever } from "@kiji-kinetics/std";
+import { isProjectId } from "@kiji-kinetics/control-api";
 import { Type } from "typebox";
 
 const PROJECTS = 60;
@@ -27,6 +26,35 @@ const CASES = 40;
 const MEMBERS = 40;
 
 const ROLE = oneOf(["owner", "editor", "viewer"]);
+
+const RECORD_LABEL = writtenText("outside", 300);
+
+const PROJECT_RECORD = Type.Union([
+  Type.Object({
+    kind: Type.Literal("bakery_run"),
+    id: RECORD_ID,
+    label: RECORD_LABEL,
+  }),
+  Type.Object({
+    kind: Type.Literal("commerce_record"),
+    type: CODE_WORD,
+    id: RECORD_ID,
+    label: RECORD_LABEL,
+  }),
+  Type.Object({
+    kind: Type.Literal("case_entry"),
+    caseId: RECORD_ID,
+    entryId: RECORD_ID,
+    label: RECORD_LABEL,
+  }),
+  Type.Object({
+    kind: Type.Literal("file"),
+    integrationAccountId: RECORD_ID,
+    provider: CODE_WORD,
+    providerFileId: RECORD_ID,
+    label: RECORD_LABEL,
+  }),
+]);
 
 export const projectsRead = defineRead({
   id: "projects.read",
@@ -85,7 +113,7 @@ export const projectRead = defineRead({
   id: "project.read",
   title: { en: "One project", ja: "プロジェクトの内容" },
   description:
-    "Read one project of this person: the brief that its chats get, its members, the records that it refers to, and the chats and other Cases that are filed in it, newest first. Give the projectId of projects_read. chatId is for chat_read, and caseId is for agent_work_steps_read. A title is null when the work did not start in a chat that this person can open.",
+    "Read one project of this person: the brief that its chats get, its members, the records that it refers to, and the chats and other Cases that are filed in it, newest first. Give the projectId of projects_read. revision and references are for project_edit, and personId is for project_member_set. chatId is for chat_read, and caseId is for agent_work_steps_read. A title is null when the work did not start in a chat that this person can open.",
   words: {
     en: "brief of the project, who is in the project, members of a project, records of the project, chats in the project, what is this project about",
     ja: "プロジェクトの概要、プロジェクトのメンバー、誰が参加している、参照している記録、プロジェクトのチャット、何のプロジェクト",
@@ -96,25 +124,22 @@ export const projectRead = defineRead({
   subject: ({ projectId }) => ({ type: "project", id: projectId }),
   view: Type.Object({
     projectId: RECORD_ID,
+    revision: Type.Integer({ minimum: 1 }),
     name: writtenText("member", 200),
     brief: writtenText("member", 8000),
     members: Type.Object({
       ...boundedList(
         "people",
-        Type.Object({ name: writtenText("member", 200), role: ROLE }),
+        Type.Object({
+          personId: RECORD_ID,
+          name: writtenText("member", 200),
+          role: ROLE,
+        }),
         MEMBERS,
       ),
     }),
     records: Type.Object({
-      ...boundedList(
-        "references",
-        Type.Object({
-          kind: oneOf(["bakery_run", "commerce_record", "case_entry", "file"]),
-          label: writtenText("outside", 300),
-          id: RECORD_ID,
-        }),
-        REFERENCES,
-      ),
+      ...boundedList("references", PROJECT_RECORD, REFERENCES),
     }),
     ...boundedList(
       "work",
@@ -151,21 +176,19 @@ export const projectRead = defineRead({
       kind: "found",
       view: {
         projectId,
+        revision: project.revision,
         name: project.name,
         brief: project.brief,
         members: {
-          people: members.map(({ displayName, role }) => ({
+          people: members.map(({ personId, displayName, role }) => ({
+            personId,
             name: displayName,
             role,
           })),
           more: false,
         },
         records: {
-          references: project.references.map((reference) => ({
-            kind: reference.kind,
-            label: reference.label,
-            id: referenceId(reference),
-          })),
+          references: [...project.references],
           more: false,
         },
         work: filed.map((entry) => ({
@@ -180,17 +203,3 @@ export const projectRead = defineRead({
     };
   },
 });
-
-function referenceId(reference: ProjectReference): string {
-  switch (reference.kind) {
-    case "bakery_run":
-    case "commerce_record":
-      return reference.id;
-    case "case_entry":
-      return reference.caseId;
-    case "file":
-      return reference.providerFileId;
-    default:
-      return assertNever(reference);
-  }
-}

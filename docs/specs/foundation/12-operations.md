@@ -7,7 +7,7 @@ one passes the same gate. A **read** (level 0) gives an answer and changes nothi
 **change** (levels 1 to 4) checks the input, the role, the information flow and the
 decision of a person. It then runs and records one line of the activity. The route, the
 agent tool, the decision card, the activity line and the spoken sentence come from the one
-definition. 211 changes are operations. Each other change of Pantry still has its own
+definition. 231 changes are operations. Each other change of Pantry still has its own
 route and its own tool.
 
 ## What it does
@@ -212,7 +212,7 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 - **The names.** The ids do not hold the word "catalogue": the search would then give
   these reads for a question about the products of the shop.
 
-### The 211 changes
+### The 231 changes
 
 | Id                                      | Capability                                | Lowest role                |       Level | Undo                                  | Repeat  | The caller before                                  |
 | --------------------------------------- | ----------------------------------------- | -------------------------- | ----------: | ------------------------------------- | ------- | -------------------------------------------------- |
@@ -425,10 +425,47 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `agent_cue.set`                         | `organisation.agent.manage`               | Admin                      |           2 | Itself, with the state before         | `value` | Agents: Triggers (COM-05)                          |
 | `agent_proposal.accept`                 | `organisation.agent.manage`               | Admin                      |           3 | Final                                 | `value` | Agents: Suggested changes (COM-05)                 |
 | `agent_proposal.dismiss`                | `organisation.agent.manage`               | Admin                      |           2 | Final                                 | `value` | Agents: Suggested changes (COM-05)                 |
+| `chat.rename`                           | `chat.manage`                             | Admin                      |           1 | Itself, with the title before         | `value` | Chat: Rename (FND-03)                              |
+| `chat.set_archived`                     | `chat.manage`                             | Admin                      |           1 | Itself, with the other state          | `value` | Chat: Archive, Restore (FND-03)                    |
+| `chat.set_pinned`                       | `chat.manage`                             | Admin                      |           1 | Itself, with the other state          | `value` | Chat: Pin, Keep (FND-03)                           |
+| `chat.move`                             | `chat.manage`                             | Admin                      |           1 | Itself, with the place before         | `value` | Chat: Move to project (FND-03)                     |
+| `chat.fork`                             | `chat.manage`                             | Admin                      |           2 | Final                                 | `key`   | Chat: Branch in new chat (FND-03)                  |
+| `chat.delete`                           | `chat.manage`                             | Admin                      |           2 | Final                                 | `value` | Chat: Delete (FND-03)                              |
+| `chat.share`                            | `chat.share`                              | Admin                      |           2 | Final                                 | `value` | Chat: Share (FND-03)                               |
+| `chat_goal.set`                         | `chat.manage`                             | Admin                      |           2 | Final                                 | `value` | Chat: the goal (FND-03)                            |
+| `chat_goal.pause`                       | `chat.manage`                             | Admin                      |           1 | `chat_goal.resume`                    | `value` | Chat: the goal (FND-03)                            |
+| `chat_goal.resume`                      | `chat.manage`                             | Admin                      |           2 | `chat_goal.pause`                     | `value` | Chat: the goal (FND-03)                            |
+| `chat_goal.clear`                       | `chat.manage`                             | Admin                      |           2 | Final                                 | `value` | Chat: the goal (FND-03)                            |
+| `chat_goal.complete`                    | `chat.manage`                             | Admin                      |           2 | Final                                 | `value` | Chat: the goal (FND-03)                            |
+| `project.create`                        | `project.manage`                          | Admin                      |           2 | `project.delete`                      | `key`   | Chat: New project (FND-03)                         |
+| `project.edit`                          | `project.manage`                          | Admin                      |           2 | Final                                 | `value` | Chat: Edit project (FND-03)                        |
+| `project.delete`                        | `project.manage`                          | Admin                      |           2 | Final                                 | `value` | Chat: Delete project (FND-03)                      |
+| `project.set_default`                   | `project.manage`                          | Admin                      |           2 | Itself, with the project before       | `value` | Chat: Make default (FND-03)                        |
+| `project.share`                         | `chat.share`                              | Admin                      |           2 | Final                                 | `value` | Chat: Share project (FND-03)                       |
+| `project_member.set`                    | `chat.share`                              | Admin                      |           2 | Itself, with the role before          | `value` | Chat: the members of a project (FND-03)            |
+| `case.move`                             | `project.manage`                          | Admin                      |           1 | Itself, with the project before       | `value` | The Cases of a project (FND-03)                    |
+| `preferences.set`                       | `member.preferences.set`                  | Operator                   |           1 | Itself, with the values before        | `value` | Account menu (PRT-01, ORG-01)                      |
 | `outside_apps.allow`                    | None: `humanOnly`                         | Admin                      |           3 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 | `outside_app.disconnect`                | None: `humanOnly`                         | Viewer                     |           2 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 
 `OPERATIONS` in `workers/platform/src/operations.ts` is the one list.
+
+A chat, a goal and a project are records of one person, so only the person who asked
+decides a step on them (`readRole: "asker"` below). A name, an archive state, a pin and a
+place in a list touch nobody else, and the answer has the value of before: level 1. The
+answer of `chat.rename` holds no title, so its input names the title that it replaces
+(`from`), and the undo gives that one back. The place is the project and the chat below.
+Level 2 is a step that no undo takes back in full, or that shows something to other
+members: a branch is a new chat, a deletion is final, and a share lets each member of the
+project read the whole chat. Pantry has no step that makes a shared chat private again: an
+owner of the project takes a person out of it (`project_member.set`). A goal starts turns of a model,
+so a set and a resume are level 2, and a pause is level 1. A pause has no **Undo**
+button for that reason: its undo is a level 2 step.
+
+`preferences.set` changes the language and the look for the person who asked, and for
+nobody else. The input names each value, and null leaves it. The answer has the values of
+before, and the same operation with them takes the change back. The account menu keeps its
+own route: it saves with no Organisation and before one is open (PRT-01).
 
 The steps that stop or repair the agent of a mailbox or of a WhatsApp number are level 2:
 no step turns an agent on again, a resume and a check let the agent answer a customer
@@ -715,6 +752,23 @@ through (`destination`: a mailbox or a number that the Organisation connected).
 - **The person runs the step.** After the allow, the operation checks the rights of that
   person for the account again, as its page does.
 
+**A private record.** A chat, a project and the preferences of a person belong to people,
+not to a role. `authority.readRole: "asker"` says so.
+
+- **Only the person who asked decides.** So such an operation is level 1 or 2. A run with
+  no person, and a turn under a rule that wants the approval of other people, get no card:
+  the step does not run for them.
+- **Only that person reads the values of the card.** Another member who reads the same
+  shared chat sees a card with no value, no subject and no button.
+- **The activity line** has no role that may read it, so the reader of the turn that wrote
+  it and the person who acted see it, and no other member does.
+- **The operation checks the record again in each run** with the access of that person, as
+  its page does. A chat that this person cannot open answers `chat_not_found`.
+- **The readers of a text.** A new title or a new goal reaches the people who can open the
+  chat. So `content.readers` reads the access of the chat in the input: a private chat has
+  the reader `asker`, and a shared one has `every_member`. The flow check asks with that
+  answer, before a card exists.
+
 ### The gate of a change
 
 `runOperation` (`foundation/operations/gate.ts`) has one order for each caller:
@@ -915,8 +969,8 @@ yet writes one line too (see "The changes of the pages").
   (a person or a time must come first) or `failed` (nothing changed). A line that says
   `done` keeps it.
 - **Who reads it.** The reader of the turn that wrote it, and each member whose role may
-  read the record of the operation (`readRole`). A line of a tool that is not an operation
-  has no such role.
+  read the record of the operation (`readRole`). A line of a private record and a line of a
+  tool that is not an operation have no such role.
 - **The agent** reads it with `activity_read`, for one chat, for each chat of the person,
   or for the Organisation. Each step of a chat also gets the newest lines of its chat. For
   the Organisation, the answer also has the events of the areas (see "What happened in the
@@ -1106,8 +1160,8 @@ leaves out the generated layers map and the spec.
 
 `pnpm lint:operations` counts the changes that are not an operation yet and have a route and
 checks of their own: the direct control writes of the Portal and the server routes that
-authorize a change. The baseline is 178 in
-112 files, and a count may only fall (ENG-02). It does not count a page that sends its
+authorize a change. The baseline is 169 in
+105 files, and a count may only fall (ENG-02). It does not count a page that sends its
 change through a transport prop or through the inventory access helper.
 
 ### Limits

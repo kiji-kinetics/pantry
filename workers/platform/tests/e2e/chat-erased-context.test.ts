@@ -30,7 +30,6 @@ import {
   list,
   post,
   receiptMemoryId,
-  storedConversation,
   workKind,
   type Member,
   type MemoryFixture,
@@ -43,10 +42,10 @@ import {
   chatIds,
   chatWithTurn,
   grantSupportAdmin,
-  patchChat,
   setRule,
   startTurn,
 } from "./chat-page-support";
+import { deleteArchivedChat } from "./project-support";
 
 const PRIVATE_FACT = "closes next-day orders at noon";
 const QUESTION = "When must the supplier order go out?";
@@ -96,22 +95,7 @@ async function erasedChatContextJourney(): Promise<void> {
     .toBeGreaterThan(0);
 
   const toldRows = await projectedRows(fixture, toldCase);
-  const stored = await storedConversation(author, told);
-  if (stored === null) throw new Error("chat A missing");
-  expect(
-    (
-      await patchChat(fixture, told, {
-        action: "archive",
-        expectedRevision: stored.revision,
-      })
-    ).status,
-  ).toBe(200);
-  const deleted = await patchChat(fixture, told, {
-    action: "delete",
-    operationId: crypto.randomUUID(),
-    expectedRevision: stored.revision,
-  });
-  expect(deleted.status, await deleted.clone().text()).toBe(200);
+  await deleteArchivedChat(author, told);
   expect(await chatIds(organisationId)).not.toContain(told);
   expect(await projectedRows(fixture, toldCase)).toBe(0);
 

@@ -1,11 +1,7 @@
 import { env } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
 import { http } from "msw";
-import {
-  isConversationId,
-  type ConversationId,
-} from "@kiji-kinetics/control-api";
-import { isRecord } from "@kiji-kinetics/std";
+import { type ConversationId } from "@kiji-kinetics/control-api";
 import { moveIdleChatsCold } from "@kiji-kinetics/conversation/chat/cold-chats";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { fixtureDatabase } from "./organisation-database";
@@ -30,7 +26,6 @@ import {
   harnessObjectKeys,
   lifecycles,
   missingKeys,
-  patchChat,
   sendFiles,
   setRule,
   sha256,
@@ -38,6 +33,7 @@ import {
 import { openRouterText } from "./slack-journey-support";
 import { network } from "./network";
 import { WriteMeter } from "./write-meter";
+import { deleteArchivedChat, forkChat, pinChat } from "./project-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -95,7 +91,7 @@ async function coldChatJourney({ task }: TestContext): Promise<void> {
   await sendFiles(fixture, kept, "cold_file", [BUTTER_FILE]);
   const plain = await chatWithTurn(fixture, "cold_plain");
   const recent = await chatWithTurn(fixture, "cold_recent");
-  expect((await patchChat(fixture, kept, { action: "pin" })).status).toBe(200);
+  await pinChat(author, kept);
   const fileKey = `attachments/${organisationId}/portal/${await sha256(BUTTER_FILE)}`;
   expect(await missingKeys([fileKey])).toEqual([]);
   const answersBefore = await chatPageAnswers(fixture, author, kept);
@@ -169,21 +165,7 @@ async function coldChatJourney({ task }: TestContext): Promise<void> {
   const stored = await storedConversation(author, kept);
   const firstAnswer = stored?.conversation.historyBindings[0]?.responseId;
   if (typeof firstAnswer !== "string") throw new Error("first answer missing");
-  const forked = await patchChat(fixture, kept, {
-    action: "fork",
-    operationId: crypto.randomUUID(),
-    messageId: firstAnswer,
-  });
-  const forkBody: unknown = await forked.json();
-  if (
-    !isRecord(forkBody) ||
-    forkBody.kind !== "ready" ||
-    !isConversationId(forkBody.conversationId)
-  )
-    throw new Error(
-      `Fork of the cold chat failed: ${JSON.stringify(forkBody)}`,
-    );
-  const fork: ConversationId = forkBody.conversationId;
+  const fork = await forkChat(author, kept, firstAnswer);
   await instruct(author, fork, "cold_fork_question", QUESTION);
   expect((await chatPageAnswers(fixture, author, fork)).at(-1)).toBe(
     REMEMBERED,
@@ -199,22 +181,7 @@ async function coldChatJourney({ task }: TestContext): Promise<void> {
     "Earlier messages of this chat and their settled tool results are inherited history.",
   );
 
-  const current = await storedConversation(author, kept);
-  if (current === null) throw new Error("chat missing before the delete");
-  expect(
-    (
-      await patchChat(fixture, kept, {
-        action: "archive",
-        expectedRevision: current.revision,
-      })
-    ).status,
-  ).toBe(200);
-  const deleted = await patchChat(fixture, kept, {
-    action: "delete",
-    operationId: crypto.randomUUID(),
-    expectedRevision: current.revision,
-  });
-  expect(deleted.status, await deleted.clone().text()).toBe(200);
+  await deleteArchivedChat(author, kept);
   expect(await chatIds(organisationId)).toEqual([recent]);
   expect(await coldRows(organisationId, kept)).toEqual([]);
   expect(await env.ARCHIVE.head(String(history.object_key))).toBeNull();

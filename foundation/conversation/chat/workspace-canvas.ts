@@ -3,7 +3,7 @@ import {
   isConversationId,
   type ConversationId,
 } from "@kiji-kinetics/control-api";
-import { sha256Hex, isPositiveInteger } from "@kiji-kinetics/std";
+import { isPositiveInteger, sha256Hex, uuidOfHex } from "@kiji-kinetics/std";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -144,7 +144,7 @@ async function createCanvasConversation(
   const digest = await sha256Hex(
     `${execution.organisationId}:canvas:${documentId}:${generation}`,
   );
-  const id = `conv_${digest.slice(0, 8)}-${digest.slice(8, 12)}-${digest.slice(12, 16)}-${digest.slice(16, 20)}-${digest.slice(20, 32)}`;
+  const id = `conv_${uuidOfHex(digest)}`;
   if (!isConversationId(id)) throw new Error("canvas_chat_identity_invalid");
   const model = await resolveOrganisationModelRoute({
     env,

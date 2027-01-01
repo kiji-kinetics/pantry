@@ -295,6 +295,16 @@ export async function sha256Hex(
   );
 }
 
+export function uuidOfHex(hex: string): string {
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20, 32),
+  ].join("-");
+}
+
 export function sha256HexSync(
   input: string | Uint8Array | ArrayBuffer,
 ): string {

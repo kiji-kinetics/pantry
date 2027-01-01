@@ -39,6 +39,12 @@ import {
 import { control, platformConversation } from "./chat-journey-support";
 import { requiredPlacement } from "./slack-journey-support";
 import { runArmedAlarm } from "./durable-object-alarm-support";
+import {
+  press,
+  setProjectMember,
+  shareChat,
+  shareProject,
+} from "./project-support";
 
 const QUIET_MS = 750;
 const CHANGED: ChatSignal = { kind: CHAT_SIGNAL };
@@ -53,6 +59,10 @@ async function chatSignalJourney(): Promise<void> {
   const { organisationId, owner, teammate } = scenario;
   const ownerPage = await openSignalSocket(organisationId, owner.session);
   let teammatePage = await openSignalSocket(organisationId, teammate.session);
+  const presser = { organisationId, session: owner.session };
+  const conversationId = newConversationId();
+  const rename = (from: string, title: string) =>
+    press(presser, "chat.rename", { chatId: conversationId, title, from });
   try {
     const projectId = newProjectId();
     await fixtureDatabase()
@@ -70,25 +80,11 @@ async function chatSignalJourney(): Promise<void> {
       )
       .run();
     const sharedProject = nextSignal(teammatePage);
-    expect(
-      (
-        await control(
-          organisationId,
-          owner.session,
-          `projects/${projectId}/access`,
-          "POST",
-          {
-            kind: "share_project",
-            operationId: crypto.randomUUID(),
-            expectedAccessRevision: 0,
-            members: [{ userId: teammate.identity.userId, role: "editor" }],
-          },
-        )
-      ).status,
-    ).toBe(200);
+    await shareProject(presser, projectId, [
+      { userId: teammate.identity.userId, role: "editor" },
+    ]);
     expect(await sharedProject).toEqual(CHANGED);
 
-    const conversationId = newConversationId();
     const ownerHeard = nextSignal(ownerPage);
     const teammateSilent = noSignal(teammatePage);
     expect(
@@ -106,23 +102,7 @@ async function chatSignalJourney(): Promise<void> {
     await teammateSilent;
 
     const shared = nextSignal(teammatePage);
-    expect(
-      (
-        await control(
-          organisationId,
-          owner.session,
-          `chat/conversations/${conversationId}/access`,
-          "POST",
-          {
-            kind: "share_conversation",
-            operationId: crypto.randomUUID(),
-            projectId,
-            expectedRevision: 1,
-            expectedProjectAccessRevision: 1,
-          },
-        )
-      ).status,
-    ).toBe(200);
+    await shareChat(presser, conversationId, projectId);
     expect(await shared).toEqual(CHANGED);
     expect(
       await readTitle(organisationId, teammate.session, conversationId),
@@ -131,58 +111,25 @@ async function chatSignalJourney(): Promise<void> {
     await evictDurableObject(scenario.organisation);
     await expectPong(teammatePage);
     const renamed = nextSignal(teammatePage);
-    await rename(
-      organisationId,
-      owner.session,
-      conversationId,
-      "Proof and bake schedule",
-      2,
-    );
+    await rename("Proof schedule", "Proof and bake schedule");
     expect(await renamed).toEqual(CHANGED);
     expect(
       await readTitle(organisationId, teammate.session, conversationId),
     ).toBe("Proof and bake schedule");
 
     await closeSocket(teammatePage);
-    await rename(
-      organisationId,
-      owner.session,
-      conversationId,
-      "Bake schedule",
-      3,
-    );
+    await rename("Proof and bake schedule", "Bake schedule");
     teammatePage = await openSignalSocket(organisationId, teammate.session);
     expect(
       await readTitle(organisationId, teammate.session, conversationId),
     ).toBe(await readTitle(organisationId, owner.session, conversationId));
 
     const removed = nextSignal(teammatePage);
-    expect(
-      (
-        await control(
-          organisationId,
-          owner.session,
-          `projects/${projectId}/access`,
-          "POST",
-          {
-            kind: "remove_project_member",
-            operationId: crypto.randomUUID(),
-            expectedAccessRevision: 1,
-            userId: teammate.identity.userId,
-          },
-        )
-      ).status,
-    ).toBe(200);
+    await setProjectMember(presser, projectId, teammate.identity.userId, null);
     expect(await removed).toEqual(CHANGED);
     const ownerStillHears = nextSignal(ownerPage);
     const removedSilent = noSignal(teammatePage);
-    await rename(
-      organisationId,
-      owner.session,
-      conversationId,
-      "Owner's schedule",
-      4,
-    );
+    await rename("Bake schedule", "Owner's schedule");
     expect(await ownerStillHears).toEqual(CHANGED);
     await removedSilent;
     expect(
@@ -297,23 +244,6 @@ function openSignalSocket(
     `${PUBLIC_ORIGIN}/v1/control/organisations/${organisationId}/chat/signals`,
     session,
   );
-}
-
-async function rename(
-  organisationId: OrganisationId,
-  session: IssuedControlSession,
-  conversationId: ConversationId,
-  title: string,
-  expectedRevision: number,
-): Promise<void> {
-  const response = await control(
-    organisationId,
-    session,
-    `chat/conversations/${conversationId}`,
-    "PATCH",
-    { action: "rename", title, expectedRevision },
-  );
-  expect(response.status).toBe(200);
 }
 
 async function readTitle(

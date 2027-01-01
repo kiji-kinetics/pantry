@@ -5,7 +5,6 @@ import { expect, it, type TestContext } from "vitest";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import {
   newConversationId,
-  newProjectId,
   parseMailReplySources,
   type MemoryCommand,
 } from "@kiji-kinetics/control-api";
@@ -42,12 +41,10 @@ import {
 import {
   caseEntry,
   command,
-  createConversation,
   installMemoryFixture,
   post,
   postJson,
   receiptMemoryId,
-  storedConversation,
   workKind,
   type Member,
 } from "./memory-support";
@@ -68,6 +65,11 @@ import {
 } from "./slack-journey-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
 import { calledToolNames } from "./model-request-support";
+import {
+  createSharedProject,
+  openSharedChat,
+  setProjectMember,
+} from "./project-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -245,40 +247,12 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
   const granted = await shownSources(admin, proposalId);
   expect(granted.sources).toEqual(drafted.sources);
 
-  const projectId = newProjectId();
-  const created = await post(owner, paths.projects, {
-    kind: "create_project",
-    operationId: crypto.randomUUID(),
-    projectId,
-    content: { name: "Kitchen notes", brief: PROJECT_BRIEF, references: [] },
-  });
-  expect(created.status, await created.clone().text()).toBe(200);
-  const projectAccess = `${paths.projects}/${projectId}/access`;
-  expect(
-    await postJson(owner, projectAccess, {
-      kind: "share_project",
-      operationId: crypto.randomUUID(),
-      expectedAccessRevision: 0,
-      members: [],
-    }),
-  ).toMatchObject({ status: 200 });
-  const projectConversationId = newConversationId();
-  await createConversation(owner, projectConversationId, route);
-  const unfiled = await storedConversation(owner, projectConversationId);
-  if (unfiled === null) throw new Error("The Project chat is missing");
-  expect(
-    await postJson(
-      owner,
-      `${paths.chat}/conversations/${projectConversationId}/access`,
-      {
-        kind: "share_conversation",
-        operationId: crypto.randomUUID(),
-        expectedRevision: unfiled.revision,
-        projectId,
-        expectedProjectAccessRevision: 1,
-      },
-    ),
-  ).toMatchObject({ status: 200, body: { kind: "accepted" } });
+  const projectId = await createSharedProject(
+    owner,
+    { name: "Kitchen notes", brief: PROJECT_BRIEF },
+    [],
+  );
+  const projectConversationId = await openSharedChat(owner, route, projectId);
   model.reset("project", MAILS[2]);
   const projectStarted = await post(
     owner,
@@ -313,15 +287,7 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
   });
   for (const words of ["Thursday", "autumn", "Kitchen notes"])
     expect(JSON.stringify(projectDenied.body)).not.toContain(words);
-  expect(
-    await postJson(owner, projectAccess, {
-      kind: "set_project_member",
-      operationId: crypto.randomUUID(),
-      expectedAccessRevision: 1,
-      userId: admin.userId,
-      role: "editor",
-    }),
-  ).toMatchObject({ status: 200 });
+  await setProjectMember(owner, projectId, admin.userId, "editor");
   const projectByAdmin = await shownSources(admin, projectProposalId);
   expect(projectByAdmin.body).toBe(PROJECT_REPLY);
 

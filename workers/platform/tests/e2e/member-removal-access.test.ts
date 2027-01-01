@@ -7,7 +7,7 @@ import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authoriza
 import { saveConversation } from "@kiji-kinetics/conversation/chat/store";
 import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
-import { newConversationId, newProjectId } from "@kiji-kinetics/control-api";
+import { newConversationId } from "@kiji-kinetics/control-api";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import { requireDefaultProjectId } from "../fixtures/default-project";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
@@ -27,6 +27,7 @@ import {
   openRouterText,
 } from "./slack-journey-support";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
+import { createProject } from "./project-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -69,22 +70,10 @@ async function memberRemovalJourney(context: TestContext): Promise<void> {
   const model = countingModel();
   network.use(model.handler);
 
-  const projectId = newProjectId();
-  const created = await post(
-    member.session,
-    `/v1/control/organisations/${ORGANISATION_ID}/projects`,
-    {
-      kind: "create_project",
-      operationId: crypto.randomUUID(),
-      projectId,
-      content: {
-        name: "Spring menu",
-        brief: "Notes for the spring menu.",
-        references: [],
-      },
-    },
+  const projectId = await createProject(
+    { organisationId: ORGANISATION_ID, session: member.session },
+    { name: "Spring menu", brief: "Notes for the spring menu." },
   );
-  expect(created.status, await created.clone().text()).toBe(200);
   const conversationId = newConversationId();
   const saved = await saveConversation(
     await requireOrganisationExecutionScope(env, ORGANISATION_ID),

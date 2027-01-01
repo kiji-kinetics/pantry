@@ -5,7 +5,6 @@ import {
   newConversationId,
   type ConversationId,
 } from "@kiji-kinetics/control-api";
-import type { CaseGoalCommand } from "@kiji-kinetics/contracts";
 import { isRecord } from "@kiji-kinetics/std";
 import {
   parseBakerySurfaceEffect,
@@ -164,32 +163,6 @@ export function chat(
   return requestChat(
     session,
     turn === null ? { kind: "read" } : { kind: "message", turn },
-  );
-}
-
-export function goalCommand(
-  session: IssuedControlSession,
-  expectedRevision: number,
-  command: CaseGoalCommand,
-): Promise<Response> {
-  return exports.default.fetch(
-    new Request(
-      `https://localhost/v1/control/organisations/${ORGANISATION_ID}/chat/conversations/${CONVERSATION_ID}/goal`,
-      {
-        method: "POST",
-        headers: {
-          origin: "https://localhost",
-          cookie: `pantry_session=${session.token}; pantry_csrf=${session.csrfToken}`,
-          "content-type": "application/json",
-          "x-pantry-csrf": session.csrfToken,
-        },
-        body: JSON.stringify({
-          commandId: crypto.randomUUID(),
-          expectedRevision,
-          command,
-        }),
-      },
-    ),
   );
 }
 

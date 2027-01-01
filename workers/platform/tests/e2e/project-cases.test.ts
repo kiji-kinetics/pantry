@@ -2,9 +2,8 @@ import { env, exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { expect, it, type TestContext } from "vitest";
 import {
+  isProjectId,
   newConversationId,
-  newProjectId,
-  type ProjectId,
   type UserId,
 } from "@kiji-kinetics/control-api";
 import { conversationCaseId } from "@kiji-kinetics/conversation/chat/conversation-actor-identity";
@@ -13,8 +12,8 @@ import {
   readConversation,
   saveConversation,
 } from "@kiji-kinetics/conversation/chat/store";
-import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { ensureCaseProject } from "@kiji-kinetics/conversation/projects/case-project";
+import { readDefaultProject } from "@kiji-kinetics/conversation/projects/commands";
 import { requireDefaultProjectId } from "../fixtures/default-project";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { requireCaseId } from "../test-ids";
@@ -24,11 +23,19 @@ import {
   installSlackActorFixture,
   ORGANISATION_ID,
 } from "./slack-journey-support";
+import {
+  createProject,
+  createSharedProject,
+  press,
+  type Presser,
+  refusalOf,
+  shareProject,
+} from "./project-support";
 
 declare module "vitest" {
   interface TaskMeta {
     projectCases?: Readonly<{
-      commandReplayAndConflict: boolean;
+      repeatedStepsChangeNothing: boolean;
       sourceCaseFiledInDefault: boolean;
       sourceCaseMovedWithReceipt: boolean;
       personalDestinationRefused: boolean;
@@ -44,7 +51,6 @@ declare module "vitest" {
 const PEER_PERSON_ID = "person_project_cases_peer";
 const PROJECTS = `/v1/control/organisations/${ORGANISATION_ID}/projects`;
 const CASES = `/v1/control/organisations/${ORGANISATION_ID}/cases`;
-const DIRECTORY = `/v1/control/organisations/${ORGANISATION_ID}/chat/projects`;
 
 it(
   "files Cases from every source in one Project model: moves with receipts, a replaceable default, and deletion that orphans nothing",
@@ -63,31 +69,20 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
     ORGANISATION_ID,
   );
 
-  expect(await json(await call(owner, PROJECTS, null))).toEqual({
-    defaultProject: { projectId: base, revision: 1 },
-    projects: [],
+  expect(await readDefaultProject(fixtureDatabase(), ORGANISATION_ID)).toEqual({
+    projectId: base,
+    revision: 1,
   });
 
-  const launch = newProjectId();
-  const create = {
-    kind: "create_project",
-    operationId: "create-launch",
-    projectId: launch,
-    content: { name: "Launch", brief: "", references: [] },
-  };
-  const created = { kind: "accepted", projectId: launch, revision: 1 };
-  expect(await json(await call(owner, PROJECTS, create))).toEqual(created);
-  expect(await json(await call(owner, PROJECTS, create))).toEqual(created);
-  const conflicting = await call(owner, PROJECTS, {
-    ...create,
-    content: { ...create.content, name: "Another name" },
-  });
-  expect(conflicting.status).toBe(409);
-  expect(await json(conflicting)).toEqual({
-    kind: "rejected",
-    code: "project_operation_conflict",
-  });
-  await share(owner, launch, []);
+  const launchPlan = { name: "Launch", brief: "", references: [] };
+  const key = crypto.randomUUID();
+  const created = await press(owner, "project.create", launchPlan, key);
+  expect(await press(owner, "project.create", launchPlan, key)).toEqual(
+    created,
+  );
+  const launch = created.projectId;
+  if (!isProjectId(launch)) throw new Error("No project was made");
+  await shareProject(owner, launch, []);
 
   const slackCase = requireCaseId(`case_${"a".repeat(32)}`);
   const filed = await ensureCaseProject({
@@ -101,7 +96,7 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
     value: { projectId: base, revision: 1 },
   });
   const casePath = `${CASES}/${slackCase}/project`;
-  expect(await json(await call(owner, casePath, null))).toEqual({
+  expect(await json(await call(owner, casePath))).toEqual({
     placement: {
       caseId: slackCase,
       projectId: base,
@@ -110,66 +105,23 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
     },
   });
 
-  const move = {
-    kind: "move_case",
-    operationId: "move-slack-case",
-    expectedRevision: 1,
-    projectId: launch,
-  };
-  const moved = {
-    kind: "accepted",
-    placement: {
-      caseId: slackCase,
-      projectId: launch,
-      revision: 2,
-      origin: "slack",
-    },
-    agentProjectContext: "none",
-  };
-  expect(await json(await call(owner, casePath, move))).toEqual(moved);
-  expect(await json(await call(owner, casePath, move))).toEqual(moved);
-  const stale = await call(owner, casePath, {
-    ...move,
-    operationId: "move-slack-case-stale",
+  const move = { caseId: slackCase, projectId: launch };
+  const moved = { ...move, from: base, changed: true };
+  expect(await press(owner, "case.move", move)).toEqual(moved);
+  expect(await press(owner, "case.move", move)).toEqual({
+    ...moved,
+    from: launch,
+    changed: false,
   });
-  expect(stale.status).toBe(409);
-  expect(await json(stale)).toEqual({
-    kind: "rejected",
-    code: "case_project_conflict",
+  expect(await json(await call(owner, casePath))).toMatchObject({
+    placement: { projectId: launch, revision: 2, origin: "slack" },
   });
 
-  const personal = newProjectId();
-  expect(
-    (
-      await call(peer, PROJECTS, {
-        kind: "create_project",
-        operationId: "create-personal",
-        projectId: personal,
-        content: { name: "My notes", brief: "", references: [] },
-      })
-    ).status,
-  ).toBe(200);
-  const hidden = await call(peer, casePath, {
-    kind: "move_case",
-    operationId: "move-to-personal",
-    expectedRevision: 2,
-    projectId: personal,
-  });
-  expect(hidden.status).toBe(409);
-  expect(await json(hidden)).toEqual({
-    kind: "rejected",
-    code: "case_destination_unavailable",
-  });
-  const foreign = await call(peer, `${CASES}/${slackCase}/project`, {
-    kind: "move_case",
-    operationId: "move-to-unreadable",
-    expectedRevision: 2,
-    projectId: launch,
-  });
-  expect(await json(foreign)).toEqual({
-    kind: "rejected",
-    code: "case_destination_unavailable",
-  });
+  const personal = await createProject(peer, { name: "My notes" });
+  for (const projectId of [personal, launch])
+    expect(
+      await refusalOf(peer, "case.move", { caseId: slackCase, projectId }),
+    ).toBe("case_destination_unavailable");
 
   const privateChat = newConversationId();
   expect(
@@ -181,9 +133,7 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
       { projectId: launch },
     ),
   ).toEqual({ kind: "saved" });
-  const listed = await json(
-    await call(owner, `${PROJECTS}/${launch}/cases`, null),
-  );
+  const listed = await json(await call(owner, `${PROJECTS}/${launch}/cases`));
   expect(listed.cases).toHaveLength(2);
   expect(listed.cases).toEqual(
     expect.arrayContaining([
@@ -198,9 +148,7 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
       }),
     ]),
   );
-  expect((await call(peer, `${PROJECTS}/${launch}/cases`, null)).status).toBe(
-    404,
-  );
+  expect((await call(peer, `${PROJECTS}/${launch}/cases`)).status).toBe(404);
 
   const ownerScope = { organisationId: ORGANISATION_ID, userId: owner.userId };
   const moving = newConversationId();
@@ -215,7 +163,10 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
   ).toEqual({ kind: "saved" });
   const fresh = await readConversation(fixtureDatabase(), ownerScope, moving);
   if (fresh === null) throw new Error("Missing chat");
-  const chatCasePath = `${CASES}/${await conversationCaseId(fresh.actorIdentity)}/project`;
+  const moveBack = {
+    caseId: await conversationCaseId(fresh.actorIdentity),
+    projectId: base,
+  };
   const sessionId = parseSessionId(`session_moving_${crypto.randomUUID()}`);
   if (!sessionId.ok) throw new Error(sessionId.error.code);
   expect(
@@ -239,17 +190,7 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
       fresh.revision,
     ),
   ).toEqual({ kind: "saved" });
-  const whileRunning = await call(owner, chatCasePath, {
-    kind: "move_case",
-    operationId: "move-running-chat",
-    expectedRevision: 1,
-    projectId: base,
-  });
-  expect(whileRunning.status).toBe(409);
-  expect(await json(whileRunning)).toEqual({
-    kind: "rejected",
-    code: "case_running",
-  });
+  expect(await refusalOf(owner, "case.move", moveBack)).toBe("case_running");
   const running = await readConversation(fixtureDatabase(), ownerScope, moving);
   if (running === null) throw new Error("Missing running chat");
   expect(running.placement).toMatchObject({
@@ -272,32 +213,16 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
       running.revision,
     ),
   ).toEqual({ kind: "saved" });
-  const whileFailed = await call(owner, chatCasePath, {
-    kind: "move_case",
-    operationId: "move-failed-chat",
-    expectedRevision: 1,
-    projectId: base,
-  });
-  expect(whileFailed.status).toBe(409);
-  expect(await json(whileFailed)).toEqual({
-    kind: "rejected",
-    code: "case_work_unfinished",
-  });
-  const directory = await json(await call(owner, DIRECTORY, null));
-  const sidebarMove = await call(owner, DIRECTORY, {
-    kind: "move_chat",
-    operationId: "sidebar-move-failed-chat",
-    expectedDirectoryRevision: directory.revision,
-    conversationId: moving,
-    expectedMembershipRevision: 1,
-    destination: { projectId: base },
-    insertion: { kind: "end" },
-  });
-  expect(sidebarMove.status).toBe(409);
-  expect(await json(sidebarMove)).toEqual({
-    kind: "rejected",
-    code: "chat_work_unfinished",
-  });
+  expect(await refusalOf(owner, "case.move", moveBack)).toBe(
+    "case_work_unfinished",
+  );
+  expect(
+    await refusalOf(owner, "chat.move", {
+      chatId: moving,
+      projectId: base,
+      before: null,
+    }),
+  ).toBe("chat_work_unfinished");
   const failed = await readConversation(fixtureDatabase(), ownerScope, moving);
   if (failed === null) throw new Error("Missing failed chat");
   expect(
@@ -320,17 +245,9 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
       failed.revision,
     ),
   ).toEqual({ kind: "saved" });
-  const whileQueued = await call(owner, chatCasePath, {
-    kind: "move_case",
-    operationId: "move-queued-chat",
-    expectedRevision: 1,
-    projectId: base,
-  });
-  expect(whileQueued.status).toBe(409);
-  expect(await json(whileQueued)).toEqual({
-    kind: "rejected",
-    code: "case_work_unfinished",
-  });
+  expect(await refusalOf(owner, "case.move", moveBack)).toBe(
+    "case_work_unfinished",
+  );
   const queued = await readConversation(fixtureDatabase(), ownerScope, moving);
   if (queued === null) throw new Error("Missing queued chat");
   expect(queued.placement).toMatchObject({
@@ -347,18 +264,9 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
   ).toEqual({ kind: "saved" });
   const idle = await readConversation(fixtureDatabase(), ownerScope, moving);
   if (idle === null) throw new Error("Missing idle chat");
-  expect(
-    await json(
-      await call(owner, chatCasePath, {
-        kind: "move_case",
-        operationId: "move-idle-chat",
-        expectedRevision: 1,
-        projectId: base,
-      }),
-    ),
-  ).toMatchObject({
-    kind: "accepted",
-    placement: { projectId: base, revision: 2, origin: "portal_chat" },
+  expect(await press(owner, "case.move", moveBack)).toMatchObject({
+    from: launch,
+    changed: true,
   });
   expect(
     await saveConversation(
@@ -369,19 +277,9 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
     ),
   ).toEqual({ kind: "conflict" });
 
-  const remove = {
-    kind: "delete_project",
-    operationId: "delete-launch",
-    projectId: launch,
-    expectedProjectRevision: 1,
-    expectedAccessRevision: 1,
-  };
-  const blocked = await call(owner, PROJECTS, remove);
-  expect(blocked.status).toBe(409);
-  expect(await json(blocked)).toEqual({
-    kind: "rejected",
-    code: "project_contains_cases",
-  });
+  expect(await refusalOf(owner, "project.delete", { projectId: launch })).toBe(
+    "project_contains_cases",
+  );
 
   const earlier = requireCaseId(`case_${"b".repeat(32)}`);
   await ensureCaseProject({
@@ -390,40 +288,20 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
     origin: "email",
     now: Date.now(),
   });
-  const ineligible = await call(peer, PROJECTS, {
-    kind: "set_default_project",
-    operationId: "default-personal",
-    projectId: personal,
-    expectedDefaultRevision: 1,
-  });
-  expect(await json(ineligible)).toEqual({
-    kind: "rejected",
-    code: "default_project_ineligible",
-  });
-  const successor = newProjectId();
   expect(
-    (
-      await call(owner, PROJECTS, {
-        kind: "create_project",
-        operationId: "create-successor",
-        projectId: successor,
-        content: { name: "Operations", brief: "", references: [] },
-      })
-    ).status,
-  ).toBe(200);
-  await share(owner, successor, []);
+    await refusalOf(peer, "project.set_default", { projectId: personal }),
+  ).toBe("default_project_ineligible");
+  const successor = await createSharedProject(
+    owner,
+    { name: "Operations" },
+    [],
+  );
   expect(
-    await json(
-      await call(owner, PROJECTS, {
-        kind: "set_default_project",
-        operationId: "default-successor",
-        projectId: successor,
-        expectedDefaultRevision: 1,
-      }),
-    ),
-  ).toEqual({ kind: "accepted", projectId: successor, revision: 2 });
-  expect(await json(await call(owner, PROJECTS, null))).toMatchObject({
-    defaultProject: { projectId: successor, revision: 2 },
+    await press(owner, "project.set_default", { projectId: successor }),
+  ).toMatchObject({ projectId: successor, changed: true });
+  expect(await readDefaultProject(fixtureDatabase(), ORGANISATION_ID)).toEqual({
+    projectId: successor,
+    revision: 2,
   });
   expect(
     await ensureCaseProject({
@@ -442,33 +320,12 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
       now: Date.now(),
     }),
   ).toMatchObject({ ok: true, value: { projectId: successor, revision: 1 } });
-  const designated = await call(owner, PROJECTS, {
-    kind: "delete_project",
-    operationId: "delete-default",
-    projectId: successor,
-    expectedProjectRevision: 1,
-    expectedAccessRevision: 1,
-  });
-  expect(await json(designated)).toEqual({
-    kind: "rejected",
-    code: "project_is_default",
-  });
-
   expect(
-    (
-      await call(owner, casePath, {
-        kind: "move_case",
-        operationId: "move-slack-case-on",
-        expectedRevision: 2,
-        projectId: successor,
-      })
-    ).status,
-  ).toBe(200);
-  expect(await json(await call(owner, PROJECTS, remove))).toEqual({
-    kind: "accepted",
-    projectId: launch,
-    revision: 1,
-  });
+    await refusalOf(owner, "project.delete", { projectId: successor }),
+  ).toBe("project_is_default");
+
+  await press(owner, "case.move", { caseId: slackCase, projectId: successor });
+  await press(owner, "project.delete", { projectId: launch });
   const returned = await readConversation(
     fixtureDatabase(),
     { organisationId: ORGANISATION_ID, userId: owner.userId },
@@ -497,7 +354,7 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
 
   Object.assign(context.task.meta, {
     projectCases: {
-      commandReplayAndConflict: true,
+      repeatedStepsChangeNothing: true,
       sourceCaseFiledInDefault: true,
       sourceCaseMovedWithReceipt: true,
       personalDestinationRefused: true,
@@ -510,10 +367,7 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
   });
 }
 
-type Administrator = Readonly<{
-  userId: UserId;
-  session: IssuedControlSession;
-}>;
+type Administrator = Presser & Readonly<{ userId: UserId }>;
 
 async function promoteSlackActor(): Promise<Administrator> {
   const actor = await commerceClient("e2e-slack-actor");
@@ -523,7 +377,11 @@ async function promoteSlackActor(): Promise<Administrator> {
     )
     .bind(ORGANISATION_ID, actor.identity.userId)
     .run();
-  return { userId: actor.identity.userId, session: actor.session };
+  return {
+    organisationId: ORGANISATION_ID,
+    userId: actor.identity.userId,
+    session: actor.session,
+  };
 }
 
 async function addPeerAdministrator(
@@ -542,37 +400,16 @@ async function addPeerAdministrator(
       )
       .bind(ORGANISATION_ID, peer.identity.userId, PEER_PERSON_ID, Date.now()),
   ]);
-  return { userId: peer.identity.userId, session: peer.session };
+  return {
+    organisationId: ORGANISATION_ID,
+    userId: peer.identity.userId,
+    session: peer.session,
+  };
 }
 
-async function share(
-  owner: Administrator,
-  projectId: ProjectId,
-  members: readonly Readonly<{ userId: UserId; role: string }>[],
-): Promise<void> {
-  const response = await call(owner, `${PROJECTS}/${projectId}/access`, {
-    kind: "share_project",
-    operationId: crypto.randomUUID(),
-    expectedAccessRevision: 0,
-    members,
-  });
-  expect(await json(response)).toEqual({ kind: "accepted", accessRevision: 1 });
-}
-
-function call(
-  actor: Administrator,
-  path: string,
-  body: unknown,
-): Promise<Response> {
+function call(actor: Administrator, path: string): Promise<Response> {
   return exports.default.fetch(`https://localhost${path}`, {
-    method: body === null ? "GET" : "POST",
-    headers: {
-      origin: "https://localhost",
-      cookie: `pantry_session=${actor.session.token}; pantry_csrf=${actor.session.csrfToken}`,
-      "x-pantry-csrf": actor.session.csrfToken,
-      "content-type": "application/json",
-    },
-    ...(body === null ? {} : { body: JSON.stringify(body) }),
+    headers: { cookie: `pantry_session=${actor.session.token}` },
   });
 }
 

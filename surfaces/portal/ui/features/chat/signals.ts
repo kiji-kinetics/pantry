@@ -1,5 +1,6 @@
 import {
   parseChatSignal,
+  PREFERENCES_SIGNAL,
   SURFACE_EFFECT_SIGNAL,
   type ChatSignal,
 } from "@kiji-kinetics/control-api";
@@ -8,6 +9,7 @@ import {
   announceSurfaceEffect,
   setSurfaceSignalsLive,
 } from "@kiji-kinetics/ui/features/surface-effect-signals";
+import { refreshPreferences } from "@kiji-kinetics/ui/preferences/context";
 
 export class ChatSignalSocket {
   readonly #socket: SignalSocket;
@@ -23,6 +25,7 @@ export class ChatSignalSocket {
         signal: (data) => {
           const parsed = parseChatSignal(data);
           if (parsed?.kind === SURFACE_EFFECT_SIGNAL) announceSurfaceEffect();
+          else if (parsed?.kind === PREFERENCES_SIGNAL) refreshPreferences();
           else if (parsed !== null) signal(parsed);
         },
         connected,

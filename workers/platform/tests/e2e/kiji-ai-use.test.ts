@@ -4,7 +4,6 @@ import { http, type HttpResponseResolver } from "msw";
 import { expect, it } from "vitest";
 import {
   newConversationId,
-  newProjectId,
   type ConversationId,
   type ProjectId,
 } from "@kiji-kinetics/control-api";
@@ -20,7 +19,6 @@ import {
   installMemoryFixture,
   instruct,
   joinMember,
-  postJson,
   storedConversation,
   type Member,
 } from "./memory-support";
@@ -32,6 +30,7 @@ import {
   openRouterToolCall,
   openRouterUsage,
 } from "./slack-journey-support";
+import { createProject, press } from "./project-support";
 
 const LONG_QUESTION = "Compare the sales of each tart of the last year.";
 const SHORT_QUESTION = "How long does a croissant proof?";
@@ -70,7 +69,7 @@ it(
     const mikaChat = newConversationId();
     await createConversation(mika, mikaChat, fixture.route);
     await instruct(mika, mikaChat, "request_short", SHORT_QUESTION);
-    const adminProject = await makeProject(admin, ADMIN_PROJECT);
+    const adminProject = await createProject(admin, { name: ADMIN_PROJECT });
     const adminChat = await chatInProject(admin, adminProject, fixture.route);
     await instruct(admin, adminChat, "request_short_too", SHORT_QUESTION);
 
@@ -127,7 +126,7 @@ it(
     );
     expect(await use(owner, { month: "last" })).toMatchObject({ answers: 0 });
 
-    const tarts = await makeProject(owner, TART_PROJECT);
+    const tarts = await createProject(owner, { name: TART_PROJECT });
     await moveChat(owner, chat, tarts);
     const moved = await use(owner);
     expect(moved).toMatchObject({
@@ -228,22 +227,6 @@ async function answerWithUse({
       );
 }
 
-async function makeProject(person: Member, name: string): Promise<ProjectId> {
-  const projectId = newProjectId();
-  const made = await postJson(
-    person,
-    `/v1/control/organisations/${person.organisationId}/projects`,
-    {
-      kind: "create_project",
-      operationId: crypto.randomUUID(),
-      projectId,
-      content: { name, brief: "", references: [] },
-    },
-  );
-  expect(made.status, JSON.stringify(made.body)).toBe(200);
-  return projectId;
-}
-
 async function chatInProject(
   person: Member,
   projectId: ProjectId,
@@ -270,17 +253,5 @@ async function moveChat(
   const stored = await storedConversation(person, conversationId);
   if (stored === null) throw new Error("The chat is missing");
   const caseId = await conversationCaseId(stored.actorIdentity);
-  const moved = await postJson(
-    person,
-    `/v1/control/organisations/${person.organisationId}/cases/${caseId}/project`,
-    {
-      kind: "move_case",
-      operationId: crypto.randomUUID(),
-      expectedRevision: 1,
-      projectId,
-    },
-  );
-  expect(moved.body, JSON.stringify(moved.body)).toMatchObject({
-    kind: "accepted",
-  });
+  await press(person, "case.move", { caseId, projectId });
 }

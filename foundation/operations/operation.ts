@@ -74,10 +74,17 @@ export type OperationRefusal = Readonly<{
   agent?: string;
 }>;
 
-type OperationContent = Readonly<{
+export type OperationReaders = "every_member" | "asker";
+
+type OperationContent<Input> = Readonly<{
   scope: string;
   reaches: "organisation" | "outside";
-  readers: "every_member" | "asker";
+  readers:
+    | OperationReaders
+    | ((
+        scope: Pick<OrganisationExecutionScope, "organisationId" | "database">,
+        input: Input,
+      ) => Promise<OperationReaders>);
 }>;
 
 type OperationDestination = Readonly<{
@@ -173,10 +180,10 @@ type OperationSpec<
     capability: CapabilityKey | null;
     role: ControlRole;
     decideRole?: "admin";
-    readRole: ControlRole;
+    readRole: ControlRole | "asker";
     sharedScreen?: "may_decide";
   }>;
-  content: OperationContent;
+  content: OperationContent<Static<Input>>;
   destination?: (input: Static<Input>) => OperationDestination;
   level: OperationLevel<Static<Input>>;
   repeat: OperationRepeat;
@@ -216,7 +223,7 @@ export type Operation<Bindings = never, Id extends string = string> = Readonly<{
   outcome: TSchema;
   refusals: Readonly<Record<string, OperationRefusal>>;
   authority: OperationSpec<Id, TSchema, TSchema, string, never>["authority"];
-  content: OperationContent;
+  content: OperationContent<unknown>;
   destination: ((input: unknown) => OperationDestination) | null;
   level: OperationLevel<unknown>;
   repeat: OperationRepeat;
@@ -314,11 +321,19 @@ export function defineOperation<
     throw new Error(
       `${spec.id} sends, so only the person who asked decides it`,
     );
+  if (
+    spec.authority.readRole === "asker" &&
+    (spec.level === 3 || spec.level === 4)
+  )
+    throw new Error(
+      `${spec.id} changes a private record, so only the person who asked decides it`,
+    );
   if ((spec.next?.length ?? 0) > NEXT_STEP_TEXT_LIMIT)
     throw new Error(`${spec.id} has too many words for its next step`);
   const typedInput = (value: unknown) => value as Static<Input>;
   const typedOutcome = (value: unknown) => value as Static<Outcome>;
   const { undo, level } = spec;
+  const { readers } = spec.content;
   return {
     id: spec.id,
     title: spec.title,
@@ -327,7 +342,13 @@ export function defineOperation<
     outcome: spec.outcome,
     refusals: spec.refusals,
     authority: spec.authority,
-    content: spec.content,
+    content: {
+      ...spec.content,
+      readers:
+        typeof readers === "string"
+          ? readers
+          : (scope, input) => readers(scope, typedInput(input)),
+    },
     destination:
       destination === undefined
         ? null
@@ -433,6 +454,14 @@ export function undoStepOf(
     (isRecord(outcome) && outcome.changed === false)
     ? null
     : undo.step(input, outcome);
+}
+
+export function onlyAskerDecides(
+  operation: Pick<Operation, "authority" | "destination">,
+): boolean {
+  return (
+    operation.destination !== null || operation.authority.readRole === "asker"
+  );
 }
 
 export function levelOf({

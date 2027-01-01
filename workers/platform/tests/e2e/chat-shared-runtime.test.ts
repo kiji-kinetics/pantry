@@ -54,8 +54,6 @@ import {
 } from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
 import { http, type HttpResponseResolver } from "msw";
 import {
-  isConversationId,
-  newProjectId,
   newConversationId,
   type ConversationId,
   type UserId,
@@ -98,6 +96,16 @@ import {
   verifyExecutionHidden,
 } from "./case-execution-support";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
+import { operate } from "./operation-support";
+import {
+  archiveChat,
+  createSharedProject,
+  forkChat,
+  press,
+  refusalOf,
+  setProjectMember,
+  shareChat,
+} from "./project-support";
 
 it(
   "shares accepted Actor history, attributes a peer turn, restores history, rejects an incompatible member, and revokes a running contributor",
@@ -106,6 +114,7 @@ it(
 );
 
 type Member = Readonly<{
+  organisationId: typeof ORGANISATION_ID;
   userId: UserId;
   personId: string;
   session: IssuedControlSession;
@@ -243,53 +252,23 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
       }),
     ]),
   );
-  const projectId = newProjectId();
   const base = `/v1/control/organisations/${ORGANISATION_ID}/chat`;
   const projects = `/v1/control/organisations/${ORGANISATION_ID}/projects`;
-  expect(
-    (
-      await post(owner, projects, {
-        kind: "create_project",
-        operationId: crypto.randomUUID(),
-        projectId,
-        content: {
-          name: "Shared launch",
-          brief: "Prepare the launch together.",
-          references: [],
-        },
-      })
-    ).status,
-  ).toBe(200);
-  const projectAccess = `${projects}/${projectId}/access`;
-  expect(
-    (
-      await post(owner, projectAccess, {
-        kind: "share_project",
-        operationId: crypto.randomUUID(),
-        expectedAccessRevision: 0,
-        members: [
-          { userId: editor.userId, role: "editor" },
-          { userId: viewer.userId, role: "viewer" },
-        ],
-      })
-    ).status,
-  ).toBe(200);
-  const privateShare = await post(
+  const projectId = await createSharedProject(
     owner,
-    `${base}/conversations/${privateConversationId}/access`,
-    {
-      kind: "share_conversation",
-      operationId: crypto.randomUUID(),
-      expectedRevision: privateOriginal.revision,
-      projectId,
-      expectedProjectAccessRevision: 1,
-    },
+    { name: "Shared launch", brief: "Prepare the launch together." },
+    [
+      { userId: editor.userId, role: "editor" },
+      { userId: viewer.userId, role: "viewer" },
+    ],
   );
-  expect(await privateShare.json()).toMatchObject({
-    kind: "rejected",
-    code: "chat_history_forbidden",
-    reason: "source_policy_denied",
-  });
+  expect(
+    await refusalOf(owner, "chat.share", {
+      chatId: privateConversationId,
+      projectId,
+      readersRevision: null,
+    }),
+  ).toBe("chat_history_forbidden");
   expect(
     await readConversation(
       fixtureDatabase(),
@@ -312,25 +291,10 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
     .run();
   const original = await readConversation(fixtureDatabase(), scope, conversationId);
   if (original === null) throw new Error("Shared candidate missing");
-  const sharingPath = `${base}/conversations/${conversationId}/access`;
-  const shareCommand = {
-    kind: "share_conversation",
-    operationId: crypto.randomUUID(),
-    expectedRevision: original.revision,
-    projectId,
-    expectedProjectAccessRevision: 1,
-  };
-  const simultaneousShares = await Promise.all([
-    post(owner, sharingPath, shareCommand),
-    post(owner, sharingPath, shareCommand),
+  await Promise.all([
+    shareChat(owner, conversationId, projectId),
+    shareChat(owner, conversationId, projectId),
   ]);
-  for (const shared of simultaneousShares) {
-    expect(await shared.clone().json()).toMatchObject({
-      kind: "accepted",
-      revision: original.revision + 1,
-    });
-    expect(shared.status).toBe(200);
-  }
   expect(
     (await readConversation(fixtureDatabase(), scope, conversationId))?.revision,
   ).toBe(original.revision + 1);
@@ -601,23 +565,7 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
     .bind(ORGANISATION_ID, binding.turnId)
     .first<{ actor_user_id: string }>();
   expect(admitted?.actor_user_id).toBe(editor.userId);
-  const forkResponse = await patch(
-    viewer,
-    `${base}/conversations/${conversationId}`,
-    {
-      action: "fork",
-      operationId: crypto.randomUUID(),
-      messageId: binding.responseId,
-    },
-  );
-  const forkRaw: unknown = await forkResponse.json();
-  if (
-    !isRecord(forkRaw) ||
-    forkRaw.kind !== "ready" ||
-    !isConversationId(forkRaw.conversationId)
-  )
-    throw new Error(`Shared-history fork failed: ${JSON.stringify(forkRaw)}`);
-  const forkId = forkRaw.conversationId;
+  const forkId = await forkChat(viewer, conversationId, binding.responseId);
   expect(await readConversation(fixtureDatabase(), scope, forkId)).toBeNull();
   expect(
     (await send(viewer, forkId, "fork_request", "Continue my private fork."))
@@ -673,17 +621,9 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
       })
     ).placements,
   ).toEqual([]);
-  const deletion = {
-    kind: "delete_project",
-    operationId: crypto.randomUUID(),
-    projectId,
-    expectedProjectRevision: 1,
-    expectedAccessRevision: 1,
-  };
-  expect(await (await post(owner, projects, deletion)).json()).toMatchObject({
-    kind: "rejected",
-    code: "project_contains_shared_chats",
-  });
+  expect(await refusalOf(owner, "project.delete", { projectId })).toBe(
+    "project_contains_shared_chats",
+  );
   const privateId = newConversationId();
   const privateState = contributed?.conversation;
   if (privateState === undefined)
@@ -707,17 +647,13 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
     0,
     { projectId },
   );
-  const denied = await post(owner, projectAccess, {
-    kind: "set_project_member",
-    operationId: crypto.randomUUID(),
-    expectedAccessRevision: 1,
-    userId: excluded.userId,
-    role: "viewer",
-  });
-  expect(await denied.json()).toMatchObject({
-    kind: "rejected",
-    code: "chat_history_forbidden",
-  });
+  expect(
+    await refusalOf(owner, "project_member.set", {
+      projectId,
+      personId: excluded.personId,
+      role: "viewer",
+    }),
+  ).toBe("chat_history_forbidden");
   const revokedResponse = `Accepted shared response ${provider.calls + 1}.`;
   provider.paused = true;
   expect(
@@ -741,16 +677,7 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
   );
   expect(subscription.status).toBe(200);
   const streamed = subscription.text();
-  expect(
-    (
-      await post(owner, projectAccess, {
-        kind: "remove_project_member",
-        operationId: crypto.randomUUID(),
-        expectedAccessRevision: 1,
-        userId: editor.userId,
-      })
-    ).status,
-  ).toBe(200);
+  await setProjectMember(owner, projectId, editor.userId, null);
   expect(
     await authorizeChatTurnAccess(
       fixtureDatabase(),
@@ -788,27 +715,8 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
     ]),
   });
   if (remaining === null) throw new Error("Stopped chat missing");
-  expect(
-    (
-      await post(owner, projectAccess, {
-        kind: "set_project_member",
-        operationId: crypto.randomUUID(),
-        expectedAccessRevision: 2,
-        userId: viewer.userId,
-        role: "owner",
-      })
-    ).status,
-  ).toBe(200);
-  expect(
-    (
-      await post(viewer, projectAccess, {
-        kind: "remove_project_member",
-        operationId: crypto.randomUUID(),
-        expectedAccessRevision: 3,
-        userId: owner.userId,
-      })
-    ).status,
-  ).toBe(200);
+  await setProjectMember(owner, projectId, viewer.userId, "owner");
+  await setProjectMember(viewer, projectId, owner.userId, null);
   expect(
     (await jsonGet(owner, `${projects}/references?search=shared`)).references,
   ).toEqual([]);
@@ -841,19 +749,7 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
     conversationId,
   );
   if (finalRoot === null) throw new Error("Final root history unavailable");
-  expect(
-    (
-      await patch(viewer, `${base}/conversations/${conversationId}`, {
-        action: "archive",
-        expectedRevision: finalRoot.revision,
-      })
-    ).status,
-  ).toBe(200);
-  const deleteCommand = {
-    action: "delete",
-    operationId: crypto.randomUUID(),
-    expectedRevision: finalRoot.revision,
-  };
+  await archiveChat(viewer, conversationId);
   await fixtureDatabase().prepare(
     `CREATE TRIGGER interrupt_fork_deletion BEFORE DELETE ON portal_conversation
     WHEN OLD.conversation_id = '${forkId}'
@@ -861,8 +757,7 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
   ).run();
   const forkCleanupRelocation = await cleanupRelocationRace(
     viewer,
-    `${base}/conversations/${conversationId}`,
-    deleteCommand,
+    conversationId,
     forkActor.value,
     forkSessionId.value,
     forkObjects.value,
@@ -890,13 +785,9 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
       requestingOrganisationId: ORGANISATION_ID,
     }),
   ).toMatchObject({ ok: true, value: historyObjects.value });
-  const interrupted = await patch(
-    viewer,
-    `${base}/conversations/${conversationId}`,
-    deleteCommand,
-  );
-  expect(await interrupted.json()).toMatchObject({ kind: "failed" });
-  expect(interrupted.status).toBe(503);
+  expect(
+    await refusalOf(viewer, "chat.delete", { chatId: conversationId }),
+  ).toBe("chat_delete_unfinished");
   for (const key of forkObjects.value)
     expect(await env.ARCHIVE.head(key)).toBeNull();
   expect(
@@ -910,23 +801,13 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
   await fixtureDatabase().exec("DROP TRIGGER interrupt_fork_deletion");
   const rootCleanupRelocation = await cleanupRelocationRace(
     viewer,
-    `${base}/conversations/${conversationId}`,
-    deleteCommand,
+    conversationId,
     relocatedRoot.value,
     sessionId.value,
     historyObjects.value,
     "fail",
   );
-  const deleted = await patch(
-    viewer,
-    `${base}/conversations/${conversationId}`,
-    deleteCommand,
-  );
-  const deletedBody = await deleted.clone().json();
-  expect(deletedBody, JSON.stringify(deletedBody)).toMatchObject({
-    kind: "deleted",
-  });
-  expect(deleted.status).toBe(200);
+  await press(viewer, "chat.delete", { chatId: conversationId });
   expect(
     await fixtureDatabase().prepare(
       "SELECT COUNT(*) AS count FROM portal_conversation WHERE organisation_id = ? AND conversation_id IN (?, ?)",
@@ -934,15 +815,7 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
       .bind(ORGANISATION_ID, conversationId, forkId)
       .first<number>("count"),
   ).toBe(0);
-  expect(
-    (
-      await patch(
-        viewer,
-        `${base}/conversations/${conversationId}`,
-        deleteCommand,
-      )
-    ).status,
-  ).toBe(200);
+  await press(viewer, "chat.delete", { chatId: conversationId });
   expect(await sessionLifecycle(sessionId.value)).toBe("retired");
   for (const key of historyObjects.value)
     expect(await env.ARCHIVE.head(key)).toBeNull();
@@ -955,14 +828,7 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
       forkId,
     ),
   ).toBeNull();
-  expect(
-    (
-      await post(viewer, projects, {
-        ...deletion,
-        expectedAccessRevision: 4,
-      })
-    ).status,
-  ).toBe(200);
+  await press(viewer, "project.delete", { projectId });
   expect(
     (
       await readConversation(
@@ -1585,6 +1451,7 @@ async function member(
     ).bind(ORGANISATION_ID, userId, joining.personId, Date.now()),
   ]);
   return {
+    organisationId: ORGANISATION_ID,
     userId,
     personId: joining.personId,
     session: joining.client.session,
@@ -1593,18 +1460,6 @@ async function member(
 function post(user: Member, path: string, body: unknown): Promise<Response> {
   return exports.default.fetch(`https://localhost${path}`, {
     method: "POST",
-    headers: {
-      origin: "https://localhost",
-      cookie: `pantry_session=${user.session.token}; pantry_csrf=${user.session.csrfToken}`,
-      "x-pantry-csrf": user.session.csrfToken,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify(body),
-  });
-}
-function patch(user: Member, path: string, body: unknown): Promise<Response> {
-  return exports.default.fetch(`https://localhost${path}`, {
-    method: "PATCH",
     headers: {
       origin: "https://localhost",
       cookie: `pantry_session=${user.session.token}; pantry_csrf=${user.session.csrfToken}`,
@@ -1701,8 +1556,7 @@ type CleanupR2Pause = {
 
 async function cleanupRelocationRace(
   user: Member,
-  path: string,
-  command: { action: string; operationId: string; expectedRevision: number },
+  chatId: ConversationId,
   actor: DurableObjectStub<SessionDO>,
   sessionId: SessionId,
   objectKeys: readonly string[],
@@ -1719,7 +1573,7 @@ async function cleanupRelocationRace(
   };
   await runInDurableObject(actor, installCleanupR2Pause.bind(null, control));
   try {
-    const deleting = patch(user, path, command);
+    const deleting = operate(user, user, "chat.delete", { chatId });
     await expect
       .poll(cleanupPauseState.bind(null, control), { timeout: 10000 })
       .toBe("paused");
@@ -1773,11 +1627,9 @@ async function cleanupRelocationRace(
       }),
     ).toEqual({ ok: false, error: { code: "chat_cleanup_conflict" } });
     control.resume.resolve();
-    const interrupted = await deleting;
-    expect(interrupted.status, await interrupted.clone().text()).toBe(409);
-    expect(await interrupted.json()).toMatchObject({
-      kind: "rejected",
-      code: "chat_delete_conflict",
+    expect(await deleting).toMatchObject({
+      status: 503,
+      body: { ok: false, error: "operation_unavailable" },
     });
     let relocated = await relocating;
     if (outcome === "fail") {

@@ -21,8 +21,8 @@ import {
 } from "./memory-support";
 import { openRouterText } from "./slack-journey-support";
 import { network } from "./network";
-import { shareProject, sharedConversation } from "./shared-chat-support";
 import { chatPageAnswers } from "./chat-page-support";
+import { createSharedProject, openSharedChat } from "./project-support";
 
 const PRIVATE_FACT = "closes next-day orders at noon";
 const QUESTION = "When must the supplier order go out?";
@@ -52,7 +52,14 @@ async function sharedPrivateContextJourney({
       },
     ),
   );
-  const projectId = await shareProject(fixture);
+  const projectId = await createSharedProject(
+    author,
+    {
+      name: "Supplier orders",
+      brief: "Order the supplies of the week together.",
+    },
+    [{ userId: reviewer.userId, role: "editor" }],
+  );
   await grantChatHistoryRead(organisationId, [author, reviewer]);
   await publishOrganisationPolicy(organisationId);
 
@@ -69,7 +76,7 @@ async function sharedPrivateContextJourney({
   expect(privatePrompt).toContain(PRIVATE_FACT);
   expect(await chatPageAnswers(fixture, author, asked)).toEqual([ANSWER]);
 
-  const shared = await sharedConversation(fixture, projectId);
+  const shared = await openSharedChat(author, fixture.route, projectId);
   const sharedPrompt = await ask(fixture, shared, prompts);
   expect(sharedPrompt).toContain(QUESTION);
   expect(sharedPrompt).not.toContain(PRIVATE_FACT);

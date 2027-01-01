@@ -3125,6 +3125,7 @@ CREATE TABLE activity (
     screen_name IS NULL OR length(screen_name) BETWEEN 1 AND 80
   ),
   reader_key TEXT NOT NULL CHECK (length(reader_key) BETWEEN 1 AND 600),
+  -- The lowest role that may read the line. Null: only the reader of the key.
   read_role TEXT CHECK (
     read_role IS NULL OR read_role IN ('viewer', 'operator', 'admin', 'owner')
   ),
@@ -3160,7 +3161,7 @@ CREATE TABLE activity (
   CHECK ((operation IS NULL) <> (tool IS NULL)),
   CHECK ((tool IS NULL) = (effect IS NULL)),
   CHECK ((operation IS NULL) = (subject_type IS NULL)),
-  CHECK ((operation IS NULL) = (read_role IS NULL))
+  CHECK (operation IS NOT NULL OR read_role IS NULL)
 ) STRICT;
 CREATE INDEX idx_activity_time ON activity (organisation_id, started_at);
 CREATE INDEX idx_activity_case ON activity (organisation_id, case_id, started_at)

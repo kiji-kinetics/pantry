@@ -20,6 +20,7 @@ import {
   sha256Hex,
 } from "@kiji-kinetics/std";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type { ConversationScope } from "./store";
 import { readConversation } from "./store";
 import { holdsAdmittedWork } from "./conversation";
@@ -38,6 +39,7 @@ export type ConversationSharingCommand = Readonly<{
   expectedRevision: number;
   expectedProjectAccessRevision: number;
 }>;
+type ShareRejection = Variant<ConversationSharingResult, "rejected">;
 type ConversationSharingResult =
   | ChatDisclosureFailure
   | Readonly<{ kind: "accepted"; revision: number }>
@@ -71,87 +73,19 @@ export async function shareConversation(
     execution.placement.placementCellId,
     execution.fenceToken,
   ];
-  const access = await authorizeConversation(db, scope, conversationId);
-  if (access === null) return { kind: "rejected", code: "chat_not_found" };
-  if (access.access.kind === "workspace_canvas")
-    return { kind: "rejected", code: "chat_destination_unavailable" };
   const digest = await sha256Hex(canonicalJson({ conversationId, command }));
-  const replay = await readSharingOperation(
-    db,
-    scope,
-    command.operationId,
-    digest,
-  );
-  if (replay !== null) return replay;
-  if (
-    (command.kind === "share_conversation") !==
-      (access.access.kind === "private") ||
-    access.role !== "owner"
-  )
-    return { kind: "rejected", code: "chat_destination_unavailable" };
-  const destination = await authorizeProject(
-    db,
-    scope,
-    command.projectId,
-    command.kind === "share_conversation" ? "contribute" : "move_shared_chat",
-  );
-  if (destination === null || destination.access.kind !== "shared")
-    return { kind: "rejected", code: "chat_destination_unavailable" };
-  let source: Awaited<ReturnType<typeof readConversation>>;
-  try {
-    source = await readConversation(db, scope, conversationId);
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message === "project_evidence_unavailable"
-    )
-      return {
-        kind: "rejected",
-        code: "chat_history_unavailable",
-        reason: "evidence_unavailable",
-      };
-    throw error;
-  }
-  if (source === null) return { kind: "rejected", code: "chat_not_found" };
-  if (
-    source.revision !== command.expectedRevision ||
-    destination.access.accessRevision !== command.expectedProjectAccessRevision
-  )
-    return (
-      (await readSharingOperation(db, scope, command.operationId, digest)) ?? {
-        kind: "rejected",
-        code: "chat_share_conflict",
-      }
-    );
-  if (
-    source.placement.projectId !== command.projectId &&
-    holdsAdmittedWork(
-      source.conversation.work,
-      source.conversation.pendingInputs.length,
-    )
-  )
-    return { kind: "rejected", code: "chat_work_unfinished" };
-  const members = await listProjectMembers(db, scope, command.projectId);
-  if (members === null)
-    return { kind: "rejected", code: "chat_destination_unavailable" };
-  const proposal = await ConversationAudienceProposal.prepare(
-    db,
-    scope,
-    conversationId,
-    command,
-  );
-  if (proposal === null)
-    return { kind: "rejected", code: "chat_share_conflict" };
-  const disclosure = await checkConversationDisclosure(
+  const readReceipt = () =>
+    readSharingOperation(db, scope, command.operationId, digest);
+  const admitted = await admitShare(
     env,
     execution,
     scope,
-    source.conversation,
-    members.map(memberUserId),
-    "sharing",
-    { kind: "conversation_admission", proposal },
+    conversationId,
+    command,
+    readReceipt,
   );
-  if (disclosure.kind === "rejected") return disclosure;
+  if (admitted.kind !== "admitted") return admitted;
+  const { access, destination, source, disclosure } = admitted;
   const nextRevision = source.revision + 1;
   const guard = `EXISTS (SELECT 1 FROM portal_chat_conversation_access_operation o WHERE o.organisation_id = ?
     AND o.actor_user_id = ? AND o.operation_id = ? AND o.command_digest = ? AND o.conversation_revision = portal_conversation.revision + 1) AND ${ACTIVE_PLACEMENT}`;
@@ -227,12 +161,109 @@ export async function shareConversation(
       )
       .bind(scope.organisationId),
   ]);
-  return (
-    (await readSharingOperation(db, scope, command.operationId, digest)) ?? {
-      kind: "rejected",
-      code: "chat_share_conflict",
-    }
+  return (await readReceipt()) ?? rejected("chat_share_conflict");
+}
+
+export async function shareRefusal(
+  env: Env,
+  execution: OrganisationExecutionScope,
+  userId: UserId,
+  conversationId: ConversationId,
+  command: Omit<ConversationSharingCommand, "operationId">,
+): Promise<ShareRejection | null> {
+  const admitted = await admitShare(
+    env,
+    execution,
+    { organisationId: execution.organisationId, userId },
+    conversationId,
+    { ...command, operationId: "share_question" },
+    () => Promise.resolve(null),
   );
+  return admitted.kind === "rejected" ? admitted : null;
+}
+
+async function admitShare(
+  env: Env,
+  execution: OrganisationExecutionScope,
+  scope: ConversationScope,
+  conversationId: ConversationId,
+  command: ConversationSharingCommand,
+  readReceipt: () => Promise<ConversationSharingResult | null>,
+) {
+  const db = execution.database;
+  const access = await authorizeConversation(db, scope, conversationId);
+  if (access === null) return rejected("chat_not_found");
+  if (access.access.kind === "workspace_canvas")
+    return rejected("chat_destination_unavailable");
+  const replay = await readReceipt();
+  if (replay !== null) return replay;
+  if (
+    (command.kind === "share_conversation") !==
+      (access.access.kind === "private") ||
+    access.role !== "owner"
+  )
+    return rejected("chat_destination_unavailable");
+  const destination = await authorizeProject(
+    db,
+    scope,
+    command.projectId,
+    command.kind === "share_conversation" ? "contribute" : "move_shared_chat",
+  );
+  if (destination === null || destination.access.kind !== "shared")
+    return rejected("chat_destination_unavailable");
+  let source: Awaited<ReturnType<typeof readConversation>>;
+  try {
+    source = await readConversation(db, scope, conversationId);
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message === "project_evidence_unavailable"
+    )
+      return {
+        ...rejected("chat_history_unavailable"),
+        reason: "evidence_unavailable",
+      } as const;
+    throw error;
+  }
+  if (source === null) return rejected("chat_not_found");
+  if (
+    source.revision !== command.expectedRevision ||
+    destination.access.accessRevision !== command.expectedProjectAccessRevision
+  )
+    return (await readReceipt()) ?? rejected("chat_share_conflict");
+  if (
+    source.placement.projectId !== command.projectId &&
+    holdsAdmittedWork(
+      source.conversation.work,
+      source.conversation.pendingInputs.length,
+    )
+  )
+    return rejected("chat_work_unfinished");
+  const members = await listProjectMembers(db, scope, command.projectId);
+  if (members === null) return rejected("chat_destination_unavailable");
+  const proposal = await ConversationAudienceProposal.prepare(
+    db,
+    scope,
+    conversationId,
+    command,
+  );
+  if (proposal === null) return rejected("chat_share_conflict");
+  const disclosure = await checkConversationDisclosure(
+    env,
+    execution,
+    scope,
+    source.conversation,
+    members.map(memberUserId),
+    "sharing",
+    { kind: "conversation_admission", proposal },
+  );
+  return disclosure.kind === "rejected"
+    ? disclosure
+    : ({ kind: "admitted", access, destination, source, disclosure } as const);
+}
+
+function rejected<Code extends ShareRejection["code"]>(code: Code) {
+  return { kind: "rejected", code } as const;
 }
 
 async function readSharingOperation(

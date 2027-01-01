@@ -11,6 +11,7 @@ import type { FlowAnswer, FlowCheck } from "@kiji-kinetics/operations/gate";
 import {
   agentCapability,
   type Operation,
+  type OperationReaders,
 } from "@kiji-kinetics/operations/operation";
 import { assertNever, isRecord } from "@kiji-kinetics/std";
 import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
@@ -21,7 +22,7 @@ type FlowEffect = Readonly<{
   capabilityId: string;
   integrationAccountId: string;
   resourceScope: string;
-  readers: "every_member" | "asker";
+  readers: OperationReaders;
 }>;
 
 type TurnFlow = Readonly<{
@@ -33,7 +34,7 @@ type TurnFlow = Readonly<{
 
 type AuthorityBoundary = Pick<
   OrganisationExecutionScope,
-  "database" | "accountAccess"
+  "organisationId" | "database" | "accountAccess"
 >;
 
 type FlowOperation = Pick<
@@ -43,16 +44,19 @@ type FlowOperation = Pick<
 
 const PLATFORM_ACCOUNT = "platform";
 
-function operationFlowEffect(
+async function operationFlowEffect(
+  scope: AuthorityBoundary,
   operation: FlowOperation,
   input: unknown,
-): FlowEffect {
+): Promise<FlowEffect> {
+  const { readers } = operation.content;
   return {
     capabilityId: agentCapability(operation),
     integrationAccountId:
       operation.destination?.(input).integrationAccountId ?? PLATFORM_ACCOUNT,
     resourceScope: operation.content.scope,
-    readers: operation.content.readers,
+    readers:
+      typeof readers === "string" ? readers : await readers(scope, input),
   };
 }
 
@@ -116,7 +120,7 @@ export async function turnOperationFlow(
       ? await flowAnswer(
           execution.scope,
           turn,
-          operationFlowEffect(operation, input),
+          await operationFlowEffect(execution.scope, operation, input),
         )
       : "no_account_right",
     context: JSON.stringify({ ...turn, label: turn.label.toJSON() }),
@@ -132,7 +136,11 @@ export async function storedOperationFlow(
   const turn = await parseTurnFlow(stored);
   return turn === null
     ? "refused"
-    : flowAnswer(scope, turn, operationFlowEffect(operation, input));
+    : flowAnswer(
+        scope,
+        turn,
+        await operationFlowEffect(scope, operation, input),
+      );
 }
 
 function parseTurn(value: unknown): Omit<TurnFlow, "label"> | null {

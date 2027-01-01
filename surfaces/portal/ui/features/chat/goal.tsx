@@ -7,14 +7,12 @@ import {
   type ConversationId,
 } from "@kiji-kinetics/control-api";
 import { errorMessage } from "@kiji-kinetics/std";
-import {
-  controlRead,
-  controlWrite,
-  readCookie,
-} from "@kiji-kinetics/control/portal/control-client";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
 import { syncDialog, cancelDialog } from "@kiji-kinetics/ui/dialog";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
+import { changeChatGoal } from "./chat-changes";
 import { chatText } from "./chat-messages";
 import "./goal.css";
 
@@ -29,6 +27,7 @@ const GOAL_MESSAGES = defineMessages({
     readFailed: "Could not read the goal. Refresh and try again.",
     savedUnreadable:
       "Could not read the saved goal. Refresh to check its state.",
+    saveFailed: "Could not save the goal. Try again.",
     changedElsewhere:
       "The saved goal changed. Your edits are preserved. Close and reopen this panel to discard your edits and review the latest goal.",
     goal: "Goal",
@@ -76,6 +75,7 @@ const GOAL_MESSAGES = defineMessages({
       "目標を読み込めませんでした。更新して、もう一度お試しください。",
     savedUnreadable:
       "保存した目標を読み込めませんでした。更新して、状態を確認してください。",
+    saveFailed: "目標を保存できませんでした。もう一度お試しください。",
     changedElsewhere:
       "保存された目標が変わりました。編集内容は残っています。編集を破棄して最新の目標を確認するには、このパネルを閉じて開き直してください。",
     goal: "目標",
@@ -282,20 +282,12 @@ export class ChatGoalControl extends React.Component<Props, State> {
     const version = ++this.version;
     this.setState({ saving: true, error: null });
     try {
-      const csrf = readCookie("pantry_csrf");
-      if (csrf === null) throw new Error(chatText().signInAgain.changeGoal);
-      const raw = await controlWrite(this.path(), "POST", {
-        commandId: crypto.randomUUID(),
+      await changeChatGoal(
+        this.props.organisationId,
+        this.props.conversationId,
         expectedRevision,
         command,
-      });
-      const saved = parseChatGoalView(raw);
-      if (saved === null) throw new Error(goalText().savedUnreadable);
-      if (version === this.version) {
-        this.editingRevision = null;
-        this.setState({ view: saved, saving: false });
-      }
-      return true;
+      );
     } catch (error) {
       let latest = view;
       try {
@@ -308,10 +300,20 @@ export class ChatGoalControl extends React.Component<Props, State> {
           error:
             latest.goal.revision !== view.goal.revision
               ? goalText().changedElsewhere
-              : errorMessage(error),
+              : operationFailure(error, goalText().saveFailed),
         });
       return false;
     }
+    const saved = await this.read().catch(() => null);
+    if (version === this.version) {
+      this.editingRevision = null;
+      this.setState({
+        view: saved ?? view,
+        saving: false,
+        error: saved === null ? goalText().savedUnreadable : null,
+      });
+    }
+    return true;
   }
   private save(event: React.FormEvent<HTMLFormElement>): void {
     event.preventDefault();

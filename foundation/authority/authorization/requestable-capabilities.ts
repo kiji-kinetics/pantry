@@ -252,6 +252,21 @@ const REQUESTABLE = {
   [CAPABILITY_KEYS.kitchenPhysicsRun]: {
     when: "When the work verifies the physics of a Kitchen schedule on the server, with no open page",
   },
+  [CAPABILITY_KEYS.chatManage]: {
+    when: "When the work renames, pins, archives, moves, branches or deletes a chat, or changes its goal",
+    note: "; a person still confirms a goal, a branch or a delete",
+  },
+  [CAPABILITY_KEYS.chatShare]: {
+    when: "When the work shares a chat or a project, or changes the members of a project",
+    note: "; a person still confirms each step",
+  },
+  [CAPABILITY_KEYS.projectManage]: {
+    when: "When the work creates, edits or deletes a project, sets the default project, or moves a Case to a project",
+    note: "; a person still confirms a change of a project",
+  },
+  [CAPABILITY_KEYS.memberPreferencesSet]: {
+    when: "When the work changes the language, the mode or the theme for the person who asked",
+  },
   [CAPABILITY_KEYS.portalPagesRead]: {
     when: "When the work reads what a page of the Portal shows",
   },

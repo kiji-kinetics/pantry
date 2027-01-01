@@ -1,16 +1,16 @@
 import React from "react";
 import { LockKeyhole, Users } from "lucide-react";
 import {
-  parseChatDisclosureFailure, chatDisclosureMessage,
   parseProjectAccessDetails,
   type Project,
   type ProjectMember,
   type ChatInsertion,
 } from "@kiji-kinetics/control-api";
-import { errorMessage, isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
-import { controlRead, controlWrite, readCookie, refusedBody } from "@kiji-kinetics/control/portal/control-client";
+import { errorMessage, isRecord } from "@kiji-kinetics/std";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { DialogHeading, cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
-import { readChat, mutateChatDirectory } from "./api";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
+import { moveChat, shareChat } from "./chat-changes";
 import { chatText, type ChatText } from "./chat-messages";
 import type { ChatConversationSummary } from "@kiji-kinetics/control-api/portal/chat";
 import "./project-sharing.css";
@@ -33,7 +33,6 @@ type Panel =
   | Readonly<{
       kind: "ready";
       members: readonly ProjectMember[];
-      revision: number;
       accessRevision: number;
       choice: "private" | "shared";
       canShare: boolean;
@@ -78,11 +77,7 @@ export class ConversationSharingDialog extends React.Component<
       const raw = await controlRead(
         `${this.path()}?${new URLSearchParams({ project: intent.project.id })}`,
       );
-      if (
-        !isRecord(raw) ||
-        !isRecord(raw.project) ||
-        !isNonNegativeInteger(raw.revision)
-      )
+      if (!isRecord(raw) || !isRecord(raw.project))
         throw new Error(chatText().sharing.readAudience);
       const details = parseProjectAccessDetails({
         access: raw.project.access,
@@ -96,7 +91,6 @@ export class ConversationSharingDialog extends React.Component<
         panel: {
           kind: "ready",
           members: details.members,
-          revision: raw.revision,
           accessRevision: details.access.accessRevision,
           choice:
             intent.kind === "share" ||
@@ -134,41 +128,23 @@ export class ConversationSharingDialog extends React.Component<
     let sharingAccepted = false;
     this.setState({ panel: { ...panel, busy: true, error: null } });
     try {
+      const { conversation, project } = intent;
       if (panel.choice === "shared") {
-        const csrf = readCookie("pantry_csrf");
-        if (csrf === null) throw new Error(chatText().signInAgain.shareChats);
-        const raw = await controlWrite(this.path(), "POST", {
-          kind:
-            intent.conversation.sharing.visibility === "shared"
-              ? "move_shared_conversation"
-              : "share_conversation",
-          operationId: crypto.randomUUID(),
-          projectId: intent.project.id,
-          expectedRevision: panel.revision,
-          expectedProjectAccessRevision: panel.accessRevision,
-        }).catch(refusedBody);
-        if (!isRecord(raw) || raw.kind !== "accepted")
-          throw new Error(sharingError(raw));
+        await shareChat(
+          this.props.organisationId,
+          conversation.id,
+          project.id,
+          panel.accessRevision,
+        );
         sharingAccepted = true;
       }
-      if (intent.kind === "move") {
-        const current = await readChat(
+      if (intent.kind === "move")
+        await moveChat(
           this.props.organisationId,
-          intent.conversation.id,
+          conversation.id,
+          project.id,
+          intent.insertion,
         );
-        const placement = current.conversation?.placement;
-        if (placement === null || placement === undefined)
-          throw new Error(chatText().sharing.chatUnavailable);
-        await mutateChatDirectory(this.props.organisationId, {
-          kind: "move_chat",
-          operationId: crypto.randomUUID(),
-          expectedDirectoryRevision: current.projectDirectory.revision,
-          conversationId: intent.conversation.id,
-          expectedMembershipRevision: placement.membershipRevision,
-          destination: { projectId: intent.project.id },
-          insertion: intent.insertion,
-        });
-      }
       await this.props.onChanged();
       if (version === this.version) this.props.close();
     } catch (error) {
@@ -183,7 +159,11 @@ export class ConversationSharingDialog extends React.Component<
           });
       } else if (version === this.version)
         this.setState({
-          panel: { ...panel, busy: false, error: errorMessage(error) },
+          panel: {
+            ...panel,
+            busy: false,
+            error: operationFailure(error, chatText().sharing.sharingFailed),
+          },
         });
     }
   }
@@ -301,18 +281,4 @@ function renderAudienceMember(
     </li>
   );
 }
-function sharingError(raw: unknown): string {
-  const failure = parseChatDisclosureFailure(raw);
-  if (failure !== null) return chatDisclosureMessage(failure.reason);
-  const chat = chatText();
-  if (!isRecord(raw)) return chat.sharing.sharingFailed;
-  const code = raw.code ?? raw.error;
-  if (code === "chat_running") return chat.sharing.turnRunning;
-  if (code === "chat_work_unfinished") return chat.request.blockedWork;
-  if (code === "chat_history_forbidden" || code === "chat_history_unavailable")
-    return chat.sharing.historyForbidden;
-  if (code === "chat_share_conflict") return chat.sharing.shareConflict;
-  return chat.sharing.destinationGone;
-}
-
 function ignoreRefreshFailure(): void {}

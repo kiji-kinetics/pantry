@@ -53,6 +53,7 @@ export type ProjectPermission =
 
 export type ProjectMember = Readonly<{
   userId: UserId;
+  personId: string;
   displayName: string;
   role: ProjectRole;
 }>;
@@ -129,94 +130,9 @@ export type ProjectAccessCommand =
       userId: UserId;
     }>;
 
-export function parseProjectAccessCommand(
-  raw: unknown,
-): ProjectAccessCommand | null {
-  if (
-    !isRecord(raw) ||
-    typeof raw.operationId !== "string" ||
-    !/^[a-zA-Z0-9_-]{1,128}$/u.test(raw.operationId) ||
-    !isNonNegativeInteger(raw.expectedAccessRevision)
-  )
-    return null;
-  switch (raw.kind) {
-    case "share_project": {
-      if (
-        !hasExactKeys(raw, [
-          "kind",
-          "operationId",
-          "expectedAccessRevision",
-          "members",
-        ]) ||
-        !Array.isArray(raw.members) ||
-        raw.members.length > 100
-      )
-        return null;
-      const members: { userId: UserId; role: ProjectRole }[] = [];
-      const seen = new Set<UserId>();
-      for (const member of raw.members) {
-        if (
-          !isRecord(member) ||
-          !hasExactKeys(member, ["userId", "role"]) ||
-          !isUserId(member.userId) ||
-          !isProjectRole(member.role) ||
-          seen.has(member.userId)
-        )
-          return null;
-        seen.add(member.userId);
-        members.push({ userId: member.userId, role: member.role });
-      }
-      return {
-        kind: "share_project",
-        operationId: raw.operationId,
-        expectedAccessRevision: raw.expectedAccessRevision,
-        members,
-      };
-    }
-    case "set_project_member":
-      if (
-        !hasExactKeys(raw, [
-          "kind",
-          "operationId",
-          "expectedAccessRevision",
-          "userId",
-          "role",
-        ]) ||
-        !isUserId(raw.userId) ||
-        !isProjectRole(raw.role)
-      )
-        return null;
-      return {
-        kind: "set_project_member",
-        operationId: raw.operationId,
-        expectedAccessRevision: raw.expectedAccessRevision,
-        userId: raw.userId,
-        role: raw.role,
-      };
-    case "remove_project_member":
-      if (
-        !hasExactKeys(raw, [
-          "kind",
-          "operationId",
-          "expectedAccessRevision",
-          "userId",
-        ]) ||
-        !isUserId(raw.userId)
-      )
-        return null;
-      return {
-        kind: "remove_project_member",
-        operationId: raw.operationId,
-        expectedAccessRevision: raw.expectedAccessRevision,
-        userId: raw.userId,
-      };
-    default:
-      return null;
-  }
-}
-
 export type ProjectCandidate = Readonly<{
   userId: UserId;
+  personId: string;
   displayName: string;
 }>;
 export type ProjectAccessDetails = Readonly<{
@@ -242,12 +158,14 @@ export function parseProjectAccessDetails(
     if (
       !isRecord(member) ||
       !isUserId(member.userId) ||
+      typeof member.personId !== "string" ||
       typeof member.displayName !== "string" ||
       !isProjectRole(member.role)
     )
       return null;
     members.push({
       userId: member.userId,
+      personId: member.personId,
       displayName: member.displayName,
       role: member.role,
     });
@@ -256,11 +174,13 @@ export function parseProjectAccessDetails(
     if (
       !isRecord(candidate) ||
       !isUserId(candidate.userId) ||
+      typeof candidate.personId !== "string" ||
       typeof candidate.displayName !== "string"
     )
       return null;
     candidates.push({
       userId: candidate.userId,
+      personId: candidate.personId,
       displayName: candidate.displayName,
     });
   }

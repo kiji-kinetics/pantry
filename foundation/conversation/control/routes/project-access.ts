@@ -1,15 +1,12 @@
-import { signalChat } from "../../chat/signals";
-import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import { isProjectId, parseProjectAccessCommand } from "@kiji-kinetics/control-api";
+import { isProjectId } from "@kiji-kinetics/control-api";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   authorizeProject,
   listProjectCandidates,
   listProjectMembers,
 } from "../../projects/access";
-import { mutateProjectAccess } from "../../projects/membership";
 import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
-import { controlError, controlJson, readBoundedJsonRecord } from "@kiji-kinetics/control/worker/http";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 
 export type ProjectAccessRoute = Readonly<{
   kind: "projectAccess";
@@ -37,9 +34,7 @@ export async function handleProjectAccessRoute(
   env: Env,
   route: ProjectAccessRoute,
 ): Promise<Response> {
-  if (request.method !== "GET" && request.method !== "POST") {
-    return controlError("method_not_allowed", 405);
-  }
+  if (request.method !== "GET") return controlError("method_not_allowed", 405);
   if (!isProjectId(route.projectIdRaw))
     return controlError("project_unavailable", 404);
   const authorized = await authorizeOrganisationRequest(
@@ -47,62 +42,42 @@ export async function handleProjectAccessRoute(
     env,
     route.organisationIdRaw,
     "admin",
-    request.method === "POST",
+    false,
   );
   if (!authorized.ok) return authorized.response;
   const scope = {
     organisationId: authorized.organisationId,
     userId: authorized.authenticated.session.userId,
   };
-  if (request.method === "GET") {
-    const project = await authorizeProject(
-      authorized.executionScope.database,
-      scope,
-      route.projectIdRaw,
-      "read",
-    );
-    if (project === null) return controlError("project_unavailable", 404);
-    const members = await listProjectMembers(
-      authorized.executionScope.database,
-      scope,
-      route.projectIdRaw,
-    );
-    if (members === null) return controlError("project_unavailable", 404);
-    const candidates = await listProjectCandidates(
-      authorized.executionScope.database,
-      scope,
-      route.projectIdRaw,
-    );
-    const current = await authorizeProject(
-      authorized.executionScope.database,
-      scope,
-      route.projectIdRaw,
-      "read",
-    );
-    if (
-      current === null ||
-      current.access.accessRevision !== project.access.accessRevision
-    ) {
-      return controlError("project_access_conflict", 409);
-    }
-    return controlJson({ access: current.access, members, candidates });
-  }
-  const body = await readBoundedJsonRecord(request, 16 * 1024);
-  const command = parseProjectAccessCommand(body);
-  if (command === null) return controlError("project_request_invalid", 422);
-  const execution = await OrganisationExecutionScope.resolve(
-    env,
-    scope.organisationId,
-  );
-  if (!execution.ok) return controlError(execution.error.code, 409);
-  const result = await mutateProjectAccess(
-    env,
-    execution.value,
-    scope.userId,
+  const project = await authorizeProject(
+    authorized.executionScope.database,
+    scope,
     route.projectIdRaw,
-    command,
+    "read",
   );
-  if (result.kind === "accepted")
-    signalChat(execution.value, { kind: "organisation" });
-  return controlJson(result, result.kind === "accepted" ? 200 : 409);
+  if (project === null) return controlError("project_unavailable", 404);
+  const members = await listProjectMembers(
+    authorized.executionScope.database,
+    scope,
+    route.projectIdRaw,
+  );
+  if (members === null) return controlError("project_unavailable", 404);
+  const candidates = await listProjectCandidates(
+    authorized.executionScope.database,
+    scope,
+    route.projectIdRaw,
+  );
+  const current = await authorizeProject(
+    authorized.executionScope.database,
+    scope,
+    route.projectIdRaw,
+    "read",
+  );
+  if (
+    current === null ||
+    current.access.accessRevision !== project.access.accessRevision
+  ) {
+    return controlError("project_access_conflict", 409);
+  }
+  return controlJson({ access: current.access, members, candidates });
 }

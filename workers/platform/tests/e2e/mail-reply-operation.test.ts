@@ -4,7 +4,6 @@ import { expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
 import {
   newConversationId,
-  newProjectId,
   type ConversationId,
 } from "@kiji-kinetics/control-api";
 import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
@@ -33,7 +32,6 @@ import {
   installMemoryFixture,
   joinMember,
   postJson,
-  storedConversation,
   type Member,
 } from "./memory-support";
 import { network } from "./network";
@@ -52,6 +50,7 @@ import {
 } from "./scripted-agent-support";
 import { openRouterText, openRouterToolCall } from "./slack-journey-support";
 import { toolAnswer, toolValue } from "./tool-answer-support";
+import { createSharedProject, openSharedChat } from "./project-support";
 
 const ADDRESS = "shop@example.test";
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -342,41 +341,12 @@ async function sharedChatJourney(): Promise<void> {
   const journey = installScriptedModel({
     ANSWERMAIL: { tool: "mail_reply_send", args: input, ask: [SEND] },
   });
-  const projectId = newProjectId();
-  const created = await postJson(owner, paths.projects, {
-    kind: "create_project",
-    operationId: crypto.randomUUID(),
-    projectId,
-    content: { name: "Suppliers", brief: "Mail of suppliers.", references: [] },
-  });
-  expect(created.status, JSON.stringify(created.body)).toBe(200);
-  const shared = await postJson(
+  const projectId = await createSharedProject(
     owner,
-    `${paths.projects}/${projectId}/access`,
-    {
-      kind: "share_project",
-      operationId: crypto.randomUUID(),
-      expectedAccessRevision: 0,
-      members: [{ userId: admin.userId, role: "editor" }],
-    },
+    { name: "Suppliers", brief: "Mail of suppliers." },
+    [{ userId: admin.userId, role: "editor" }],
   );
-  expect(shared.status, JSON.stringify(shared.body)).toBe(200);
-  const chat = newConversationId();
-  await createConversation(owner, chat, route);
-  const stored = await storedConversation(owner, chat);
-  if (stored === null) throw new Error("The chat is missing");
-  const filed = await postJson(
-    owner,
-    `${paths.chat}/conversations/${chat}/access`,
-    {
-      kind: "share_conversation",
-      operationId: crypto.randomUUID(),
-      expectedRevision: stored.revision,
-      projectId,
-      expectedProjectAccessRevision: 1,
-    },
-  );
-  expect(filed).toMatchObject({ status: 200, body: { kind: "accepted" } });
+  const chat = await openSharedChat(owner, route, projectId);
 
   await scriptedChat(fixture, owner, "ANSWERMAIL", undefined, chat);
   const output = lastScriptedOutput(journey, "ANSWERMAIL");

@@ -23,7 +23,7 @@ export const preferencesRead = defineRead({
   id: "preferences.read",
   title: { en: "My settings of Pantry", ja: "自分の表示設定" },
   description:
-    "Read how Pantry looks and speaks for the person who asks: the language, the light or dark mode, the theme, the labels and the small map of the kitchen scene, and whether each recipe shows its method. kitchen.mode null means that the kitchen scene follows the mode of Pantry. These settings belong to one person and change nothing for others. The person changes them in the Settings of the Portal.",
+    "Read how Pantry looks and speaks for the person who asks: the language, the light or dark mode, the theme, the labels and the small map of the kitchen scene, and whether each recipe shows its method. kitchen.mode null means that the kitchen scene follows the mode of Pantry. These settings belong to one person and change nothing for others. preferences_set changes them for this person.",
   words: {
     en: "my settings, my preferences, dark mode, light mode, theme, which language is Pantry in, change the language, colours of the screen, labels in the kitchen scene",
     ja: "自分の設定、ダークモード、ライトモード、テーマ、表示の言語、言語を変える、画面の色、画面が暗い、キッチンのラベル",

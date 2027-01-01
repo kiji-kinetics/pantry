@@ -69,7 +69,7 @@ type ActivityStart = Readonly<{
         kind: "operation";
         operation: string;
         subject: OperationSubject;
-        readRole: ControlRole;
+        readRole: ControlRole | null;
       }>;
   turn: ActivityTurn | null;
 }>;

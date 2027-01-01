@@ -37,6 +37,16 @@ import {
   newOrganisationId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
+import {
+  archiveChat,
+  createSharedProject,
+  pinChat,
+  press,
+  refusalOf,
+  setProjectMember,
+  shareChat,
+  shareProject,
+} from "./project-support";
 
 it(
   "shares project context with explicit roles, protects the last owner, and revokes live member access",
@@ -67,21 +77,14 @@ async function projectMembershipJourney(context: TestContext): Promise<void> {
   const path = `/v1/control/organisations/${organisationId}/projects/${projectId}/access`;
   expect((await requestAccess(owner.session, path, null)).status).toBe(200);
   expect((await requestAccess(editor.session, path, null)).status).toBe(404);
-  const share = {
-    kind: "share_project",
-    operationId: crypto.randomUUID(),
-    expectedAccessRevision: 0,
-    members: [
-      { userId: editor.userId, role: "editor" },
-      { userId: viewer.userId, role: "viewer" },
-    ],
-  };
+  const people = [
+    { userId: editor.userId, role: "editor" },
+    { userId: viewer.userId, role: "viewer" },
+  ] as const;
+  await shareProject(owner, projectId, people);
   expect(
-    await (await requestAccess(owner.session, path, share)).json(),
-  ).toEqual({ kind: "accepted", accessRevision: 1 });
-  expect(
-    await (await requestAccess(owner.session, path, share)).json(),
-  ).toEqual({ kind: "accepted", accessRevision: 1 });
+    await refusalOf(owner, "project.share", { projectId, members: [] }),
+  ).toBe("project_shared_already");
   expect(
     await (await requestAccess(editor.session, path, null)).json(),
   ).toMatchObject({
@@ -94,30 +97,16 @@ async function projectMembershipJourney(context: TestContext): Promise<void> {
   expect((await requestAccess(outsider.session, path, null)).status).toBe(404);
   expect((await requestAccess(foreign.session, path, null)).status).toBe(404);
   const directoryPath = `/v1/control/organisations/${organisationId}/chat/projects`;
-  const projectsPath = `/v1/control/organisations/${organisationId}/projects`;
   const edit = {
-    kind: "edit_project",
-    operationId: crypto.randomUUID(),
     projectId,
-    expectedProjectRevision: 1,
-    content: {
-      name: "Autumn launch",
-      brief: "Editors can update the shared brief.",
-      references: [],
-    },
+    name: "Autumn launch",
+    brief: "Editors can update the shared brief.",
+    references: [],
   };
-  expect((await requestAccess(editor.session, projectsPath, edit)).status).toBe(
-    200,
-  );
+  await press(editor, "project.edit", { ...edit, revision: 1 });
   expect(
-    (
-      await requestAccess(viewer.session, projectsPath, {
-        ...edit,
-        operationId: crypto.randomUUID(),
-        expectedProjectRevision: 2,
-      })
-    ).status,
-  ).toBe(409);
+    await refusalOf(viewer, "project.edit", { ...edit, revision: 2 }),
+  ).toBe("project_unavailable");
   const visible = await requestAccess(editor.session, directoryPath, null);
   expect(await visible.json()).toMatchObject({
     projects: [
@@ -128,41 +117,22 @@ async function projectMembershipJourney(context: TestContext): Promise<void> {
       }),
     ],
   });
-  const removeOwner = {
-    kind: "remove_project_member",
-    operationId: crypto.randomUUID(),
-    expectedAccessRevision: 1,
-    userId: owner.userId,
-  };
-  expect((await requestAccess(owner.session, path, removeOwner)).status).toBe(
-    409,
+  const removeOwner = { projectId, personId: owner.personId, role: null };
+  expect(await refusalOf(owner, "project_member.set", removeOwner)).toBe(
+    "project_last_owner",
   );
-  expect((await requestAccess(editor.session, path, removeOwner)).status).toBe(
-    409,
-  );
-  expect((await requestAccess(viewer.session, path, removeOwner)).status).toBe(
-    409,
-  );
+  for (const member of [editor, viewer])
+    expect(await refusalOf(member, "project_member.set", removeOwner)).toBe(
+      "project_unavailable",
+    );
   expect(
-    (
-      await requestAccess(owner.session, path, {
-        kind: "set_project_member",
-        operationId: crypto.randomUUID(),
-        expectedAccessRevision: 1,
-        userId: foreign.userId,
-        role: "editor",
-      })
-    ).status,
-  ).toBe(409);
-  const revoke = {
-    kind: "remove_project_member",
-    operationId: crypto.randomUUID(),
-    expectedAccessRevision: 1,
-    userId: editor.userId,
-  };
-  expect(
-    await (await requestAccess(owner.session, path, revoke)).json(),
-  ).toEqual({ kind: "accepted", accessRevision: 2 });
+    await refusalOf(owner, "project_member.set", {
+      projectId,
+      personId: foreign.personId,
+      role: "editor",
+    }),
+  ).toBe("project_member_unavailable");
+  await setProjectMember(owner, projectId, editor.userId, null);
   expect((await requestAccess(editor.session, path, null)).status).toBe(404);
   await fixtureDatabase()
     .prepare(
@@ -181,7 +151,7 @@ async function projectMembershipJourney(context: TestContext): Promise<void> {
     plan54: {
       scenario: "project-membership",
       explicitRoles: true,
-      idempotent: true,
+      sharedTwiceRefused: true,
       lastOwnerProtected: true,
       crossOrganisationRejected: true,
       projectRevocation: true,
@@ -191,7 +161,9 @@ async function projectMembershipJourney(context: TestContext): Promise<void> {
 }
 
 type Member = Readonly<{
+  organisationId: OrganisationId;
   userId: UserId;
+  personId: string;
   session: IssuedControlSession;
   client: OrganisationClient;
 }>;
@@ -217,7 +189,13 @@ async function createMember(
       )
       .bind(organisationId, userId, personId, now),
   ]);
-  return { userId, session: client.session, client };
+  return {
+    organisationId,
+    userId,
+    personId,
+    session: client.session,
+    client,
+  };
 }
 
 async function assignOwner(
@@ -272,37 +250,15 @@ async function projectDeletionJourney(context: TestContext): Promise<void> {
   const editor = await createMember(organisationId, "Private editor");
   const viewer = await createMember(organisationId, "Private viewer");
   await assignOwner(organisationId, owner);
-  const projectId = newProjectId();
-  const base = `/v1/control/organisations/${organisationId}/chat`;
-  const projects = `/v1/control/organisations/${organisationId}/projects`;
   const ownerScope = { organisationId, userId: owner.userId };
-  expect(
-    (
-      await requestAccess(owner.session, projects, {
-        kind: "create_project",
-        operationId: crypto.randomUUID(),
-        projectId,
-        content: {
-          name: "Closing project",
-          brief: "Retire inherited context.",
-          references: [],
-        },
-      })
-    ).status,
-  ).toBe(200);
-  expect(
-    (
-      await requestAccess(owner.session, `${projects}/${projectId}/access`, {
-        kind: "share_project",
-        operationId: crypto.randomUUID(),
-        expectedAccessRevision: 0,
-        members: [
-          { userId: editor.userId, role: "editor" },
-          { userId: viewer.userId, role: "viewer" },
-        ],
-      })
-    ).status,
-  ).toBe(200);
+  const projectId = await createSharedProject(
+    owner,
+    { name: "Closing project", brief: "Retire inherited context." },
+    [
+      { userId: editor.userId, role: "editor" },
+      { userId: viewer.userId, role: "viewer" },
+    ],
+  );
   const privateChats = [];
   for (const member of [editor, viewer]) {
     const id = newConversationId();
@@ -318,29 +274,9 @@ async function projectDeletionJourney(context: TestContext): Promise<void> {
         )
       ).kind,
     ).toBe("saved");
-    expect(
-      (
-        await requestChatApi(
-          member.session,
-          `${base}/conversations/${id}`,
-          "PATCH",
-          { action: "pin" },
-        )
-      ).status,
-    ).toBe(200);
+    await pinChat(member, id);
     const lifecycle = member.userId === viewer.userId ? "archived" : "active";
-    if (lifecycle === "archived") {
-      expect(
-        (
-          await requestChatApi(
-            member.session,
-            `${base}/conversations/${id}`,
-            "PATCH",
-            { action: "archive", expectedRevision: 1 },
-          )
-        ).status,
-      ).toBe(200);
-    }
+    if (lifecycle === "archived") await archiveChat(member, id);
     const directory = await readProjectDirectory(fixtureDatabase(), scope);
     privateChats.push({
       member,
@@ -351,15 +287,8 @@ async function projectDeletionJourney(context: TestContext): Promise<void> {
     });
   }
   const before = await readProjectDirectory(fixtureDatabase(), ownerScope);
-  const command = {
-    kind: "delete_project",
-    operationId: crypto.randomUUID(),
-    projectId,
-    expectedProjectRevision: 1,
-    expectedAccessRevision: 1,
-  };
-  expect((await requestAccess(viewer.session, projects, command)).status).toBe(
-    409,
+  expect(await refusalOf(viewer, "project.delete", { projectId })).toBe(
+    "project_unavailable",
   );
   const organisationDefault = await requireDefaultProjectId(
     fixtureDatabase(),
@@ -371,25 +300,17 @@ async function projectDeletionJourney(context: TestContext): Promise<void> {
     )
     .bind(projectId, ownerScope.organisationId)
     .run();
-  const designated = await requestAccess(owner.session, projects, {
-    ...command,
-    operationId: crypto.randomUUID(),
-  });
-  expect(designated.status).toBe(409);
-  expect(await designated.json()).toEqual({
-    kind: "rejected",
-    code: "project_is_default",
-  });
+  expect(await refusalOf(owner, "project.delete", { projectId })).toBe(
+    "project_is_default",
+  );
   await fixtureDatabase()
     .prepare(
       "UPDATE organisation_default_project SET project_id = ?, revision = revision + 1 WHERE organisation_id = ?",
     )
     .bind(organisationDefault, ownerScope.organisationId)
     .run();
-  const accepted = await (
-    await requestAccess(owner.session, projects, command)
-  ).json();
-  expect(accepted).toEqual({ kind: "accepted", projectId, revision: 1 });
+  const accepted = await press(owner, "project.delete", { projectId });
+  expect(accepted).toEqual({ projectId });
   const directoryRevisions = [];
   for (const chat of privateChats) {
     const directory = await readProjectDirectory(fixtureDatabase(), chat.scope);
@@ -434,28 +355,12 @@ async function projectDeletionJourney(context: TestContext): Promise<void> {
       await readConversation(fixtureDatabase(), ownerScope, chat.id),
     ).toBeNull();
   }
-  expect
-    .soft(await (await requestAccess(owner.session, projects, command)).json())
-    .toEqual(accepted);
+  expect(await refusalOf(owner, "project.delete", { projectId })).toBe(
+    "project_unavailable",
+  );
   expect(
     (await readProjectDirectory(fixtureDatabase(), ownerScope)).revision,
   ).toBe(before.revision + 1);
-  expect(
-    await (
-      await requestAccess(owner.session, projects, {
-        ...command,
-        expectedAccessRevision: 2,
-      })
-    ).json(),
-  ).toMatchObject({ kind: "rejected", code: "project_operation_conflict" });
-  expect(
-    (
-      await requestAccess(owner.session, projects, {
-        ...command,
-        operationId: crypto.randomUUID(),
-      })
-    ).status,
-  ).toBe(409);
   Object.assign(context.task.meta, {
     plan54: {
       scenario: "shared-project-deletion",
@@ -466,8 +371,7 @@ async function projectDeletionJourney(context: TestContext): Promise<void> {
       inheritedContextRemoved: true,
       ownerCannotReadPrivateChats: true,
       peerDirectoriesInvalidated: true,
-      matchingDeletionRetryAccepted: true,
-      changedRetryRejected: true,
+      secondDeletionChangesNothing: true,
     },
   });
 }
@@ -483,39 +387,16 @@ async function projectTransitionJourney(context: TestContext): Promise<void> {
     "Destination colleague",
   );
   await assignOwner(organisationId, owner);
-  const sourceId = newProjectId();
-  const destinationId = newProjectId();
+  const launchFor = (peer: Member) =>
+    createSharedProject(owner, { name: "Launch project" }, [
+      { userId: peer.userId, role: "owner" },
+    ]);
+  const sourceId = await launchFor(sourcePeer);
+  const destinationId = await launchFor(destinationPeer);
   const base = `/v1/control/organisations/${organisationId}/chat`;
   const directoryPath = `/v1/control/organisations/${organisationId}/projects`;
   const sourcePath = `${directoryPath}/${sourceId}/access`;
   const destinationPath = `${directoryPath}/${destinationId}/access`;
-  for (const projectId of [sourceId, destinationId]) {
-    expect(
-      (
-        await requestAccess(owner.session, directoryPath, {
-          kind: "create_project",
-          operationId: crypto.randomUUID(),
-          projectId,
-          content: { name: "Launch project", brief: "", references: [] },
-        })
-      ).status,
-    ).toBe(200);
-  }
-  for (const target of [
-    { path: sourcePath, userId: sourcePeer.userId },
-    { path: destinationPath, userId: destinationPeer.userId },
-  ]) {
-    expect(
-      (
-        await requestAccess(owner.session, target.path, {
-          kind: "share_project",
-          operationId: crypto.randomUUID(),
-          expectedAccessRevision: 0,
-          members: [{ userId: target.userId, role: "owner" }],
-        })
-      ).status,
-    ).toBe(200);
-  }
   const conversationId = newConversationId();
   expect(
     (
@@ -529,33 +410,21 @@ async function projectTransitionJourney(context: TestContext): Promise<void> {
     ).kind,
   ).toBe("saved");
   const conversationPath = `${base}/conversations/${conversationId}/access`;
-  expect(
-    await (
-      await requestAccess(owner.session, conversationPath, {
-        kind: "share_conversation",
-        operationId: crypto.randomUUID(),
-        projectId: sourceId,
-        expectedRevision: 1,
-        expectedProjectAccessRevision: 1,
-      })
-    ).json(),
-  ).toEqual({ kind: "accepted", revision: 2 });
+  await shareChat(owner, conversationId, sourceId);
   const move = {
-    kind: "move_shared_conversation",
-    operationId: crypto.randomUUID(),
+    chatId: conversationId,
     projectId: destinationId,
-    expectedRevision: 2,
-    expectedProjectAccessRevision: 1,
+    readersRevision: 1,
   };
-  expect(
-    (await requestAccess(sourcePeer.session, conversationPath, move)).status,
-  ).toBe(409);
-  expect(
-    await (await requestAccess(owner.session, conversationPath, move)).json(),
-  ).toEqual({ kind: "accepted", revision: 3 });
-  expect(
-    await (await requestAccess(owner.session, conversationPath, move)).json(),
-  ).toEqual({ kind: "accepted", revision: 3 });
+  expect(await refusalOf(sourcePeer, "chat.share", move)).toBe(
+    "chat_destination_unavailable",
+  );
+  expect(await press(owner, "chat.share", move)).toMatchObject({
+    changed: true,
+  });
+  expect(await press(owner, "chat.share", move)).toMatchObject({
+    changed: false,
+  });
   expect(
     (await requestAccess(sourcePeer.session, conversationPath, null)).status,
   ).toBe(404);
@@ -567,55 +436,22 @@ async function projectTransitionJourney(context: TestContext): Promise<void> {
     await (await requestAccess(sourcePeer.session, base, null)).json(),
   ).toMatchObject({ conversations: [], archivedConversations: [] });
   const demoteSelf = {
-    kind: "set_project_member",
-    operationId: crypto.randomUUID(),
-    expectedAccessRevision: 1,
-    userId: owner.userId,
+    projectId: sourceId,
+    personId: owner.personId,
     role: "editor",
   };
-  const demotions = await Promise.all([
-    requestAccess(owner.session, sourcePath, demoteSelf),
-    requestAccess(owner.session, sourcePath, demoteSelf),
-  ]);
-  for (const response of demotions) {
-    expect(await response.json()).toEqual({
-      kind: "accepted",
-      accessRevision: 2,
-    });
-  }
+  expect(await press(owner, "project_member.set", demoteSelf)).toMatchObject({
+    role: "editor",
+    before: "owner",
+  });
+  for (const role of ["editor", "owner"])
+    expect(
+      await refusalOf(owner, "project_member.set", { ...demoteSelf, role }),
+    ).toBe("project_unavailable");
   expect(
-    await (await requestAccess(owner.session, sourcePath, demoteSelf)).json(),
-  ).toEqual({ kind: "accepted", accessRevision: 2 });
-  expect(
-    (
-      await requestAccess(owner.session, sourcePath, {
-        ...demoteSelf,
-        role: "owner",
-      })
-    ).status,
-  ).toBe(409);
-  expect(
-    (
-      await requestAccess(owner.session, sourcePath, {
-        ...demoteSelf,
-        operationId: crypto.randomUUID(),
-        expectedAccessRevision: 2,
-        role: "owner",
-      })
-    ).status,
-  ).toBe(409);
-  const leave = {
-    kind: "remove_project_member",
-    operationId: crypto.randomUUID(),
-    expectedAccessRevision: 1,
-    userId: owner.userId,
-  };
-  expect(
-    await (await requestAccess(owner.session, destinationPath, leave)).json(),
-  ).toEqual({ kind: "accepted", accessRevision: 2 });
-  expect(
-    await (await requestAccess(owner.session, destinationPath, leave)).json(),
-  ).toEqual({ kind: "accepted", accessRevision: 2 });
+    await (await requestAccess(owner.session, sourcePath, null)).json(),
+  ).toMatchObject({ access: { role: "editor", accessRevision: 2 } });
+  await setProjectMember(owner, destinationId, owner.userId, null);
   expect(
     (await requestAccess(owner.session, destinationPath, null)).status,
   ).toBe(404);
@@ -636,40 +472,29 @@ async function projectTransitionJourney(context: TestContext): Promise<void> {
       .status,
   ).toBe(404);
   expect(
-    (
-      await requestAccess(destinationPeer.session, destinationPath, {
-        kind: "set_project_member",
-        operationId: crypto.randomUUID(),
-        expectedAccessRevision: 2,
-        userId: sourcePeer.userId,
-        role: "viewer",
-      })
-    ).status,
-  ).toBe(404);
+    await refusalOf(destinationPeer, "project_member.set", {
+      projectId: destinationId,
+      personId: sourcePeer.personId,
+      role: "viewer",
+    }),
+  ).toBe("organisation_role_insufficient");
   expect(
     (await requestAccess(destinationPeer.session, conversationPath, null))
       .status,
   ).toBe(404);
   expect(
-    (
-      await requestAccess(destinationPeer.session, conversationPath, {
-        kind: "move_shared_conversation",
-        operationId: crypto.randomUUID(),
-        projectId: sourceId,
-        expectedRevision: 3,
-        expectedProjectAccessRevision: 2,
-      })
-    ).status,
-  ).toBe(404);
+    await refusalOf(destinationPeer, "chat.share", {
+      ...move,
+      projectId: sourceId,
+    }),
+  ).toBe("organisation_role_insufficient");
   Object.assign(context.task.meta, {
     plan54: {
       scenario: "shared-project-transitions",
       explicitMoveAudience: true,
       sourceOnlyOwnerDenied: true,
       formerAudiencePurged: true,
-      ownershipChangeRetries: true,
-      simultaneousOwnershipChangeRetries: true,
-      changedRetryRejected: true,
+      formerOwnerCannotReturn: true,
       organisationPolicyPreserved: true,
     },
   });
@@ -693,20 +518,10 @@ async function sharedConversationJourney(context: TestContext): Promise<void> {
     )
     .bind(organisationId, owner.userId, projectId, Date.now(), Date.now())
     .run();
-  const projectPath = `/v1/control/organisations/${organisationId}/projects/${projectId}/access`;
-  expect(
-    (
-      await requestAccess(owner.session, projectPath, {
-        kind: "share_project",
-        operationId: crypto.randomUUID(),
-        expectedAccessRevision: 0,
-        members: [
-          { userId: editor.userId, role: "editor" },
-          { userId: viewer.userId, role: "viewer" },
-        ],
-      })
-    ).status,
-  ).toBe(200);
+  await shareProject(owner, projectId, [
+    { userId: editor.userId, role: "editor" },
+    { userId: viewer.userId, role: "viewer" },
+  ]);
   const scope = { organisationId, userId: owner.userId };
   const conversationId = newConversationId();
   expect(
@@ -729,19 +544,9 @@ async function sharedConversationJourney(context: TestContext): Promise<void> {
     await requestAccess(editor.session, chatPath, null)
   ).json();
   expect(privateDirectory).toMatchObject({ conversations: [] });
-  const share = {
-    kind: "share_conversation",
-    operationId: crypto.randomUUID(),
-    projectId,
-    expectedRevision: 1,
-    expectedProjectAccessRevision: 1,
-  };
-  expect(
-    await (await requestAccess(owner.session, accessPath, share)).json(),
-  ).toEqual({ kind: "accepted", revision: 2 });
-  expect(
-    await (await requestAccess(owner.session, accessPath, share)).json(),
-  ).toEqual({ kind: "accepted", revision: 2 });
+  const share = { chatId: conversationId, projectId, readersRevision: 1 };
+  for (const changed of [true, false])
+    expect(await press(owner, "chat.share", share)).toMatchObject({ changed });
   expect((await requestAccess(editor.session, accessPath, null)).status).toBe(
     200,
   );
@@ -782,21 +587,8 @@ async function sharedConversationJourney(context: TestContext): Promise<void> {
       )
     )?.conversation.draftText,
   ).toBe("My private plan");
-  expect(
-    (
-      await requestChatApi(owner.session, conversationPath, "PATCH", {
-        action: "pin",
-      })
-    ).status,
-  ).toBe(200);
-  expect(
-    (
-      await requestChatApi(owner.session, conversationPath, "PATCH", {
-        action: "archive",
-        expectedRevision: 2,
-      })
-    ).status,
-  ).toBe(200);
+  await pinChat(owner, conversationId);
+  await archiveChat(owner, conversationId);
   const own = await readConversation(fixtureDatabase(), scope, conversationId);
   const peer = await readConversation(
     fixtureDatabase(),
@@ -806,53 +598,25 @@ async function sharedConversationJourney(context: TestContext): Promise<void> {
   expect(own?.metadata.lifecycle).toBe("archived");
   expect(peer?.metadata).toEqual({ lifecycle: "active", pinnedAt: null });
   expect(peer?.revision).toBe(2);
+  await archiveChat(editor, conversationId);
   expect(
-    (
-      await requestChatApi(editor.session, conversationPath, "PATCH", {
-        action: "delete",
-        operationId: crypto.randomUUID(),
-        expectedRevision: 2,
-      })
-    ).status,
-  ).toBe(409);
-  expect(
-    (
-      await requestChatApi(owner.session, conversationPath, "PATCH", {
-        action: "restore",
-        expectedRevision: 2,
-      })
-    ).status,
-  ).toBe(200);
-  const directory = await readProjectDirectory(fixtureDatabase(), {
-    organisationId,
-    userId: editor.userId,
+    await refusalOf(editor, "chat.delete", { chatId: conversationId }),
+  ).toBe("chat_owner_only");
+  await archiveChat(editor, conversationId, false);
+  await archiveChat(owner, conversationId, false);
+  const move = { chatId: conversationId, projectId, before: null };
+  expect(await press(editor, "chat.move", move)).toMatchObject({
+    from: projectId,
   });
-  const move = {
-    kind: "move_chat",
-    operationId: crypto.randomUUID(),
-    expectedDirectoryRevision: directory.revision,
-    conversationId,
-    expectedMembershipRevision: 2,
-    destination: { projectId },
-    insertion: { kind: "end" },
-  };
   expect(
-    (await requestAccess(editor.session, `${chatPath}/projects`, move)).status,
-  ).toBe(200);
-  expect(
-    (
-      await requestAccess(editor.session, `${chatPath}/projects`, {
-        ...move,
-        operationId: crypto.randomUUID(),
-        destination: {
-          projectId: await requireDefaultProjectId(
-            fixtureDatabase(),
-            organisationId,
-          ),
-        },
-      })
-    ).status,
-  ).toBe(409);
+    await refusalOf(editor, "chat.move", {
+      ...move,
+      projectId: await requireDefaultProjectId(
+        fixtureDatabase(),
+        organisationId,
+      ),
+    }),
+  ).toBe("chat_destination_unavailable");
   const parsedSession = parseSessionId(`session_shared_${crypto.randomUUID()}`);
   if (!parsedSession.ok) throw new Error(parsedSession.error.code);
   const sessionId = parsedSession.value;
@@ -925,26 +689,13 @@ async function sharedConversationJourney(context: TestContext): Promise<void> {
     ).kind,
   ).toBe("conflict");
   expect(
-    await (
-      await requestAccess(owner.session, projectPath, {
-        kind: "set_project_member",
-        operationId: crypto.randomUUID(),
-        expectedAccessRevision: 1,
-        userId: outsider.userId,
-        role: "viewer",
-      })
-    ).json(),
-  ).toMatchObject({ kind: "rejected", code: "chat_running" });
-  expect(
-    (
-      await requestAccess(owner.session, projectPath, {
-        kind: "remove_project_member",
-        operationId: crypto.randomUUID(),
-        expectedAccessRevision: 1,
-        userId: editor.userId,
-      })
-    ).status,
-  ).toBe(200);
+    await refusalOf(owner, "project_member.set", {
+      projectId,
+      personId: outsider.personId,
+      role: "viewer",
+    }),
+  ).toBe("chat_running");
+  await setProjectMember(owner, projectId, editor.userId, null);
   expect(
     await authorizeChatTurnAccess(
       fixtureDatabase(),

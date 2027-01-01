@@ -1,22 +1,20 @@
 import { Select } from "@kiji-kinetics/ui/select";
-import { parseChatDisclosureFailure, chatDisclosureMessage } from "@kiji-kinetics/control-api";
 import React from "react";
 import { LockKeyhole, Users } from "lucide-react";
 import {
   isProjectRole,
-  isUserId,
   parseProjectAccessDetails,
   type Project,
-  type ProjectAccessCommand,
   type ProjectAccessDetails,
   type ProjectCandidate,
   type ProjectMember,
   type ProjectRole,
-  type UserId,
 } from "@kiji-kinetics/control-api";
-import { errorMessage, isRecord } from "@kiji-kinetics/std";
-import { controlRead, controlWrite, readCookie, refusedBody } from "@kiji-kinetics/control/portal/control-client";
+import { errorMessage } from "@kiji-kinetics/std";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { DialogHeading, cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
+import { setProjectMember, shareProject } from "./chat-changes";
 import { chatText } from "./chat-messages";
 import "./project-sharing.css";
 
@@ -44,7 +42,7 @@ type LoadState =
   | Readonly<{
       kind: "ready";
       details: ProjectAccessDetails;
-      selectedUserId: UserId | null;
+      personId: string | null;
       role: ProjectRole;
       busy: boolean;
       error: string | null;
@@ -92,7 +90,7 @@ export class ProjectSharing extends React.Component<
         panel: {
           kind: "ready",
           details,
-          selectedUserId: null,
+          personId: null,
           role: "editor",
           busy: false,
           error: null,
@@ -108,13 +106,10 @@ export class ProjectSharing extends React.Component<
   private path(): string {
     return `/v1/control/organisations/${encodeURIComponent(this.props.organisationId)}/projects/${encodeURIComponent(this.props.project.id)}/access`;
   }
-  private selectUser(value: string | null): void {
+  private selectPerson(personId: string | null): void {
     const panel = this.state.panel;
-    if (panel.kind !== "ready") return;
-    const raw = value ?? "";
-    this.setState({
-      panel: { ...panel, selectedUserId: isUserId(raw) ? raw : null },
-    });
+    if (panel.kind === "ready")
+      this.setState({ panel: { ...panel, personId } });
   }
   private selectRole(role: string | null): void {
     const panel = this.state.panel;
@@ -125,7 +120,8 @@ export class ProjectSharing extends React.Component<
     event.preventDefault();
     const panel = this.state.panel;
     if (panel.kind !== "ready" || panel.busy) return;
-    if (panel.selectedUserId === null) {
+    const { personId, role } = panel;
+    if (personId === null) {
       this.setState({
         panel: {
           ...panel,
@@ -134,62 +130,43 @@ export class ProjectSharing extends React.Component<
       });
       return;
     }
-    const command: ProjectAccessCommand =
+    const { organisationId, project } = this.props;
+    await this.change(
       panel.details.access.kind === "personal"
-        ? {
-            kind: "share_project",
-            operationId: crypto.randomUUID(),
-            expectedAccessRevision: panel.details.access.accessRevision,
-            members: [{ userId: panel.selectedUserId, role: panel.role }],
-          }
-        : {
-            kind: "set_project_member",
-            operationId: crypto.randomUUID(),
-            expectedAccessRevision: panel.details.access.accessRevision,
-            userId: panel.selectedUserId,
-            role: panel.role,
-          };
-    await this.mutate(command);
+        ? shareProject.bind(null, organisationId, project.id, [
+            { personId, role },
+          ])
+        : setProjectMember.bind(
+            null,
+            organisationId,
+            project.id,
+            personId,
+            role,
+          ),
+    );
   }
   private async changeRole(
     member: ProjectMember,
     role: string | null,
   ): Promise<void> {
-    const panel = this.state.panel;
-    if (panel.kind !== "ready" || role === null || !isProjectRole(role)) return;
-    await this.mutate({
-      kind: "set_project_member",
-      operationId: crypto.randomUUID(),
-      expectedAccessRevision: panel.details.access.accessRevision,
-      userId: member.userId,
-      role,
-    });
+    if (role !== null && isProjectRole(role)) await this.setRole(member, role);
   }
-  private async removeMember(member: ProjectMember): Promise<void> {
-    const panel = this.state.panel;
-    if (panel.kind !== "ready") return;
-    await this.mutate({
-      kind: "remove_project_member",
-      operationId: crypto.randomUUID(),
-      expectedAccessRevision: panel.details.access.accessRevision,
-      userId: member.userId,
-    });
+  private setRole(
+    { personId }: ProjectMember,
+    role: ProjectRole | null,
+  ): Promise<void> {
+    const { organisationId, project } = this.props;
+    return this.change(
+      setProjectMember.bind(null, organisationId, project.id, personId, role),
+    );
   }
-  private async mutate(command: ProjectAccessCommand): Promise<void> {
+  private async change(send: () => Promise<void>): Promise<void> {
     const panel = this.state.panel;
     if (panel.kind !== "ready" || panel.busy) return;
     const version = ++this.requestVersion;
     this.setState({ panel: { ...panel, busy: true, error: null } });
     try {
-      const csrf = readCookie("pantry_csrf");
-      if (csrf === null)
-        throw new Error(chatText().signInAgain.manageAccess);
-      const result = await controlWrite(this.path(), "POST", command).catch(
-        refusedBody,
-      );
-      if (!isRecord(result) || result.kind !== "accepted") {
-        throw new Error(projectAccessProblem(result));
-      }
+      await send();
       if (version !== this.requestVersion) return;
       await this.props.onChanged();
       if (version !== this.requestVersion) return;
@@ -197,7 +174,11 @@ export class ProjectSharing extends React.Component<
     } catch (error) {
       if (version !== this.requestVersion) return;
       this.setState({
-        panel: { ...panel, busy: false, error: errorMessage(error) },
+        panel: {
+          ...panel,
+          busy: false,
+          error: operationFailure(error, chatText().sharing.updateFailed),
+        },
       });
     }
   }
@@ -232,7 +213,7 @@ export class ProjectSharing extends React.Component<
             <button
               type="button"
               disabled={panel.busy}
-              onClick={this.removeMember.bind(this, member)}
+              onClick={this.setRole.bind(this, member, null)}
               aria-label={chat.sharing.removeMember(member.displayName)}
             >
               {chat.sharing.remove}
@@ -305,9 +286,9 @@ export class ProjectSharing extends React.Component<
                     <Select.Root
                       required
                       items={panel.details.candidates.map(candidateItem)}
-                      value={panel.selectedUserId}
+                      value={panel.personId}
                       disabled={panel.busy}
-                      onValueChange={this.selectUser.bind(this)}
+                      onValueChange={this.selectPerson.bind(this)}
                     >
                       <Select.Trigger>
                         <Select.Value placeholder={text.chooseTeamMember} />
@@ -373,12 +354,12 @@ export class ProjectSharing extends React.Component<
 function candidateItem(
   candidate: ProjectCandidate,
 ): Readonly<{ value: string; label: string }> {
-  return { value: candidate.userId, label: candidate.displayName };
+  return { value: candidate.personId, label: candidate.displayName };
 }
 
 function renderCandidate(candidate: ProjectCandidate): React.ReactNode {
   return (
-    <Select.Item key={candidate.userId} value={candidate.userId}>
+    <Select.Item key={candidate.personId} value={candidate.personId}>
       {candidate.displayName}
     </Select.Item>
   );
@@ -390,21 +371,4 @@ function renderRole(role: RoleItem): React.ReactNode {
       {role.label}
     </Select.Item>
   );
-}
-
-function projectAccessProblem(raw: unknown): string {
-  const failure = parseChatDisclosureFailure(raw);
-  if (failure !== null) return chatDisclosureMessage(failure.reason);
-  const text = chatText().sharing;
-  if (!isRecord(raw)) return text.updateFailed;
-  switch (raw.code) {
-    case "project_last_owner":
-      return text.lastOwner;
-    case "project_reference_unavailable":
-      return text.referenceUnavailable;
-    case "project_unavailable":
-      return text.noPermission;
-    default:
-      return text.accessChanged;
-  }
 }

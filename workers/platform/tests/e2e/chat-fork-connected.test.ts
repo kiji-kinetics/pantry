@@ -80,6 +80,7 @@ import {
   SLACK_ACTOR_USER_ID,
 } from "./slack-journey-support";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
+import { forkChat as forkBranch } from "./project-support";
 
 const BRIEF = "CONNECTED_FORK_BRIEF: proofing capacity is twelve trays.";
 const SOURCE_TEXT =
@@ -278,15 +279,14 @@ async function connectedForkJourney({
     await observer.sync();
     const before = await menuSnapshot(session);
     const callsBeforeFork = requests.length;
-    const fork = await createFork(
-      session,
+    const forkId = await forkBranch(
+      { organisationId: ORGANISATION_ID, session },
       SOURCE_ID,
-      "connected_fork",
       responseId,
     );
     expect(requests).toHaveLength(callsBeforeFork);
     expect(await menuSnapshot(session)).toEqual(before);
-    const history = await retainedHistory(scope, fork.conversationId);
+    const history = await retainedHistory(scope, forkId);
     const attachments = chatForkAttachments(history);
     expect(attachments).toHaveLength(4);
     expect(attachments.map(attachmentClass).sort()).toEqual([
@@ -315,21 +315,20 @@ async function connectedForkJourney({
     expect(current.value.documentId).toBe(before.value.documentId);
     expect(current.value.revision).toBe(before.value.revision + 1);
 
-    await continueFork(session, fork.conversationId, "connected_alternative");
+    await continueFork(session, forkId, "connected_alternative");
     assertPreparedMedia(requests.at(-1) ?? "");
     expect(await menuSnapshot(session)).toEqual(current);
     const continued = await readConversation(
       fixtureDatabase(),
       scope,
-      fork.conversationId,
+      forkId,
     );
     const cutoff = continued?.conversation.historyBindings.at(-1);
     if (cutoff === undefined || cutoff.responseId === null)
       throw new Error("Missing fork cutoff");
-    const nested = await createFork(
-      session,
-      fork.conversationId,
-      "connected_nested",
+    const nestedId = await forkBranch(
+      { organisationId: ORGANISATION_ID, session },
+      forkId,
       cutoff.responseId,
     );
     expect(await menuSnapshot(session)).toEqual(current);
@@ -352,7 +351,7 @@ async function connectedForkJourney({
     expect(nestedCurrent.value.revision).toBe(current.value.revision + 1);
     await continueFork(
       session,
-      nested.conversationId,
+      nestedId,
       "connected_nested_alternative",
     );
     assertPreparedMedia(requests.at(-1) ?? "");
@@ -360,7 +359,7 @@ async function connectedForkJourney({
     expect(requests).toHaveLength(8);
     await continueFork(
       session,
-      nested.conversationId,
+      nestedId,
       "connected_revoked_read",
     );
     expect(requests).toHaveLength(11);
@@ -376,12 +375,11 @@ async function connectedForkJourney({
     const restore = await restoreConnectedChats(
       scope,
       session,
-      nested.conversationId,
+      nestedId,
       requests,
     );
     const forkJournalFencing = await verifyForkJournalFencing(
       scope,
-      session,
       responseId,
     );
     expect(await menuSnapshot(session)).toEqual(nestedCurrent);
@@ -400,9 +398,8 @@ async function connectedForkJourney({
         acquisitionSessionId: source.sessionId,
         sourceSessionId: admitted.sessionId,
         cutoffId: responseId,
-        destinationId: fork.conversationId,
-        nestedId: nested.conversationId,
-        digest: fork.digest,
+        destinationId: forkId,
+        nestedId,
         attachments,
         sourceDownloads: files.downloads,
         modelCalls: requests.length,
@@ -655,33 +652,6 @@ function controlHeaders(session: IssuedControlSession): Record<string, string> {
     "content-type": "application/json",
     "x-pantry-csrf": session.csrfToken,
   };
-}
-
-async function createFork(
-  session: IssuedControlSession,
-  sourceId: string,
-  operationId: string,
-  messageId: string,
-): Promise<{ conversationId: string; digest: string }> {
-  const response = await exports.default.fetch(
-    `https://localhost/v1/control/organisations/${ORGANISATION_ID}/chat/conversations/${sourceId}`,
-    {
-      method: "PATCH",
-      headers: controlHeaders(session),
-      body: JSON.stringify({ action: "fork", operationId, messageId }),
-    },
-  );
-  const raw: unknown = await response.json();
-  expect(response.status, JSON.stringify(raw)).toBe(200);
-  if (
-    !isRecord(raw) ||
-    raw.kind !== "ready" ||
-    typeof raw.conversationId !== "string" ||
-    typeof raw.digest !== "string"
-  ) {
-    throw new Error(`Fork refused: ${JSON.stringify(raw)}`);
-  }
-  return { conversationId: raw.conversationId, digest: raw.digest };
 }
 
 async function continueFork(
@@ -1180,16 +1150,15 @@ async function restoreConnectedChats(
   if (cutoff === undefined || cutoff.responseId === null)
     throw new Error("Missing restored cutoff");
   const before = requests.length;
-  const fork = await createFork(
-    session,
+  const forkId = await forkBranch(
+    { organisationId: ORGANISATION_ID, session },
     nestedId,
-    "connected_restored_fork",
     cutoff.responseId,
   );
   expect(requests).toHaveLength(before);
   await continueFork(
     session,
-    fork.conversationId,
+    forkId,
     "connected_restored_continuation",
   );
   expect(requests).toHaveLength(before + 1);
@@ -1285,7 +1254,7 @@ async function restoreConnectedChats(
     restoredObjects: Object.keys(digests).length,
     sourcePlacementEpoch: manifest.value.sourcePlacementEpoch,
     targetPlacementEpoch: completed.value.targetPlacementEpoch,
-    continuationId: fork.conversationId,
+    continuationId: forkId,
     repeatedRestore: "identical receipt",
     publication: { relocationRollback, restoreRollback },
     budgetFencing: {
@@ -1399,7 +1368,6 @@ type ForkJournalRace = {
 
 async function verifyForkJournalFencing(
   scope: ConversationScope,
-  session: IssuedControlSession,
   responseId: string,
 ) {
   const evidence = [];
@@ -1489,18 +1457,9 @@ async function verifyForkJournalFencing(
       ),
     ).toEqual({ kind: "rejected", code: "chat_fork_conflict" });
     expect(await forkJournalEvidence(scope, operationId)).toEqual(frozen);
-    const response = await exports.default.fetch(
-      `https://localhost/v1/control/organisations/${scope.organisationId}/chat/conversations/${SOURCE_ID}`,
-      {
-        method: "PATCH",
-        headers: controlHeaders(session),
-        body: JSON.stringify({ action: "fork", ...command }),
-      },
-    );
-    const settled: unknown = await response.json();
-    expect(response.status, JSON.stringify(settled)).toBe(
-      stage === "failure" ? 409 : 200,
-    );
+    const settle = () =>
+      forkChat(env, fresh.value, scope.userId, authority, SOURCE_ID, command);
+    const settled = await settle();
     expect(settled).toMatchObject({
       kind: stage === "failure" ? "failed" : "ready",
       operationId,
@@ -1509,15 +1468,7 @@ async function verifyForkJournalFencing(
     expect(current.status).toBe(stage === "failure" ? "failed" : "ready");
     expect(current.destinations).toBe(stage === "failure" ? 0 : 1);
     if (frozen.digest !== null) expect(current.digest).toBe(frozen.digest);
-    const replay = await exports.default.fetch(
-      `https://localhost/v1/control/organisations/${scope.organisationId}/chat/conversations/${SOURCE_ID}`,
-      {
-        method: "PATCH",
-        headers: controlHeaders(session),
-        body: JSON.stringify({ action: "fork", ...command }),
-      },
-    );
-    expect(await replay.json()).toEqual(settled);
+    expect(await settle()).toEqual(settled);
     expect(await forkJournalEvidence(scope, operationId)).toEqual(current);
     evidence.push({
       stage,
