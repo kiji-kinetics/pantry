@@ -37,7 +37,7 @@ type OperationAnswer = Readonly<{
 
 export function useOperationAnswer(
   organisationId: string,
-  card: Pick<PendingOperation, "id" | "digest">,
+  card: Pick<PendingOperation, "id" | "digest" | "level">,
   onAnswered: (end: OperationAnswerEnd) => Promise<void>,
 ): OperationAnswer {
   const text = useMessages(MESSAGES);

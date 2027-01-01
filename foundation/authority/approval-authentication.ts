@@ -73,6 +73,11 @@ export type ApprovalEvidence = {
       };
 };
 
+export type StrongSignIn = Variant<
+  ApprovalEvidence["authentication"],
+  "google_oidc_step_up" | "webauthn_step_up"
+>;
+
 export type MerchantActionRejectionEvidence = {
   readonly kind: "merchant_rejection";
   readonly principal: ControlApprovalPrincipal;
@@ -150,13 +155,12 @@ export async function digestApprovalAction(
 
 export function approvalActionBindingMatches(
   binding: ApprovalActionBinding,
-  action: CanonicalAction,
-  digest: ApprovalProofDigest,
+  action: Readonly<{ organisationId: string; id: string; digest: string }>,
 ): boolean {
   return (
     binding.organisationId === action.organisationId &&
-    binding.actionNonce === action.nonce.value &&
-    binding.actionDigest === digest
+    binding.actionNonce === action.id &&
+    binding.actionDigest === action.digest
   );
 }
 
@@ -440,7 +444,7 @@ function parseMerchantRejectionDecision(
     : null;
 }
 
-function parseApprovalActionBinding(
+export function parseApprovalActionBinding(
   raw: unknown,
 ): ApprovalActionBinding | null {
   if (

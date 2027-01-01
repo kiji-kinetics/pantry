@@ -39,11 +39,16 @@ const VoicePageDialog = React.lazy(
   () => import("@kiji-kinetics/surface-voice/ui/features/voice/page-dialog"),
 );
 const VoiceBench = React.lazy(() => import("./voice-bench"));
+const PasskeysDialog = React.lazy(async () => ({
+  default: (await import("./features/strong-sign-in/passkeys-dialog"))
+    .PasskeysDialog,
+}));
 const PermissionRequestsDrawer = React.lazy(
   () =>
     import("@kiji-kinetics/area-organisation/ui/features/access/permission-requests-drawer"),
 );
 import { ChatUnderlay, type WorkspaceChat } from "./features/chat/underlay";
+import { StrongSignInDialog } from "./features/strong-sign-in/strong-sign-in-dialog";
 import { usePortalTheme } from "@kiji-kinetics/ui/use-portal-theme";
 import {
   useAgentNavigation,
@@ -390,6 +395,7 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
           openPage={openPageFromSearch}
         />
       ) : null}
+      <StrongSignInDialog />
       {createPortal(
         <Toaster
           position="bottom-right"
@@ -470,6 +476,8 @@ function consoleToolItems(
   ];
 }
 
+type LazyDialog = "unused" | "open" | "closed";
+
 export function WorkspaceLayout(props: {
   readonly organisationId: string;
   readonly mayChat: boolean;
@@ -499,9 +507,9 @@ export function WorkspaceLayout(props: {
 }): React.ReactNode {
   const [requestsOpen, setRequestsOpen] = React.useState(false);
   const voiceOn = useVoiceControlOn(props.organisationId);
-  const [voiceDialog, setVoiceDialog] = React.useState<
-    "unused" | "open" | "closed"
-  >("unused");
+  const [voiceDialog, setVoiceDialog] = React.useState<LazyDialog>("unused");
+  const [passkeysDialog, setPasskeysDialog] =
+    React.useState<LazyDialog>("unused");
   const [codexUsage, setCodexUsage] = React.useState<{
     readonly organisationId: string;
     readonly percent: number | null;
@@ -569,6 +577,7 @@ export function WorkspaceLayout(props: {
         usageSource: props.usagePercent === undefined ? "Codex" : "Workspace",
         logout: props.logout,
         voiceControl: { open: setVoiceDialog.bind(null, "open") },
+        passkeys: { open: setPasskeysDialog.bind(null, "open") },
         permissionRequests: {
           count: requestsToDecide,
           open: setRequestsOpen.bind(null, true),
@@ -623,6 +632,14 @@ export function WorkspaceLayout(props: {
             organisationId={props.organisationId}
             open={voiceDialog === "open"}
             close={setVoiceDialog.bind(null, "closed")}
+          />
+        </React.Suspense>
+      )}
+      {passkeysDialog === "unused" ? null : (
+        <React.Suspense fallback={null}>
+          <PasskeysDialog
+            open={passkeysDialog === "open"}
+            close={setPasskeysDialog.bind(null, "closed")}
           />
         </React.Suspense>
       )}

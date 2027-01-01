@@ -1,5 +1,5 @@
 {
-  "total": {"copies":462,"lines":7404},
+  "total": {"copies":459,"lines":7353},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -27,7 +27,6 @@
     "areas/commerce/server/actors/product-description-draft.ts = areas/kitchen/server/actors/production-plan.ts": {"copies":1,"lines":10},
     "areas/commerce/server/cafe-menu-action.ts = areas/commerce/server/menu-price-action.ts": {"copies":1,"lines":15},
     "areas/commerce/server/control/commerce-graph.ts = areas/commerce/server/control/routes/commerce/graph.ts": {"copies":1,"lines":15},
-    "areas/commerce/server/control/routes/commerce/actions.ts = areas/commerce/server/control/routes/commerce/actions.ts": {"copies":3,"lines":50},
     "areas/commerce/server/control/routes/commerce/catalog.ts = areas/commerce/server/control/routes/commerce/catalog.ts": {"copies":1,"lines":18},
     "areas/commerce/server/control/routes/commerce/catalog.ts = areas/organisation/server/control/routes/onboarding.ts": {"copies":3,"lines":60},
     "areas/commerce/server/control/routes/commerce/graph.ts = areas/commerce/server/control/routes/commerce/graph.ts": {"copies":5,"lines":110},

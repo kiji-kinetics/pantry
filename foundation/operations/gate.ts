@@ -35,6 +35,7 @@ import {
   takeForRecovery,
   type DecisionEnd,
   type DecisionIn,
+  type DecisionProof,
   type DecisionReason,
   type DecisionState,
   type OpenTwins,
@@ -321,15 +322,15 @@ export async function allowOperation<Bindings>(
   allow: Readonly<{
     context: Omit<OperationContext<Bindings>, "key">;
     digest: string;
-    factor: "card" | "phrase";
+    proof: DecisionProof;
     flow: (stored: string) => Promise<FlowAnswer>;
   }>,
 ): Promise<AllowAnswer> {
-  const { context, digest, factor } = allow;
+  const { context, digest, proof } = allow;
   const { scope, actor, now } = context;
   if (decision.state !== "waiting") return { kind: "not_waiting" };
   if (digest !== decision.digest) return { kind: "values_changed", decision };
-  const answer = { userId: actor.member.userId, factor, now };
+  const answer = { userId: actor.member.userId, proof, now };
   const because = await whyStop(operation, decision, allow);
   if (because !== null) {
     const stopped = await answerOperationDecision(
@@ -467,13 +468,17 @@ function pressedByPerson(actor: OperationActor): boolean {
 
 function decidesByPress(
   actor: OperationActor,
-  operation: Pick<Operation, "authority">,
+  operation: Pick<Operation, "authority" | "level">,
 ): boolean {
   return (
-    actor.kind === "person" &&
-    actor.through === "page" &&
-    roleReaches(actor.member.role, decideRoleOf(operation))
+    pressedByPerson(actor) &&
+    operation.level !== 4 &&
+    reaches(actor, decideRoleOf(operation))
   );
+}
+
+function reaches(actor: OperationActor, role: ControlRole): boolean {
+  return actor.kind === "person" && roleReaches(actor.member.role, role);
 }
 
 function callerOf(actor: OperationActor): ActivityCaller {
@@ -536,11 +541,12 @@ async function stage<Bindings>(
   const { scope, now } = context;
   const baseLevel = typeof operation.level === "number" ? operation.level : 2;
   const level = reason === "policy" && baseLevel < 3 ? 3 : baseLevel;
+  const role = decideRoleOf(operation);
+  const signsIn = level === 4 && pressedByPerson(actor) && reaches(actor, role);
   const askerPersonId =
-    actor.kind === "person" && (reason === "flow" || level <= 2)
+    actor.kind === "person" && (reason === "flow" || level <= 2 || signsIn)
       ? actor.member.personId
       : null;
-  const role = decideRoleOf(operation);
   const same =
     waiting.find(
       (twin) =>

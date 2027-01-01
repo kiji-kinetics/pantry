@@ -20,7 +20,7 @@ export type OrganisationMutation =
   | { readonly kind: "workspace_lifecycle" }
   | { readonly kind: "invite_member" }
   | { readonly kind: "invitation"; readonly invitationId: string }
-  | { readonly kind: "member"; readonly userId: string }
+  | { readonly kind: "member"; readonly personId: string }
   | {
       readonly kind: "commerce_action";
       readonly operation: "approve" | "load" | "reject" | "execute";
@@ -52,7 +52,7 @@ type MutationScope =
         "setup" | "readiness" | "activation" | "lifecycle" | "invite_member";
     }
   | { readonly kind: "invitation"; readonly invitationId: string }
-  | { readonly kind: "member"; readonly userId: string }
+  | { readonly kind: "member"; readonly personId: string }
   | { readonly kind: "commerce_action" }
   | { readonly kind: "agent_mailbox"; readonly integrationAccountId: string }
   | { readonly kind: "email_reply"; readonly proposalId: string }
@@ -206,7 +206,7 @@ function mutationScope(mutation: OrganisationMutation): MutationScope {
     case "invitation":
       return { kind: "invitation", invitationId: mutation.invitationId };
     case "member":
-      return { kind: "member", userId: mutation.userId };
+      return { kind: "member", personId: mutation.personId };
     case "commerce_action":
       return { kind: "commerce_action" };
     case "agent_mailbox":
@@ -292,7 +292,7 @@ export function sameOrganisationMutation(
     case "member":
       return (
         right.kind === "member" &&
-        left.userId === right.userId
+        left.personId === right.personId
       );
     case "commerce_action":
       return (
@@ -346,7 +346,7 @@ function scopesEqual(left: MutationScope, right: MutationScope): boolean {
     case "member":
       return (
         right.kind === "member" &&
-        left.userId === right.userId
+        left.personId === right.personId
       );
     case "commerce_action":
       return right.kind === "commerce_action";

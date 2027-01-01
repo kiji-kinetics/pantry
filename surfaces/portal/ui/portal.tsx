@@ -1,5 +1,4 @@
 import {
-  ControlApiError,
   controlRead,
   forgetControlReads,
   controlMutation,
@@ -78,14 +77,7 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 import { CommerceActionStatus } from "@kiji-kinetics/area-commerce/ui/features/governed-actions/commerce-action-status";
 import { fetchCodexUsagePercent } from "./features/integrations/codex-transport";
-import { signInForApproval } from "@kiji-kinetics/control/portal/approval-sign-in-popup";
-import {
-  clearPendingCommerceApproval,
-  currentPortalPath,
-  readPendingCommerceApproval,
-  writePendingCommerceApproval,
-  type PendingCommerceApproval,
-} from "@kiji-kinetics/area-commerce/ui/portal-commerce-approval";
+import { signCommerceAction } from "@kiji-kinetics/area-commerce/ui/portal-commerce-approval";
 import { commerceEntityPlaneControlMutation } from "./portal-mutations";
 import {
   canManageOrganisation,
@@ -116,7 +108,6 @@ import {
   projectionStage,
   toWorkspaceChoice,
 } from "./portal-reads";
-import { parseCommerceApprovalResponse } from "@kiji-kinetics/control-api/portal/portal-reads";
 import {
   type WorkspaceRouteSelection,
   brainMemoryPath,
@@ -652,7 +643,7 @@ export class ControlPortalApp extends React.Component<
         this.recordStageViewed(snapshot);
         this.maybeAdvanceOnboarding();
         this.loadCurrentWorkspaceRoute();
-        void this.openCommerceApprovals(membership.organisationId);
+        void this.openLinkedCommerceAction();
       },
     );
   }
@@ -1533,35 +1524,10 @@ export class ControlPortalApp extends React.Component<
     )
       return;
     const nonce = this.state.commerceAction.nonce;
-    const stepUp = (error: unknown): boolean =>
-      error instanceof ControlApiError &&
-      error.kind === "approval_step_up_required";
     try {
-      try {
-        await this.approveCommerceAction(organisationId, nonce);
-      } catch (first) {
-        if (!stepUp(first) || this.currentOrganisationId() !== organisationId)
-          throw first;
-        const signIn = await signInForApproval(organisationId, nonce);
-        if (signIn === "blocked") throw first;
-        try {
-          await this.approveCommerceAction(organisationId, nonce);
-        } catch (second) {
-          if (!stepUp(second)) throw second;
-          this.failCommerceAction(
-            organisationId,
-            new Error(portalMessages().signInNotFinished),
-            "approve",
-          );
-          return;
-        }
-      }
+      await this.approveCommerceAction(organisationId, nonce);
       await this.executeApprovedCommerceAction(organisationId, nonce);
     } catch (error) {
-      if (stepUp(error) && this.currentOrganisationId() === organisationId) {
-        this.beginCommerceApprovalStepUp(organisationId, nonce, "page");
-        return;
-      }
       this.failCommerceAction(organisationId, error, "approve");
     }
   }
@@ -1629,14 +1595,7 @@ export class ControlPortalApp extends React.Component<
     organisationId: string,
     actionNonce: string,
   ): Promise<void> {
-    const approval = await controlMutation(
-      `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/actions/${encodeURIComponent(actionNonce)}/approval`,
-      "POST",
-      {},
-      undefined,
-      `commerce-action-approval:${actionNonce}`,
-    );
-    parseCommerceApprovalResponse(approval);
+    await signCommerceAction(organisationId, actionNonce);
     const raw = await controlRead(
       `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/actions/${encodeURIComponent(actionNonce)}`,
     );
@@ -1648,84 +1607,12 @@ export class ControlPortalApp extends React.Component<
     );
   }
 
-  beginCommerceApprovalStepUp(
-    organisationId: string,
-    actionNonce: string,
-    appliedBy: PendingCommerceApproval["appliedBy"],
-  ): void {
-    const returnPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    writePendingCommerceApproval({
-      appliedBy,
-      organisationId,
-      actionNonce,
-      returnPath,
-      createdAt: Date.now(),
-    });
-    const query = new URLSearchParams({
-      purpose: "approval",
-      organisation: organisationId,
-      action: actionNonce,
-      returnTo: returnPath,
-    });
-    window.location.assign(`/v1/control/auth/google/start?${query.toString()}`);
-  }
-
-  async openCommerceApprovals(organisationId: string): Promise<void> {
-    await this.openLinkedCommerceAction();
-    if (this.currentOrganisationId() === organisationId)
-      await this.resumePendingCommerceApproval(organisationId);
-  }
-
   async openLinkedCommerceAction(): Promise<void> {
     const nonce = new URL(window.location.href).searchParams.get(
       "commerceAction",
     );
     if (nonce !== null && nonce.length > 0 && nonce.length <= 128)
       await this.loadCommerceAction(nonce);
-  }
-
-  async resumePendingCommerceApproval(organisationId: string): Promise<void> {
-    const pending = readPendingCommerceApproval();
-    if (
-      pending === null ||
-      pending.organisationId !== organisationId ||
-      pending.returnPath !== currentPortalPath()
-    ) {
-      return;
-    }
-    if (
-      !this.setOrganisationBusy({
-        kind: "commerce_action",
-        operation: "approve",
-      })
-    )
-      return;
-    try {
-      await this.approveCommerceAction(organisationId, pending.actionNonce);
-      clearPendingCommerceApproval(pending);
-      if (pending.appliedBy === "chat_card")
-        toast.success(portalMessages().actionApproved);
-      else
-        await this.executeApprovedCommerceAction(
-          organisationId,
-          pending.actionNonce,
-        );
-    } catch (error) {
-      if (
-        error instanceof ControlApiError &&
-        error.kind === "approval_step_up_required" &&
-        this.currentOrganisationId() === organisationId
-      ) {
-        this.beginCommerceApprovalStepUp(
-          organisationId,
-          pending.actionNonce,
-          pending.appliedBy,
-        );
-        return;
-      }
-      clearPendingCommerceApproval(pending);
-      this.failCommerceAction(organisationId, error, "approve");
-    }
   }
 
   async executeApprovedCommerceAction(

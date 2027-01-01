@@ -251,9 +251,9 @@ function renderOrganisationMember(
     viewerIsOwner ? OWNER_ROLES : INVITE_ROLES,
     portalLanguage(),
   );
-  const rowBusy = isMemberMutation(controls.mutations, member.userId);
+  const rowBusy = isMemberMutation(controls.mutations, member.personId);
   return (
-    <div className="account-row" key={member.userId}>
+    <div className="account-row" key={member.personId}>
       <span>
         <strong>{member.displayName}</strong>
         <small>{member.email}</small>
@@ -272,20 +272,20 @@ function renderOrganisationMember(
             onValueChange={changeMemberRole.bind(
               null,
               changeRole,
-              member.userId,
+              member.personId,
             )}
             disabled={rowBusy || isFinalOwner}
           >
             <Select.Trigger
               aria-label={messages.roleFor(member.displayName)}
-              data-control-identity-id={member.userId}
+              data-person-id={member.personId}
             >
               <Select.Value />
             </Select.Trigger>
             <Select.Popup>{roles.map(renderRoleItem)}</Select.Popup>
           </Select.Root>
           <ConfirmButton
-            confirmKey={`member-remove:${member.userId}`}
+            confirmKey={`member-remove:${member.personId}`}
             pendingConfirm={controls.pendingConfirm}
             requestConfirm={controls.requestConfirm}
             onConfirmed={remove}
@@ -293,7 +293,7 @@ function renderOrganisationMember(
             label={integrationsMessages().remove}
             confirmLabel={messages.confirmRemoval}
             name={member.displayName}
-            data={{ "control-identity-id": member.userId }}
+            data={{ "person-id": member.personId }}
           />
         </div>
       ) : (
@@ -303,7 +303,7 @@ function renderOrganisationMember(
       )}
       {renderMutationFeedback(controls.feedback, {
         kind: "member",
-        userId: member.userId,
+        personId: member.personId,
       })}
     </div>
   );
@@ -446,10 +446,10 @@ function renderRoleItem(role: RoleItem): React.ReactNode {
 
 function changeMemberRole(
   changeRole: SettingsSelectHandler,
-  userId: string,
+  personId: string,
   role: string | null,
 ): void {
-  if (role !== null) void changeRole(userId, role);
+  if (role !== null) void changeRole(personId, role);
 }
 
 function formatInvitationExpiry(expiresAt: number): string {

@@ -20,8 +20,11 @@ import {
 
 import {
   decideOperation,
+  operationSignInSubject,
   pendingOperations,
 } from "@kiji-kinetics/operations/page";
+import { commerceSignInSubject } from "@kiji-kinetics/area-commerce/server/control/commerce-sign-in-subject";
+import type { ReadSignInSubject } from "@kiji-kinetics/control/worker/strong-sign-in";
 
 export function pendingDecisionSources(env: Env): PendingDecisionSources {
   return {
@@ -47,4 +50,11 @@ function pendingDecisionDeciders(env: Env): PendingDecisionDeciders {
 export function decidePendingDecisionWith(env: Env): DecidePendingDecision {
   return (proof, call) =>
     decidePendingDecision(pendingDecisionDeciders(env), proof, call);
+}
+
+export function signInSubjectWith(env: Env): ReadSignInSubject {
+  return (authorized, id, now) =>
+    id.startsWith("dec_")
+      ? operationSignInSubject(authorized, id, now)
+      : commerceSignInSubject(env, authorized.organisationId, id, now);
 }

@@ -193,6 +193,7 @@ owner can read and restore it. A D1 fault answers `authority_unavailable`.
   rule of the Portal chat. A Slack request that waits continues with the authority of
   the same person at the current version (`refreshSlackRequestAuthority`), and a
   person who left gets no turn.
+
 - **Permission request.** With the tool `request_permission`, an agent asks an owner or
   an admin for access. It can name the 48 capabilities of `PERMISSION_REQUESTABLE` and
   the 11 record reads of `REQUESTABLE_ENTITY_TYPE_READS`. The list has no supplier payout
@@ -247,7 +248,7 @@ proposed -> approval_requested -> signed -> executing
   `provider_idempotent_replay` or `local_effect_absent`.
 - An ended entry stays in the ledger. It is the approval evidence of its action.
 
-### Approval and the step-up sign-in
+### Approval and the strong sign-in
 
 `ApprovalEvidence` (`approval-authentication.ts`) keeps the principal apart from the
 ceremony. The principal is an `app_user` with the role `owner` or `admin`. Each ceremony
@@ -256,22 +257,43 @@ binds the Organisation, the action nonce, the action digest, the policy binding
 action, also its amount, its expiry and its resource key. A changed action needs a new
 decision.
 
-1. The Portal opens `GET /v1/control/auth/google/start?purpose=approval` with the
-   Organisation and the action. The person must be an admin, and the action must wait.
-2. Pantry stores the challenge with the OIDC state. Its expiry is the earlier of the
-   action expiry and 10 minutes. Google must show its sign-in (`prompt=login`,
-   `max_age=0`).
-3. The callback makes a new control session and the cookie `pantry_approval`. The
-   cookie holds the user and the challenge. Pantry signs it with HMAC-SHA-256, and the
-   key is the Google client secret.
-4. `POST …/approval` needs an admin, a session of 10 minutes or less, and a grant for
-   this user, Organisation and action with the same digest. It uses the ceremony one
-   time, then the ledger entry is `signed`. The Case wait reads the ledger, and Pantry
-   stores a mutation receipt.
-5. The Portal calls `POST …/execute`.
+Two kinds of step need a strong sign-in: an approval in the action ledger, and an
+operation of level 4 (FND-12). Both call `proveStrongSignIn`
+(`foundation/control/worker/strong-sign-in.ts`). The person has two ways:
+
+| Way     | What the person does                                               | Evidence              |
+| ------- | ------------------------------------------------------------------ | --------------------- |
+| Passkey | One tap: the face, the finger or the code of the phone or computer | `webauthn_step_up`    |
+| Google  | A new sign-in at Google in a window                                | `google_oidc_step_up` |
+
+1. The Portal calls `POST …/strong-sign-in` with the id of the action or of the card. The
+   member must be able to decide it, and it must wait. Pantry stores the binding in
+   `passkey_ceremony`, one for each person. The challenge is the SHA-256 of the binding.
+   It ends after 10 minutes, or earlier with the action. With no passkey, the answer is
+   `passkey: null`.
+2. **Passkey.** The browser signs the challenge. Pantry checks the web address, the
+   relying party (the host of `PANTRY_PUBLIC_ORIGIN`), the check of the person
+   (`user verified`), the signature and the use counter. The challenge works one time.
+   The check uses WebCrypto and the keys ES256 and RS256.
+3. **Google.** The Portal opens `GET /v1/control/auth/google/start?purpose=approval` in a
+   window. Google must show its sign-in (`prompt=login`, `max_age=0`). The callback makes
+   a new control session and the cookie `pantry_approval`, signed with HMAC-SHA-256. The
+   grant works one time, and the session must be 10 minutes old or less.
+4. `POST …/approval` or `…/operation-decisions/:id/allow` carries the passkey answer, or
+   the browser sends the cookie. The proof must be for this person, Organisation, action
+   and digest. Then the ledger entry is `signed`, or the operation runs.
+5. For a ledger action, the Portal calls `POST …/execute`.
+
+**The passkeys of a person.** `user_passkey` in the global D1 holds up to 10 for each
+person: the public key, a name, the use counter and the last use. They belong to the
+person, not to an Organisation. A person adds one in the 10 minutes after a new Google
+sign-in (`purpose=passkey` or `purpose=approval`), from the offer after a Google
+confirmation or from **Passkeys** in the account menu. The same dialog removes one.
+Pantry asks for no attestation and never sees the private key. No agent can add, use or
+remove a passkey.
 
 - **Reject.** An owner or an admin sends `{ "reason": "merchant_declined" }`. A
-  rejection needs no step-up sign-in, because it changes nothing outside Pantry.
+  rejection needs no strong sign-in, because it changes nothing outside Pantry.
 - **Supplier payout.** The approver cannot be the person who proposed the destination
   (`supplier_payout_approver_forbidden`). A changed payout answers
   `supplier_payout_approval_stale`.
@@ -347,11 +369,12 @@ The control routes are under `/v1/control`. `…` is `/v1/control/organisations/
 
 | Route                                                                                           | Role                                  | Purpose                                             |
 | ----------------------------------------------------------------------------------------------- | ------------------------------------- | --------------------------------------------------- |
-| `GET /auth/google/start`, `GET /auth/google/callback`                                           | None. Admin for `purpose=approval`    | Sign-in and step-up sign-in                         |
+| `GET /auth/google/start`, `GET /auth/google/callback`                                           | None. Operator for `purpose=approval` | Sign-in and a new sign-in                           |
+| `GET`, `POST /passkeys`, `DELETE /passkeys/:id`                                                 | A session                             | The passkeys of the person                          |
+| `POST …/strong-sign-in`                                                                         | Operator, and who decides             | Ask for the passkey of one step                     |
 | `GET /session`, `POST /session/rotate`, `POST /logout`                                          | A session                             | Read, rotate and end the session                    |
 | `GET`, `POST /organisations`                                                                    | A session                             | The memberships of the person; make an Organisation |
 | `GET …/members`                                                                                 | Viewer                                | The members                                         |
-| `PATCH`, `DELETE …/members/:userId`                                                             | Admin                                 | Change a role, remove a member                      |
 | `GET`, `POST …/invitations`                                                                     | Viewer, admin                         | List the open invitations, invite                   |
 | `POST …/invitations/:id/revoke`                                                                 | Admin                                 | Close an invitation                                 |
 | `POST …/invitations/:id/accept`                                                                 | A session, no role                    | Accept with the token                               |

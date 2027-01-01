@@ -21,6 +21,7 @@ export function SettingsGroup(
 }
 
 export type SettingsFact = Readonly<{
+  id?: string;
   label: string;
   labelFor?: string;
   value: React.ReactNode;
@@ -42,7 +43,7 @@ export function SettingsFacts(
       aria-label={props.label}
     >
       {props.rows.map((row) => (
-        <div key={row.label}>
+        <div key={row.id ?? row.label}>
           <dt>
             {row.labelFor === undefined ? (
               row.label

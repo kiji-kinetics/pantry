@@ -29,6 +29,7 @@ export * from "./portal-pages.ts";
 export * from "./case-screen-observations.ts";
 export * from "./screen-relevance.ts";
 export * from "./agent-permission-requests.ts";
+export * from "./passkeys.ts";
 export * from "./permission-required.ts";
 export * from "./projects.ts";
 export * from "./project-context.ts";

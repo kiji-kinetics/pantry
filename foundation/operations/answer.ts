@@ -1,3 +1,4 @@
+import type { StrongSignIn } from "@kiji-kinetics/authority/approval-authentication";
 import { HIGHEST_SPOKEN_LEVEL } from "@kiji-kinetics/control-api";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -9,6 +10,7 @@ import { settleActivity } from "./activity";
 import {
   answerOperationDecision,
   readOperationDecision,
+  type DecisionProof,
   type OperationDecision,
 } from "./decisions";
 import { wakeWatches } from "./event-watch";
@@ -57,6 +59,7 @@ type AnsweredOperation =
   | Readonly<{ kind: "role"; operation: Operation<Env> }>
   | Readonly<{ kind: "grant_required" }>
   | Readonly<{ kind: "phrase_refused" }>
+  | Readonly<{ kind: "sign_in_required" }>
   | Readonly<{ kind: "denied"; operation: Operation<Env> }>
   | Readonly<{
       kind: "answered";
@@ -95,6 +98,7 @@ export async function answerOperation(
     card: OperationCardId;
     answer: "allow" | "refuse";
     factor: "card" | "phrase";
+    signIn: ((card: OperationCardId) => Promise<StrongSignIn | null>) | null;
     now: number;
   }>,
 ): Promise<AnsweredOperation> {
@@ -128,7 +132,7 @@ export async function answerOperation(
       decision.state === "waiting"
         ? await answerOperationDecision(scope, decision, "denied", {
             userId: member.userId,
-            factor,
+            proof: { kind: factor },
             now,
           })
         : null;
@@ -143,6 +147,8 @@ export async function answerOperation(
     await tell(env, scope, operation, decision, "denied");
     return { kind: "denied", operation };
   }
+  const proof = await proofOf(decision, given);
+  if (proof === null) return { kind: "sign_in_required" };
   const answer = await allowOperation(operation, decision, {
     context: {
       env,
@@ -152,7 +158,7 @@ export async function answerOperation(
       guard: (outbound) => outbound,
     },
     digest: card.digest,
-    factor,
+    proof,
     flow: (stored) => flow(scope, operation, stored, decision.input),
   });
   const end = endOf(answer);
@@ -167,6 +173,17 @@ export async function answerOperation(
       end,
     );
   return { kind: "answered", operation, answer };
+}
+
+async function proofOf(
+  decision: OperationDecision,
+  { card, factor, signIn }: Parameters<typeof answerOperation>[1],
+): Promise<DecisionProof | null> {
+  const allows =
+    decision.state === "waiting" && decision.digest === card.digest;
+  if (decision.level < 4 || !allows) return { kind: factor };
+  const proved = signIn === null ? null : await signIn(card);
+  return proved === null ? null : { kind: "strong_sign_in", signIn: proved };
 }
 
 function endOf(answer: AllowAnswer): OperationEnd | "values_changed" | null {

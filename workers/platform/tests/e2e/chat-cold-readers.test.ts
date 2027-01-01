@@ -44,7 +44,8 @@ import {
   type MemoryFixture,
 } from "./memory-support";
 import { network } from "./network";
-import { controlRequest, memberMutation } from "./organisation-fixture";
+import { controlRequest } from "./organisation-fixture";
+import { changeMember } from "./passkey-support";
 import { listingNonce, postControl } from "./pi-sdk-effect-support";
 import { ORGANISATION_ID, openRouterText } from "./slack-journey-support";
 import { lastUserText } from "./slack-side-case-support";
@@ -288,14 +289,13 @@ async function changeRole(
   member: Member,
   role: "admin" | "operator",
 ): Promise<void> {
-  const changed = await memberMutation(
+  const changed = await changeMember(
     fixture.organisationId,
     fixture.author,
     member,
-    "PATCH",
     { role },
   );
-  expect(changed.status, await changed.clone().text()).toBe(200);
+  expect(changed.status, JSON.stringify(changed.body)).toBe(200);
 }
 
 type Person = Parameters<typeof controlRequest>[0];

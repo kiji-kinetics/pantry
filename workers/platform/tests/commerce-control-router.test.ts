@@ -163,80 +163,6 @@ const COMMERCE_BINDING_ID = "commerce_binding_console";
 const COMMERCE_MERCHANT_ID = "merchant_console";
 const OBSERVED_AT = "2026-07-26T00:00:00.000Z";
 
-describe("commerce action approval route", () => {
-  it("returns a typed step-up error before touching the action actor for an old session", async () => {
-    const now = Date.now();
-    const organisationId = parseOrganisationId(ORGANISATION_ID);
-    if (!organisationId.ok) throw new Error("organisation fixture is invalid");
-    controlMocks.resolveControlSession.mockResolvedValue({
-      ok: true,
-      value: {
-        kind: "active",
-        controlSessionId: "control_session_console",
-        userId: "user_c5956029-c75e-5016-8043-b331c19fe29d",
-        rotationGeneration: 1,
-        createdAt: now - 11 * 60 * 1000,
-        rotatedAt: now - 11 * 60 * 1000,
-        expiresAt: now + 60_000,
-      },
-    });
-    controlMocks.validateControlCsrf.mockResolvedValue({
-      ok: true,
-      value: true,
-    });
-    controlMocks.authorizeOrganisationControl.mockResolvedValue({
-      ok: true,
-      value: {
-        session: undefined,
-        membership: {
-          kind: "active",
-          organisationId: organisationId.value,
-          userId: "user_c5956029-c75e-5016-8043-b331c19fe29d",
-          personId: "person_console",
-          role: "owner",
-          createdAt: now - 60 * 60 * 1000,
-        },
-      },
-    });
-    controlMocks.resolveUser.mockResolvedValue({
-      userId: "user_c5956029-c75e-5016-8043-b331c19fe29d",
-      issuer: "https://accounts.google.com",
-      subject: "google-console",
-      email: "console@example.com",
-      displayName: "Console Owner",
-      emailVerified: true,
-      createdAt: now - 60 * 60 * 1000,
-      lastAuthenticatedAt: now - 11 * 60 * 1000,
-    });
-    actorMocks.requireActiveOrganisationActor.mockClear();
-
-    const response = await handleControlRequest(
-      new Request(
-        `https://pantry.example/v1/control/organisations/${ORGANISATION_ID}/commerce/actions/00000000-0000-4000-8000-000000000001/approval`,
-        {
-          method: "POST",
-          headers: {
-            origin: "https://pantry.example",
-            cookie:
-              "pantry_session=session-console; pantry_csrf=csrf-console",
-            "x-pantry-csrf": "csrf-console",
-            "idempotency-key": "commerce-approval-old-session",
-          },
-          body: "{}",
-        },
-      ),
-      approvalRouteEnv(),
-    );
-
-    expect(response.status).toBe(401);
-    await expect(response.json()).resolves.toEqual({
-      ok: false,
-      error: "approval_step_up_required",
-    });
-    expect(actorMocks.requireActiveOrganisationActor).not.toHaveBeenCalled();
-  });
-});
-
 describe("commerce capability admission", () => {
   it("holds a new governed effect until its capability is admitted", async () => {
     const fixture = configurePendingDescriptionAction("signed");
@@ -908,13 +834,6 @@ function homeProjection() {
     },
     updated_at: Date.parse(OBSERVED_AT),
   };
-}
-
-function approvalRouteEnv(): UnitTestEnv {
-  return platformEnv({
-    ...routeEnv(),
-    PANTRY_PUBLIC_ORIGIN: "https://pantry.example",
-  });
 }
 
 function googleCallbackEnv(): UnitTestEnv {

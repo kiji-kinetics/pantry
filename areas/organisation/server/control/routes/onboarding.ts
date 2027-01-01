@@ -5,7 +5,6 @@ import {
   organisationPathPair,
 } from "@kiji-kinetics/control/worker/path-match";
 import { lifecycleFenceOf } from "@kiji-kinetics/tenancy/data/organisation-lifecycle-moves";
-import { signalChat } from "@kiji-kinetics/conversation/chat/signals";
 import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { createOwnedOrganisation } from "@kiji-kinetics/tenancy/organisation-access/creation";
@@ -36,14 +35,11 @@ import {
   type OnboardingProjection,
 } from "../../data/onboarding-projection";
 import {
-  changeOrganisationServiceRole,
   listEligibleControlMemberships,
   listOrganisationMemberProfiles,
   parseAssignableControlRole,
-  parseControlRole,
   parseOrganisationInvitationEmail,
   readActiveOrganisationMembership,
-  revokeOrganisationMembership,
 } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { StoredControlMutationReceipt } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
@@ -56,7 +52,7 @@ import {
   parseOrganisationId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
-import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import {
   activationModelRouteError,
   resolveOrganisationModelRoute,
@@ -105,11 +101,6 @@ export type OnboardingControlRoute =
   | Readonly<{ kind: "organisations" }>
   | Readonly<{ kind: "organisation"; organisationIdRaw: string }>
   | Readonly<{ kind: "members"; organisationIdRaw: string }>
-  | Readonly<{
-      kind: "member";
-      organisationIdRaw: string;
-      userIdRaw: string;
-    }>
   | Readonly<{ kind: "invitations"; organisationIdRaw: string }>
   | Readonly<{
       kind: "revokeInvitation";
@@ -137,17 +128,6 @@ export function matchOnboardingControlRoute(
     return { kind: "organisations" };
   if (pathname === "/v1/control/setup/catalog") return { kind: "setupCatalog" };
   if (pathname === "/v1/control/home-regions") return { kind: "homeRegions" };
-  const member = organisationPathPair(
-    pathname,
-    /^\/v1\/control\/organisations\/([^/]+)\/members\/([^/]+)$/u,
-  );
-  if (member !== null) {
-    return {
-      kind: "member",
-      organisationIdRaw: member.organisationIdRaw,
-      userIdRaw: member.valueRaw,
-    };
-  }
   const acceptInvitation = organisationPathPair(
     pathname,
     /^\/v1\/control\/organisations\/([^/]+)\/invitations\/([^/]+)\/accept$/u,
@@ -207,13 +187,6 @@ export function handleOnboardingControlRoute(
       return handleOrganisation(request, env, route.organisationIdRaw);
     case "members":
       return handleMembers(request, env, route.organisationIdRaw);
-    case "member":
-      return handleMember(
-        request,
-        env,
-        route.organisationIdRaw,
-        route.userIdRaw,
-      );
     case "invitations":
       return handleInvitations(request, env, route.organisationIdRaw);
     case "revokeInvitation":
@@ -511,127 +484,6 @@ async function handleMembers(
     organisationId: authorized.organisationId,
   });
   return controlJson({ ok: true, members });
-}
-
-async function handleMember(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-  userIdRaw: string,
-): Promise<Response> {
-  if (request.method !== "PATCH" && request.method !== "DELETE") {
-    return controlError("method_not_allowed", 405);
-  }
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    organisationIdRaw,
-    "admin",
-    true,
-  );
-  if (!authorized.ok) {
-    return authorized.response;
-  }
-  const targetUserId = parseUserId(userIdRaw);
-  if (!targetUserId.ok) {
-    return controlError("organisation_membership_not_found", 404);
-  }
-  const body = await readJsonRecord(request);
-  const nextRole =
-    request.method === "PATCH" && body.ok
-      ? parseControlRole(body.value.role)
-      : null;
-  if (
-    !body.ok ||
-    (request.method === "PATCH" && (nextRole === null || !nextRole.ok)) ||
-    (request.method === "DELETE" && Object.keys(body.value).length !== 0)
-  ) {
-    return controlError("organisation_membership_request_invalid", 422);
-  }
-  const admitted = await admitUserMutation({
-    request,
-    env,
-    authorized,
-    body: body.value,
-    boundary: "configuration_versioned",
-    user: "before_replay",
-    route: `/v1/control/organisations/${authorized.organisationId}/members/${targetUserId.value}`,
-    operation:
-      request.method === "PATCH"
-        ? "organisation.service-role.change"
-        : "organisation.membership.revoke",
-    replay: receiptReplay,
-  });
-  if (admitted instanceof Response) return admitted;
-  const { boundary, user: identity } = admitted;
-  const now = Date.now();
-  const mutation = {
-    boundary,
-    scope: admitted.scope,
-    identity: await controlMutationIdentity(request, identity, now),
-  };
-  if (request.method === "PATCH") {
-    if (nextRole === null || !nextRole.ok) {
-      throw new Error("organisation member role boundary invariant failed");
-    }
-    const changed = await changeOrganisationServiceRole({
-      db: authorized.executionScope.database,
-      organisationId: authorized.organisationId,
-      targetUserId: targetUserId.value,
-      nextRole: nextRole.value,
-      changedByUserId: identity.userId,
-      mutation,
-      now,
-    });
-    if (changed.ok)
-      signalChat(authorized.executionScope, { kind: "organisation" });
-    return changed.ok
-      ? controlJson({
-          kind: "success",
-          member: changed.value.member,
-          receipt: {
-            receipt_id: changed.value.receiptId,
-            organisation_id: authorized.organisationId,
-          },
-        })
-      : controlError(
-          changed.error.code,
-          membershipErrorStatus(changed.error.code),
-        );
-  }
-  const revoked = await revokeOrganisationMembership({
-    execution: authorized.executionScope,
-    organisationId: authorized.organisationId,
-    targetUserId: targetUserId.value,
-    revokedByUserId: identity.userId,
-    mutation,
-    now,
-  });
-  if (revoked.ok)
-    signalChat(authorized.executionScope, { kind: "organisation" });
-  return revoked.ok
-    ? controlJson({
-        kind: "success",
-        receipt: {
-          receipt_id: revoked.value.receiptId,
-          organisation_id: authorized.organisationId,
-        },
-      })
-    : controlError(
-        revoked.error.code,
-        membershipErrorStatus(revoked.error.code),
-      );
-}
-
-function membershipErrorStatus(code: string): number {
-  switch (code) {
-    case "organisation_membership_not_found":
-      return 404;
-    case "organisation_owner_required":
-      return 403;
-    default:
-      return 409;
-  }
 }
 
 async function handleInvitations(

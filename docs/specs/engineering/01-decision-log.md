@@ -175,11 +175,11 @@ reason. A later note in the same entry describes the code today.
   the Organisation, the policy binding, the expiry and the nonce. The binding today is
   `unversioned_default`. An agent proposes and cannot approve.
 
-| Approval branch       | State in the code                                          |
-| --------------------- | ---------------------------------------------------------- |
-| `google_oidc_step_up` | In use                                                     |
-| `slack_verified_link` | In use for six action kinds that move no money             |
-| `webauthn_step_up`    | Parsed. Readiness is false (`webauthn_credential_missing`) |
+| Approval branch       | State in the code                              |
+| --------------------- | ---------------------------------------------- |
+| `google_oidc_step_up` | In use                                         |
+| `slack_verified_link` | In use for six action kinds that move no money |
+| `webauthn_step_up`    | In use: a passkey of the person (FND-06)       |
 
 - **AD-034, 2026-07-15, Holds in part: audience and retention policy.** Customer
   messages never grant authority. Each `integration_account` row must carry an

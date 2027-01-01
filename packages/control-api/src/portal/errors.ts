@@ -245,6 +245,7 @@ type ControlErrorTexts = Readonly<{
   kinds: Readonly<Record<ControlErrorKind, string>>;
   withSupportReference: (message: string, reference: string) => string;
   sessionExpired: string;
+  signInCancelled: string;
   unexpectedResponse: string;
 }>;
 
@@ -366,6 +367,7 @@ export const CONTROL_ERROR_TEXTS = defineMessages<ControlErrorTexts>({
     withSupportReference: (message, reference) =>
       `${message} Support reference: ${reference}`,
     sessionExpired: "Your control session expired. Sign in again.",
+    signInCancelled: "You did not confirm that it is you. Nothing changed.",
     unexpectedResponse: "The server returned an unexpected response.",
   },
   ja: {
@@ -486,6 +488,7 @@ export const CONTROL_ERROR_TEXTS = defineMessages<ControlErrorTexts>({
     },
     withSupportReference: (message, reference) =>
       `${message}サポート用の参照番号: ${reference}`,
+    signInCancelled: "本人確認をしなかったため、何も変更していません。",
     sessionExpired:
       "セッションの期限が切れました。もう一度ログインしてください。",
     unexpectedResponse: "サーバーから予期しない応答が返されました。",

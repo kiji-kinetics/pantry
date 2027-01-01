@@ -262,25 +262,6 @@ export async function selectModelRoute(
   return route.value;
 }
 
-export async function memberMutation(
-  organisationId: OrganisationId,
-  manager: OrganisationClient,
-  target: OrganisationClient,
-  method: "PATCH" | "DELETE",
-  body: unknown,
-): Promise<Response> {
-  const headers = commerceHeaders(manager.session);
-  headers.set("idempotency-key", crypto.randomUUID());
-  headers.set(
-    "x-pantry-configuration-version",
-    await configurationVersion(organisationId),
-  );
-  return exports.default.fetch(
-    `https://localhost/v1/control/organisations/${organisationId}/members/${target.identity.userId}`,
-    { method, headers, body: JSON.stringify(body) },
-  );
-}
-
 export async function lifecycleCommand(
   organisationId: OrganisationId,
   owner: IssuedControlSession,

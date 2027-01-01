@@ -779,15 +779,15 @@ async function runWorkspaceCommand(
 
 async function changeWorkspaceMemberRole(
   context: WorkspaceSettingsRouteMutationContext,
-  userId: string,
+  personId: string,
   value: string,
 ): Promise<void> {
   const role = readControlRole(value);
   if (role === null) return;
   await createWorkspaceMutation(
     context,
-    { kind: "change_member_role", userId, role },
-    { kind: "member", userId },
+    { kind: "change_member_role", personId, role },
+    { kind: "member", personId },
     settingsMessages().roleUpdated,
   );
 }
@@ -796,12 +796,12 @@ async function removeWorkspaceMember(
   context: WorkspaceSettingsRouteMutationContext,
   event: React.MouseEvent<HTMLButtonElement>,
 ): Promise<void> {
-  const userId = event.currentTarget.dataset.controlIdentityId;
-  if (userId === undefined) return;
+  const personId = event.currentTarget.dataset.personId;
+  if (personId === undefined) return;
   await createWorkspaceMutation(
     context,
-    { kind: "remove_member", userId },
-    { kind: "member", userId },
+    { kind: "remove_member", personId },
+    { kind: "member", personId },
     settingsMessages().memberRemoved,
   );
 }

@@ -21,7 +21,6 @@ const MESSAGES = defineMessages({
     answers: "Your answer",
     hidden: "Your role cannot read the values of this change.",
     otherPerson: "Another person answers this card.",
-    signInAgain: "This card needs a new sign-in. Answer it on its page.",
     states: {
       waiting: "Waiting for an answer",
       allowed: "Making the change",
@@ -39,8 +38,6 @@ const MESSAGES = defineMessages({
     answers: "回答",
     hidden: "あなたの役割では、この変更の値を見られません。",
     otherPerson: "このカードには別の人が回答します。",
-    signInAgain:
-      "このカードには再ログインが必要です。専用のページで回答してください。",
     states: {
       waiting: "回答待ち",
       allowed: "変更しています",
@@ -77,7 +74,7 @@ export function OperationCard(
   const language = useLanguage();
   const titleId = React.useId();
   const waiting = card.state === "waiting";
-  const answers = waiting && card.mayDecide && card.level < 4;
+  const answers = waiting && card.mayDecide;
   const { busy, said, problem, answer } = useOperationAnswer(
     props.organisationId,
     card,
@@ -124,9 +121,7 @@ export function OperationCard(
         <p className="operation-card-note">{card.refusal[language]}</p>
       )}
       {waiting && !answers ? (
-        <p className="operation-card-note">
-          {card.mayDecide ? text.signInAgain : text.otherPerson}
-        </p>
+        <p className="operation-card-note">{text.otherPerson}</p>
       ) : null}
       {answers ? (
         <DecisionButtons

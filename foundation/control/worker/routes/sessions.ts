@@ -2,13 +2,6 @@ import type { UserId } from "@kiji-kinetics/control-api";
 import type { GlobalQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import {
-  APPROVAL_STEP_UP_MAX_AGE_MS,
-  digestApprovalAction,
-  isCommerceActionNonce,
-  type ApprovalActionBinding,
-} from "@kiji-kinetics/authority/approval-authentication";
-import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import {
   beginGoogleOidc,
   completeGoogleOidc,
   issueGoogleApprovalGrant,
@@ -37,6 +30,11 @@ import {
   parseCookies,
 } from "@kiji-kinetics/control/worker/authorization";
 import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
+import {
+  allowPasskeySetUp,
+  bindSignIn,
+  type ReadSignInSubject,
+} from "@kiji-kinetics/control/worker/strong-sign-in";
 import {
   controlError,
   controlHeaders,
@@ -79,6 +77,7 @@ export type SessionControlParts = Readonly<{
   resolveSupportRole(
     input: Readonly<{ db: GlobalQuerySource; userId: UserId }>,
   ): Promise<Readonly<{ kind: "support_agent" | "support_admin" }> | null>;
+  signInSubject: ReadSignInSubject;
 }>;
 
 export function handleSessionControlRoute(
@@ -90,7 +89,7 @@ export function handleSessionControlRoute(
 ): Promise<Response> {
   switch (route.kind) {
     case "googleStart":
-      return handleGoogleStart(request, env, url);
+      return handleGoogleStart(request, env, url, parts);
     case "googleCallback":
       return handleGoogleCallback(request, env, url);
     case "session":
@@ -108,6 +107,7 @@ async function handleGoogleStart(
   request: Request,
   env: Env,
   url: URL,
+  parts: Pick<SessionControlParts, "signInSubject">,
 ): Promise<Response> {
   if (request.method !== "GET") {
     return controlError("method_not_allowed", 405);
@@ -131,57 +131,29 @@ async function handleGoogleStart(
     { kind: "sign_in" };
   if (purpose === "approval") {
     const organisationIdRaw = url.searchParams.get("organisation");
-    const actionNonceRaw = url.searchParams.get("action");
-    if (
-      organisationIdRaw === null ||
-      actionNonceRaw === null ||
-      !isCommerceActionNonce(actionNonceRaw)
-    ) {
+    const subjectId = url.searchParams.get("action");
+    if (organisationIdRaw === null || subjectId === null)
       return controlError("approval_step_up_required", 401);
-    }
     const authorized = await authorizeOrganisationRequest(
       request,
       env,
       organisationIdRaw,
-      "admin",
+      "operator",
       false,
     );
     if (!authorized.ok) return authorized.response;
-    const organisation = await requireActiveOrganisationActor({
-      env,
-      organisationId: authorized.organisationId,
-      now,
-    });
-    const action = await organisation.getAction({
-      organisationId: authorized.organisationId,
-      nonce: actionNonceRaw,
-      now,
-    });
-    if (
-      !action.ok ||
-      (action.value.state !== "proposed" &&
-        action.value.state !== "approval_requested")
-    ) {
+    const subject = await parts.signInSubject(authorized, subjectId, now);
+    const challenge =
+      subject === null
+        ? null
+        : bindSignIn(authorized.organisationId, subject, now);
+    if (challenge === null)
       return controlError("approval_step_up_required", 409);
-    }
-    const actionDigest = await digestApprovalAction(action.value.action);
-    const expiresAt = Math.min(
-      action.value.action.exp,
-      now + APPROVAL_STEP_UP_MAX_AGE_MS,
-    );
-    if (expiresAt <= now) {
-      return controlError("approval_step_up_required", 409);
-    }
-    const challenge: ApprovalActionBinding = {
-      stepUpId: crypto.randomUUID(),
-      organisationId: authorized.organisationId,
-      actionNonce: action.value.action.nonce.value,
-      actionDigest,
-      policy: { kind: "unversioned_default" },
-      issuedAt: now,
-      expiresAt,
-    };
     authentication = { kind: "approval_step_up", challenge };
+  } else if (purpose === "passkey") {
+    const authenticated = await authenticateControlRequest(request, env);
+    if (!authenticated.ok) return controlSessionError(authenticated.error);
+    authentication = { kind: "passkey_set_up" };
   } else if (purpose !== null && purpose !== "sign_in") {
     return controlError("oidc_callback_invalid", 400);
   }
@@ -254,6 +226,8 @@ async function handleGoogleCallback(
     now,
     ttlMs: CONTROL_SESSION_TTL_MS,
   });
+  if (completed.value.signedInAgain)
+    await allowPasskeySetUp(env.DB, issued.session, now);
   const redirect = new URL(
     completed.value.redirectPath,
     requirePublicOrigin(env.PANTRY_PUBLIC_ORIGIN),

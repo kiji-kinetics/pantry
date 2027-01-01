@@ -20,20 +20,6 @@ async (page) => {
   check("the card offers Reject", (await card.getByRole("button", { name: "Reject", exact: true }).count()) === 1);
   await page.screenshot({ path: "output/playwright/plan-40b-price-card/01-proposed.png" });
 
-  await button.click();
-  await card.locator(".action-state-confirmed").waitFor({ timeout: 15_000 });
-  const steps = await calls();
-  check("one click approved and then applied the change", steps.includes("POST approval") && steps.includes("POST execute") &&
-    steps.indexOf("POST approval") < steps.indexOf("POST execute"), steps);
-  check("no decision button stays after the change is live", (await card.getByRole("button").count()) === 0);
-  await page.screenshot({ path: "output/playwright/plan-40b-price-card/02-applied.png" });
-
-  await page.goto(`${PREVIEW}&stepup=1`);
-  await page.locator("a[href$='/chat']").first().click();
-  const again = page.getByRole("region", { name: "Change a menu price" });
-  await again.waitFor({ timeout: 20_000 });
-  const before = page.url();
-  const opened = [];
   await page.evaluate(() => {
     const open = window.open.bind(window);
     window.open = (url, name, features) => {
@@ -42,18 +28,30 @@ async (page) => {
       return open(`/approval-signed-in.html?action=${encodeURIComponent(nonce)}`, name, features);
     };
   });
+  const before = page.url();
+  await button.click();
+  const confirm = page.getByRole("dialog", { name: "Confirm that it is you" });
+  await confirm.waitFor({ timeout: 15_000 });
+  await page.screenshot({ path: "output/playwright/plan-40b-price-card/02-confirm.png" });
+  check("nothing is approved before the sign-in", !(await calls()).includes("POST approval"));
   const popupEvent = page.waitForEvent("popup");
-  await again.getByRole("button", { name: "Approve and apply", exact: true }).click();
+  await confirm.getByRole("button", { name: "Sign in with Google", exact: true }).click();
   const popup = await popupEvent;
-  await again.locator(".action-state-confirmed").waitFor({ timeout: 15_000 });
-  opened.push(...await page.evaluate(() => window.pantryOpened ?? []));
-  const stepUpCalls = await calls();
+  await card.locator(".action-state-confirmed").waitFor({ timeout: 15_000 });
+  const opened = await page.evaluate(() => window.pantryOpened ?? []);
+  const steps = await calls();
   check("the sign-in opened in a window, with the approval's purpose", opened.length === 1 && opened[0].includes("/v1/control/auth/google/start?purpose=approval"), opened);
   check("the chat page did not move", page.url() === before, page.url());
-  check("the approval ran again after the sign-in, then the change applied", stepUpCalls.filter((step) => step === "POST approval").length >= 2 &&
-    stepUpCalls.lastIndexOf("POST execute") > stepUpCalls.lastIndexOf("POST approval"), stepUpCalls);
+  check("the sign-in came first, then the approval, then the change", steps.indexOf("POST sign-in") >= 0 && steps.indexOf("POST sign-in") < steps.indexOf("POST approval") &&
+    steps.indexOf("POST approval") < steps.indexOf("POST execute"), steps);
   await popup.waitForEvent("close", { timeout: 5_000 }).catch(() => undefined);
   check("the sign-in window closed itself", popup.isClosed());
-  await page.screenshot({ path: "output/playwright/plan-40b-price-card/03-after-popup.png" });
-  return { result: "passed", checks, steps, stepUpCalls };
+  const offer = page.getByRole("dialog", { name: "Use a passkey next time" });
+  await offer.waitFor({ timeout: 5_000 });
+  await page.screenshot({ path: "output/playwright/plan-40b-price-card/03-offer.png" });
+  await offer.getByRole("button", { name: "Not now", exact: true }).click();
+  await offer.waitFor({ state: "hidden", timeout: 5_000 });
+  check("no decision button stays after the change is live", (await card.getByRole("button").count()) === 0);
+  await page.screenshot({ path: "output/playwright/plan-40b-price-card/04-applied.png" });
+  return { result: "passed", checks, steps };
 }

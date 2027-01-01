@@ -1,4 +1,8 @@
 import {
+  memberRemove,
+  memberRoleSet,
+} from "@kiji-kinetics/area-organisation/server/operations/members";
+import {
   ledgerEntryCorrect,
   ledgerEntryPost,
   ledgerEntryReverse,
@@ -249,6 +253,8 @@ import {
 } from "@kiji-kinetics/surface-outside-apps/server/operations/outside-apps";
 
 export const AGENT_OPERATIONS = [
+  memberRoleSet,
+  memberRemove,
   discountCreate,
   discountTurnOff,
   productPriceChange,

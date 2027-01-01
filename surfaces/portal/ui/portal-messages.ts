@@ -69,8 +69,6 @@ export const PORTAL_MESSAGES = defineMessages({
       "The action in the other organisation is approved, but not applied. Open it there to apply it.",
     failedElsewhere:
       "The action in the other organisation did not finish. Open it there to see its state.",
-    signInNotFinished:
-      "The sign-in did not finish, so nothing changed. Try again.",
     actionRejected: "Action rejected. No provider change was made.",
     outcomeUnknown:
       "The provider outcome is still unknown. Check this action again later.",
@@ -129,8 +127,6 @@ export const PORTAL_MESSAGES = defineMessages({
       "別の組織の操作は承認されましたが、まだ適用されていません。適用するには、その組織で開いてください。",
     failedElsewhere:
       "別の組織の操作が完了しませんでした。状態を確認するには、その組織で開いてください。",
-    signInNotFinished:
-      "ログインが完了しなかったため、何も変更していません。もう一度お試しください。",
     actionRejected: "操作を却下しました。連携先には何も変更していません。",
     outcomeUnknown:
       "連携先での結果はまだわかりません。あとでこの操作をもう一度確認してください。",

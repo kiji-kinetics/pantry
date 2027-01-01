@@ -341,6 +341,10 @@ export async function controlSignal(
   );
 }
 
+export function controlErrorTexts(): (typeof CONTROL_ERROR_TEXTS)[Language] {
+  return CONTROL_ERROR_TEXTS[documentLanguage()];
+}
+
 type StoredMutationIntent = {
   readonly fingerprint: string;
   readonly idempotencyKey: string;
@@ -356,7 +360,7 @@ export async function controlMutation(
 ): Promise<unknown> {
   const csrf = readCookie("pantry_csrf");
   if (csrf === null) {
-    throw new Error(CONTROL_ERROR_TEXTS[documentLanguage()].sessionExpired);
+    throw new Error(controlErrorTexts().sessionExpired);
   }
   const {
     intentKey,
@@ -490,7 +494,7 @@ export async function controlUpload(
 ): Promise<unknown> {
   const csrf = readCookie("pantry_csrf");
   if (csrf === null) {
-    throw new Error(CONTROL_ERROR_TEXTS[documentLanguage()].sessionExpired);
+    throw new Error(controlErrorTexts().sessionExpired);
   }
   return writeThenForgetReads(() =>
     fetch(path, {

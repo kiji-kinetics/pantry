@@ -288,13 +288,14 @@ Each ceremony binds Organisation, action nonce, action digest, policy binding
 (`unversioned_default`), issue time and expiry. The union is closed. A new
 provider needs a reviewed parser and verifier.
 
-Merchant approval uses `google_oidc_step_up` (`control/routes/commerce.ts`),
-an owner or admin membership and a sign-in of at most ten minutes. The
-ceremony is consumed once. The requesting agent cannot approve. A supplier
+Merchant approval and each operation of level 4 use `webauthn_step_up` (a
+passkey) or `google_oidc_step_up` (a sign-in of at most ten minutes), from
+`foundation/control/worker/strong-sign-in.ts`, with an owner or admin
+membership. The ceremony is consumed once. The requesting agent cannot approve. A supplier
 payout approver cannot be the proposer of the destination. Rejection
 (`merchant_declined`) is a separate terminal branch.
 
-Open: `webauthn_step_up` and `seams_nep413` parse, but no route produces them.
+Open: `seams_nep413` parses, but no route produces it.
 
 ### Budgets and confused-deputy rules
 

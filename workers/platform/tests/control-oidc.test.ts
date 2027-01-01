@@ -13,11 +13,7 @@ import {
   parseApprovalEvidence,
   parseApprovalProofDigest,
 } from "@kiji-kinetics/authority/approval-authentication";
-import {
-  parseIntegrationAccountId,
-  parseSessionId,
-  parseOrganisationId,
-} from "@kiji-kinetics/kernel/ids";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import { createMigratedDatabase } from "./sqlite-d1";
 
@@ -98,6 +94,7 @@ describe("Google control OIDC", () => {
         },
         redirectPath: "/portal/organisation",
         approvalChallenge: null,
+        signedInAgain: false,
         approvalStateHash: expect.any(String),
       },
     });
@@ -191,33 +188,20 @@ describe("Google control OIDC", () => {
       error: { code: "approval_grant_expired" },
     });
 
-    const action = approvalAction();
-    expect(
-      approvalActionBindingMatches(challenge, action, challenge.actionDigest),
-    ).toBe(true);
-    const changedDigest = parseApprovalProofDigest("22".repeat(32));
-    if (changedDigest === null)
-      throw new Error("invalid changed digest fixture");
-    expect(approvalActionBindingMatches(challenge, action, changedDigest)).toBe(
-      false,
-    );
-    expect(
-      approvalActionBindingMatches(
-        challenge,
-        { ...action, organisationId: otherOrganisationId() },
-        challenge.actionDigest,
-      ),
-    ).toBe(false);
-    expect(
-      approvalActionBindingMatches(
-        challenge,
-        {
-          ...action,
-          nonce: { value: "another_action_nonce" },
-        },
-        challenge.actionDigest,
-      ),
-    ).toBe(false);
+    const action = {
+      organisationId: challenge.organisationId,
+      id: challenge.actionNonce,
+      digest: challenge.actionDigest,
+    };
+    expect(approvalActionBindingMatches(challenge, action)).toBe(true);
+    for (const changed of [
+      { digest: "22".repeat(32) },
+      { organisationId: otherOrganisationId() },
+      { id: "another_action_nonce" },
+    ])
+      expect(
+        approvalActionBindingMatches(challenge, { ...action, ...changed }),
+      ).toBe(false);
 
     expect(
       parseApprovalEvidence(
@@ -256,31 +240,6 @@ function approvalChallenge() {
     policy: { kind: "unversioned_default" as const },
     issuedAt: NOW,
     expiresAt: NOW + 600_000,
-  };
-}
-
-function approvalAction() {
-  const organisationId = parseOrganisationId("organisation_control_oidc");
-  const integrationAccountId = parseIntegrationAccountId(
-    "integration_control_oidc",
-  );
-  const sessionId = parseSessionId("session_control_oidc");
-  if (!organisationId.ok || !integrationAccountId.ok || !sessionId.ok) {
-    throw new Error("invalid approval action fixture");
-  }
-  return {
-    organisationId: organisationId.value,
-    integrationAccountId: integrationAccountId.value,
-    threadId: "case_control_oidc",
-    sessionId: sessionId.value,
-    host: "pantry.commerce",
-    verb: "commerce.order.cancel",
-    path: "/orders/order_control_oidc/cancel?expected_revision=1&reason=customer_requested&refund=none&restock=false&notify_customer=false&note=",
-    argsHash: "approval-action-args",
-    amount: null,
-    nonce: { value: "action_control_oidc" },
-    exp: NOW + 600_000,
-    resourceKey: "commerce:cancel_order:order_control_oidc",
   };
 }
 

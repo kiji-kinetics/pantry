@@ -348,9 +348,9 @@ export function awaitingAccountAuthorization(
 
 export function isMemberMutation(
   mutations: MutationLedger,
-  userId: string,
+  personId: string,
 ): boolean {
-  return mutationBlocked(mutations, { kind: "member", userId });
+  return mutationBlocked(mutations, { kind: "member", personId });
 }
 
 export function isInvitationMutation(

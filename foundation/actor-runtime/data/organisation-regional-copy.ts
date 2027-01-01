@@ -59,6 +59,8 @@ const EXCLUDED = new Set([
   "control_oidc_state",
   "control_session",
   "control_support_role",
+  "passkey_ceremony",
+  "user_passkey",
   "onboarding_support_access_audit",
   "provider_manifest",
   "slack_channel_default",

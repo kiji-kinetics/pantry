@@ -7,7 +7,6 @@ export const PAGE_CHANGES: PageChanges = {
   "reads/*": "none",
 
   "": "viewer",
-  "members/:member": "viewer",
   members: "viewer",
   "invitations/:invitation/*": "admin",
   invitations: "admin",

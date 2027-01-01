@@ -19,9 +19,17 @@ import type {
   PendingDecisionProof,
 } from "@kiji-kinetics/control/worker/decide-pending-decision";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import {
+  proveStrongSignIn,
+  type SignInSubject,
+} from "@kiji-kinetics/control/worker/strong-sign-in";
 import { personReaderKey } from "./activity";
 import { answerOperation, mayDecide, operationDecider } from "./answer";
-import { listOperationDecisions, type OperationDecision } from "./decisions";
+import {
+  listOperationDecisions,
+  readOperationDecision,
+  type OperationDecision,
+} from "./decisions";
 import {
   roleReaches,
   runOperation,
@@ -212,14 +220,26 @@ export async function decideOperation(
   const body = await readJsonRecord(proof.request);
   if (!body.ok || typeof body.value.digest !== "string")
     return controlError("operation_decision_invalid", 422);
+  const { passkey, phrase, digest } = body.value;
+  const now = Date.now();
   const answered = await answerOperation(env, {
     scope: authorized.executionScope,
     organisationId: authorized.organisationId,
     member: memberOf(authorized),
-    card: { decisionId: call.id, digest: body.value.digest },
+    card: { decisionId: call.id, digest },
     answer: call.answer,
-    factor: body.value.phrase === true ? "phrase" : "card",
-    now: Date.now(),
+    factor: phrase === true ? "phrase" : "card",
+    signIn: (card) =>
+      proveStrongSignIn({
+        request: proof.request,
+        env,
+        session: authorized.authenticated.session,
+        organisationId: authorized.organisationId,
+        subject: { id: card.decisionId, digest: card.digest },
+        passkey,
+        now,
+      }),
+    now,
   });
   switch (answered.kind) {
     case "not_found":
@@ -230,6 +250,8 @@ export async function decideOperation(
       return controlError("operation_grant_required", 403);
     case "phrase_refused":
       return controlError("operation_phrase_refused", 409);
+    case "sign_in_required":
+      return controlError("approval_step_up_required", 401);
     case "denied":
       return controlJson({ ok: true, state: "denied" });
     case "answered":
@@ -237,6 +259,25 @@ export async function decideOperation(
     default:
       return assertNever(answered);
   }
+}
+
+export async function operationSignInSubject(
+  { executionScope, organisationId, membership }: AuthorizedOrganisationRequest,
+  decisionId: string,
+  now: number,
+): Promise<SignInSubject | null> {
+  const decision = await readOperationDecision(
+    executionScope.database,
+    organisationId,
+    decisionId,
+    now,
+  );
+  return decision !== null &&
+    decision.state === "waiting" &&
+    decision.level === 4 &&
+    mayDecide(decision, membership)
+    ? { id: decisionId, digest: decision.digest, expiresAt: decision.expiresAt }
+    : null;
 }
 
 type OperationDecisionControlRoute = Readonly<{
@@ -440,6 +481,7 @@ function operationResponse<Bindings>(
             facts: answer.facts,
             level: answer.level,
             expiresAt: answer.expiresAt,
+            needsSignIn: answer.level === 4 && answer.askerPersonId !== null,
           },
           asked: spokenQuestion(operation, answer.facts),
         },

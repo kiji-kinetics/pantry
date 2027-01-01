@@ -1,5 +1,12 @@
 import React, { useEffect } from "react";
-import { ArrowUpRight, BookOpen, Languages, LogOut, Mic } from "lucide-react";
+import {
+  ArrowUpRight,
+  BookOpen,
+  Fingerprint,
+  Languages,
+  LogOut,
+  Mic,
+} from "lucide-react";
 import { workspaceNavigationIcon } from "@kiji-kinetics/ui/page-icons";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { LanguageChoice } from "@kiji-kinetics/ui/preferences/language-choice";
@@ -22,6 +29,7 @@ const MESSAGES = defineMessages({
       `${count} permission ${count === 1 ? "request" : "requests"} waiting`,
     permissionRequests: "Permission requests",
     voiceControl: "Voice control",
+    passkeys: "Passkeys",
     waiting: " waiting",
     language: "Language",
     docs: "Docs and resources",
@@ -36,6 +44,7 @@ const MESSAGES = defineMessages({
     requestsWaiting: (count) => `権限リクエスト${count}件が承認待ち`,
     permissionRequests: "権限リクエスト",
     voiceControl: "音声操作",
+    passkeys: "パスキー",
     waiting: "件が承認待ち",
     language: "言語",
     docs: "ドキュメント",
@@ -58,6 +67,7 @@ export type PortalFrameIdentity =
       readonly usageSource?: UsageSource;
       readonly logout: () => Promise<void>;
       readonly voiceControl?: { readonly open: () => void };
+      readonly passkeys?: { readonly open: () => void };
       readonly permissionRequests?: {
         readonly count: number | null;
         readonly open: () => void;
@@ -147,6 +157,19 @@ export function AccountMenu(props: {
                 >
                   <Mic size={18} aria-hidden="true" />
                   <span>{messages.voiceControl}</span>
+                </button>
+              )}
+              {props.identity.passkeys === undefined ? null : (
+                <button
+                  className="identity-menu-action"
+                  type="button"
+                  onClick={openFromMenu.bind(
+                    null,
+                    props.identity.passkeys.open,
+                  )}
+                >
+                  <Fingerprint size={18} aria-hidden="true" />
+                  <span>{messages.passkeys}</span>
                 </button>
               )}
               <a

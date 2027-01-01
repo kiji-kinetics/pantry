@@ -1,7 +1,6 @@
 const NONCE = "00000000-0000-4000-8000-00000000c0de";
 let previewState: "proposed" | "signed" | "confirmed" | "rejected" = "proposed";
 const calls: string[] = [];
-let stepUpPending = new URLSearchParams(window.location.search).get("stepup") === "1";
 Object.assign(window, { builtInCommercePreviewCalls: calls });
 
 export function commercePreviewEnabled(): boolean {
@@ -39,6 +38,10 @@ function record(): Record<string, unknown> {
 }
 
 export function previewCommerceActionResponse(url: URL, init?: RequestInit): Response | null {
+  if (url.pathname.endsWith("/strong-sign-in")) {
+    calls.push("POST sign-in");
+    return Response.json({ ok: true, passkey: null });
+  }
   const match = /\/commerce\/actions\/([^/]+)(\/(approval|execute|rejection))?$/u.exec(url.pathname);
   if (match === null || match[1] !== NONCE) return null;
   const step = match[3] ?? "read";
@@ -47,10 +50,6 @@ export function previewCommerceActionResponse(url: URL, init?: RequestInit): Res
   if (step === "read" && method === "GET") return Response.json(record());
   if (method !== "POST") return Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
   if (step === "approval") {
-    if (stepUpPending) {
-      stepUpPending = false;
-      return Response.json({ ok: false, error: "approval_step_up_required" }, { status: 409 });
-    }
     if (previewState !== "proposed" && previewState !== "signed")
       return Response.json({ ok: false, error: "commerce_action_state_invalid" }, { status: 409 });
     previewState = "signed";

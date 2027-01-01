@@ -18,9 +18,9 @@ import { fixtureDatabase } from "./organisation-database";
 import {
   addOrganisationMember,
   controlRequest,
-  memberMutation,
   type OrganisationClient,
 } from "./organisation-fixture";
+import { changeMember } from "./passkey-support";
 import {
   ORGANISATION_ID,
   installSlackActorFixture,
@@ -102,8 +102,13 @@ async function memberRemovalJourney(context: TestContext): Promise<void> {
     .toBe("ready");
   expect(model.calls()).toBe(1);
 
-  const removed = await removeMember(ownerSession, member.userId);
-  expect(removed.status, await removed.clone().text()).toBe(200);
+  const removed = await changeMember(
+    ORGANISATION_ID,
+    { session: ownerSession },
+    member,
+    "remove",
+  );
+  expect(removed.status, JSON.stringify(removed.body)).toBe(200);
 
   const refused = await send(member, conversationId, "removal_after");
   expect(refused.status).toBe(404);
@@ -180,24 +185,12 @@ async function ownerRoleJourney(context: TestContext): Promise<void> {
         .map((member) => [named.get(member.userId), member.role]),
     );
   };
-  const change = async (
+  const change = (
     manager: OrganisationClient,
     target: OrganisationClient,
-    role: string,
-  ) => {
-    const response = await memberMutation(
-      organisationId,
-      manager,
-      target,
-      "PATCH",
-      { role },
-    );
-    return { status: response.status, body: await response.json() };
-  };
-  const refusal = {
-    status: 403,
-    body: { error: "organisation_owner_required" },
-  };
+    role: "owner" | "admin" | "operator",
+  ) => changeMember(organisationId, manager, target, { role });
+  const refusal = { status: 409, body: { error: "owner_only" } };
 
   const selfPromotion = await change(admin, admin, "owner");
   expect(selfPromotion).toMatchObject(refusal);
@@ -216,17 +209,13 @@ async function ownerRoleJourney(context: TestContext): Promise<void> {
 
   const adminDemotion = await change(secondAdmin, admin, "admin");
   expect(adminDemotion).toMatchObject(refusal);
-  const adminRemoval = await memberMutation(
+  const adminRemoval = await changeMember(
     organisationId,
     secondAdmin,
     admin,
-    "DELETE",
-    {},
+    "remove",
   );
-  expect({
-    status: adminRemoval.status,
-    body: await adminRemoval.json(),
-  }).toMatchObject(refusal);
+  expect(adminRemoval).toMatchObject(refusal);
   expect((await roles()).admin).toBe("owner");
 
   const ownerDemotion = await change(owner, admin, "admin");
@@ -285,26 +274,6 @@ async function addAdmin(
   });
   if (!grant.ok) throw new Error(grant.error.code);
   return { userId, personId, session: joining.session };
-}
-
-async function removeMember(
-  owner: IssuedControlSession,
-  userId: UserId,
-): Promise<Response> {
-  const version = await fixtureDatabase()
-    .prepare(
-      "SELECT configuration_version FROM organisation_onboarding WHERE organisation_id = ?",
-    )
-    .bind(ORGANISATION_ID)
-    .first<number>("configuration_version");
-  if (version === null) throw new Error("Missing configuration version");
-  const request = headers(owner);
-  request.set("idempotency-key", `removal-${crypto.randomUUID()}`);
-  request.set("x-pantry-configuration-version", String(version));
-  return exports.default.fetch(
-    `https://localhost/v1/control/organisations/${ORGANISATION_ID}/members/${userId}`,
-    { method: "DELETE", headers: request, body: "{}" },
-  );
 }
 
 function send(

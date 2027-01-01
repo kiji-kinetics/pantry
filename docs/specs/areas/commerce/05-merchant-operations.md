@@ -693,8 +693,8 @@ Neighbours:
 - Only a test calls `submitAgentConfigurationProposal`: the agent tool makes a draft.
 - No command archives an area, a definition or an installation, changes the grants of
   an installation or adds a second area. A skill binds only to an area.
-- Of the step-up policies, only the Google step-up makes approval evidence. A
-  `webauthn_step_up` policy is always reported as not ready.
+- A passkey and a Google sign-in both make approval evidence (FND-06). The readiness
+  report still calls a `webauthn_step_up` policy not ready.
 - The commerce query routes `commerce/summary`, `products` and `orders` are not built.
 - Only the mock-shop journey `order-attention` covers the brief. No journey runs it on
   a real shop.

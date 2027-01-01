@@ -321,7 +321,8 @@ export function parseCommerceApprovalResponse(raw: unknown): void {
     raw.ok !== true ||
     raw.state !== "signed" ||
     !isRecord(raw.approval) ||
-    raw.approval.kind !== "google_oidc_step_up"
+    (raw.approval.kind !== "google_oidc_step_up" &&
+      raw.approval.kind !== "webauthn_step_up")
   ) {
     throw new Error("The server returned an invalid approval response.");
   }

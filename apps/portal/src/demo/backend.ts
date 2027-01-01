@@ -135,6 +135,8 @@ function answer(
   pathname: string,
 ): DemoAnswer {
   if (pathname === "/v1/control/session") return ok(session());
+  if (pathname === "/v1/control/passkeys" && request.method === "GET")
+    return ok({ passkeys: [], setUp: null });
   const area = /^\/v1\/control\/user\/preferences\/([^/]+)$/u.exec(
     pathname,
   )?.[1];

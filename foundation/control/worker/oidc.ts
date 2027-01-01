@@ -3,10 +3,9 @@ import {
   hashOpaqueSecret,
   type VerifiedOidcIdentity,
 } from "@kiji-kinetics/tenancy/data/control-plane";
-import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
 import {
-  parseApprovalProofDigest,
+  parseApprovalActionBinding,
   type ApprovalActionBinding,
 } from "@kiji-kinetics/authority/approval-authentication";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -31,7 +30,8 @@ type GoogleOidcAuthentication =
   | {
       readonly kind: "approval_step_up";
       readonly challenge: ApprovalActionBinding;
-    };
+    }
+  | { readonly kind: "passkey_set_up" };
 
 export type GoogleApprovalGrant = {
   readonly stateHash: string;
@@ -89,6 +89,7 @@ const OIDC_STATE_TTL_MS = 10 * 60 * 1000;
 const CLOCK_SKEW_SECONDS = 60;
 const REDIRECT_ORIGIN = "https://pantry.invalid";
 const APPROVAL_STATE_PARAM = "_pantry_approval";
+const PASSKEY_SET_UP_MARKER = "passkey";
 const APPROVAL_GRANT_VERSION = "v1";
 
 export async function beginGoogleOidc(input: {
@@ -130,7 +131,7 @@ export async function beginGoogleOidc(input: {
   url.searchParams.set("nonce", nonce);
   url.searchParams.set("code_challenge", pkceChallenge);
   url.searchParams.set("code_challenge_method", "S256");
-  if (input.authentication.kind === "approval_step_up") {
+  if (input.authentication.kind !== "sign_in") {
     url.searchParams.set("prompt", "login");
     url.searchParams.set("max_age", "0");
   } else {
@@ -171,6 +172,7 @@ export async function completeGoogleOidc(input: {
       readonly redirectPath: string;
       readonly approvalChallenge: ApprovalActionBinding | null;
       readonly approvalStateHash: string;
+      readonly signedInAgain: boolean;
     },
     GoogleOidcError
   >
@@ -243,6 +245,7 @@ export async function completeGoogleOidc(input: {
       redirectPath: stateRecord.value.redirectPath,
       approvalChallenge: stateRecord.value.approvalChallenge,
       approvalStateHash: stateHash,
+      signedInAgain: stateRecord.value.signedInAgain,
     },
   };
 }
@@ -462,6 +465,7 @@ function parseOidcState(
     readonly oidcNonceHash: string;
     readonly redirectPath: string;
     readonly approvalChallenge: ApprovalActionBinding | null;
+    readonly signedInAgain: boolean;
   },
   GoogleOidcError
 > {
@@ -493,6 +497,7 @@ function parseOidcState(
       oidcNonceHash: row.oidcNonceHash,
       redirectPath: redirect.redirectPath,
       approvalChallenge: redirect.challenge,
+      signedInAgain: redirect.signedInAgain,
     },
   };
 }
@@ -637,9 +642,11 @@ function encodeApprovalRedirectPath(
   }
   parsed.searchParams.set(
     APPROVAL_STATE_PARAM,
-    encodeBase64Url(
-      new TextEncoder().encode(JSON.stringify(authentication.challenge)),
-    ),
+    authentication.kind === "passkey_set_up"
+      ? PASSKEY_SET_UP_MARKER
+      : encodeBase64Url(
+          new TextEncoder().encode(JSON.stringify(authentication.challenge)),
+        ),
   );
   return `${parsed.pathname}${parsed.search}${parsed.hash}`;
 }
@@ -647,6 +654,7 @@ function encodeApprovalRedirectPath(
 function parseApprovalRedirectPath(path: string): {
   readonly redirectPath: string;
   readonly challenge: ApprovalActionBinding | null;
+  readonly signedInAgain: boolean;
 } | null {
   const normalized = normalizeRedirectPath(path);
   if (
@@ -665,13 +673,20 @@ function parseApprovalRedirectPath(path: string): {
   const marker = parsed.searchParams.get(APPROVAL_STATE_PARAM);
   parsed.searchParams.delete(APPROVAL_STATE_PARAM);
   const challenge =
-    marker === null ? null : parseApprovalChallengeMarker(marker);
-  if (marker !== null && challenge === null) {
+    marker === null || marker === PASSKEY_SET_UP_MARKER
+      ? null
+      : parseApprovalChallengeMarker(marker);
+  if (
+    marker !== null &&
+    marker !== PASSKEY_SET_UP_MARKER &&
+    challenge === null
+  ) {
     return null;
   }
   return {
     redirectPath: `${parsed.pathname}${parsed.search}${parsed.hash}`,
     challenge,
+    signedInAgain: marker !== null,
   };
 }
 
@@ -683,47 +698,9 @@ function parseApprovalChallengeMarker(
     return null;
   }
   try {
-    const parsed: unknown = JSON.parse(new TextDecoder().decode(decoded));
-    if (
-      !isRecord(parsed) ||
-      typeof parsed.stepUpId !== "string" ||
-      typeof parsed.organisationId !== "string" ||
-      typeof parsed.actionNonce !== "string" ||
-      typeof parsed.actionDigest !== "string" ||
-      !isRecord(parsed.policy) ||
-      parsed.policy.kind !== "unversioned_default" ||
-      typeof parsed.issuedAt !== "number" ||
-      typeof parsed.expiresAt !== "number"
-    ) {
-      return null;
-    }
-    const organisationResult = parseOrganisationId(parsed.organisationId);
-    const organisationId = organisationResult.ok
-      ? organisationResult.value
-      : null;
-    const actionDigest = parseApprovalProofDigest(parsed.actionDigest);
-    if (
-      organisationId === null ||
-      actionDigest === null ||
-      !Number.isSafeInteger(parsed.issuedAt) ||
-      !Number.isSafeInteger(parsed.expiresAt) ||
-      parsed.expiresAt <= parsed.issuedAt ||
-      parsed.stepUpId.length === 0 ||
-      parsed.stepUpId.length > 128 ||
-      parsed.actionNonce.length === 0 ||
-      parsed.actionNonce.length > 128
-    ) {
-      return null;
-    }
-    return {
-      stepUpId: parsed.stepUpId,
-      organisationId,
-      actionNonce: parsed.actionNonce,
-      actionDigest,
-      policy: { kind: "unversioned_default" },
-      issuedAt: parsed.issuedAt,
-      expiresAt: parsed.expiresAt,
-    };
+    return parseApprovalActionBinding(
+      JSON.parse(new TextDecoder().decode(decoded)),
+    );
   } catch {
     return null;
   }
@@ -757,9 +734,7 @@ function parseGoogleApprovalGrant(raw: unknown): GoogleApprovalGrant | null {
   if (!userId.ok) {
     return null;
   }
-  const challenge = parseApprovalChallengeMarker(
-    encodeBase64Url(new TextEncoder().encode(JSON.stringify(raw.challenge))),
-  );
+  const challenge = parseApprovalActionBinding(raw.challenge);
   return challenge === null
     ? null
     : {

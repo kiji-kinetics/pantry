@@ -161,13 +161,13 @@ type check refuses a page without one. Page code loads on demand.
   A timer at its end says "Time is up" and stays until a person presses Stop. The name
   of a timer is a link to the card that started it. A live region says each end to a
   screen reader. With no timer the strip has no box. The phone drawer hides it.
+- **Strong sign-in.** An approval of a commerce action and each step of level 4 (FND-12)
+  ask for the passkey of the person, in the same press. With no passkey, or after a
+  cancel, `StrongSignInDialog` offers the passkey and Google. Google opens in a window
+  from the button, and the dialog then offers to make a passkey. **Passkeys** in the
+  account menu lists, adds and removes them (FND-06).
 - **Commerce actions.** On each workspace page, a `?commerceAction=<nonce>` link opens
-  the action status. An approval can need a step-up sign-in in a popup. If the browser
-  blocks the popup, the sign-in uses the full page, and the approval resumes after the
-  return, after the linked action opens. An approval on the action status also executes
-  the action. After a full-page
-  sign-in, the place that began it executes the action: the action status or the chat
-  card.
+  the action status. An approval on the action status also executes the action.
   An answer that comes after the person opened another organisation changes nothing on
   that page: a notice says that the action waits in its own organisation.
 - **Onboarding.** When a workspace opens, the shell evaluates readiness if it needs a

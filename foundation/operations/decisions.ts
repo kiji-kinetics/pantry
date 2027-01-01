@@ -1,3 +1,4 @@
+import type { StrongSignIn } from "@kiji-kinetics/authority/approval-authentication";
 import type { ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   OPERATION_DECISION_STATES,
@@ -362,11 +363,20 @@ export async function listOperationDecisions(
   return (rows.results ?? []).map((row) => parseDecision(row, input.now));
 }
 
+export type DecisionProof =
+  | Readonly<{ kind: "card" | "phrase" }>
+  | Readonly<{ kind: "strong_sign_in"; signIn: StrongSignIn }>;
+
 type DecisionAnswer = Readonly<{
   userId: string;
-  factor: "card" | "phrase";
+  proof: DecisionProof;
   now: number;
 }>;
+
+const SIGN_IN_FACTOR = {
+  webauthn_step_up: "passkey",
+  google_oidc_step_up: "google",
+} as const satisfies Record<StrongSignIn["kind"], string>;
 
 export async function answerOperationDecision<
   Answer extends "allowed" | "denied",
@@ -374,24 +384,26 @@ export async function answerOperationDecision<
   scope: OrganisationExecutionScope,
   decision: DecisionIn<"waiting">,
   state: Answer,
-  { userId, factor, now }: DecisionAnswer,
+  { userId, proof, now }: DecisionAnswer,
 ): Promise<(DecisionStep & DecidedBy & Readonly<{ state: Answer }>) | null> {
+  const signIn = proof.kind === "strong_sign_in" ? proof.signIn : null;
   const written = await scope.database
     .prepare(
       `UPDATE operation_decision
           SET state = ?1, decided_by_user_id = ?2, decided_factor = ?3,
-              decided_at = ?4
+              decided_at = ?4, sign_in_json = ?8
         WHERE organisation_id = ?5 AND decision_id = ?6 AND digest = ?7
           AND state = 'waiting' AND expires_at > ?4`,
     )
     .bind(
       state,
       userId,
-      factor,
+      signIn === null ? proof.kind : SIGN_IN_FACTOR[signIn.kind],
       now,
       scope.organisationId,
       decision.decisionId,
       decision.digest,
+      signIn === null ? null : JSON.stringify(signIn),
     )
     .run();
   if (written.meta.changes !== 1) return null;

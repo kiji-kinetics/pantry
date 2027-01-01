@@ -609,19 +609,19 @@ export async function executeWorkspaceSettingsRoute(
 ): Promise<WorkspaceSettingsCommandResult> {
   switch (command.kind) {
     case "change_member_role":
-      await controlMutation(
-        `/v1/control/organisations/${encodeURIComponent(organisationId)}/members/${encodeURIComponent(command.userId)}`,
-        "PATCH",
-        { role: command.role },
-        configurationVersion,
+      await requestOperation(
+        organisationId,
+        "member.role_set",
+        { personId: command.personId, role: command.role },
+        crypto.randomUUID(),
       );
       return { kind: "applied" };
     case "remove_member":
-      await controlMutation(
-        `/v1/control/organisations/${encodeURIComponent(organisationId)}/members/${encodeURIComponent(command.userId)}`,
-        "DELETE",
-        {},
-        configurationVersion,
+      await requestOperation(
+        organisationId,
+        "member.remove",
+        { personId: command.personId },
+        crypto.randomUUID(),
       );
       return { kind: "applied" };
     case "revoke_invitation":

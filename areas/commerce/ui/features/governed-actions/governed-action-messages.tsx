@@ -163,10 +163,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       failed: "The change failed. Check the card for the recorded outcome.",
       notConfirmed:
         "The shop has not confirmed the change yet. Check this card again later.",
-      notApprovedAndApplied:
-        "The change could not be approved and applied. Try again.",
-      signInUnfinished:
-        "The sign-in did not finish, so nothing changed. Try again.",
       notApproved: "The change could not be approved. Try again.",
       rejected: "Change rejected. Nothing changed in the shop.",
       notRejected: "The change could not be rejected. Try again.",
@@ -413,10 +409,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       failed: "変更に失敗しました。カードで記録された結果を確認してください。",
       notConfirmed:
         "お店はまだ変更を確認していません。後でこのカードをもう一度確認してください。",
-      notApprovedAndApplied:
-        "変更を承認して適用できませんでした。もう一度お試しください。",
-      signInUnfinished:
-        "サインインが完了しなかったため、何も変更していません。もう一度お試しください。",
       notApproved: "変更を承認できませんでした。もう一度お試しください。",
       rejected: "変更を却下しました。お店では何も変わっていません。",
       notRejected: "変更を却下できませんでした。もう一度お試しください。",

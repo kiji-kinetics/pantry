@@ -11,6 +11,9 @@ const TEST = /\.test\.[a-z]+$/;
 const THE_GATE = new Set([
   "foundation/control/portal/control-client.ts",
   "foundation/control/portal/operation-client.ts",
+  "foundation/control/portal/passkeys.ts",
+  "foundation/control/portal/strong-sign-in.ts",
+  "foundation/control/worker/routes/passkeys.ts",
   "foundation/operations/page.ts",
   "foundation/operations/read-page.ts",
 ]);

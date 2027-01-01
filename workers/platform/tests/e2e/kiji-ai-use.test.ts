@@ -25,7 +25,7 @@ import {
   type Member,
 } from "./memory-support";
 import { network } from "./network";
-import { memberMutation } from "./organisation-fixture";
+import { changeMember } from "./passkey-support";
 import { ReadAgent, readOnPage } from "./read-journey-support";
 import {
   openRouterText,
@@ -106,10 +106,10 @@ it(
     expect(JSON.stringify(shop)).not.toContain(adminProject);
 
     expect(await use(mika)).toMatchObject({ of: "organisation", answers: 3 });
-    const changed = await memberMutation(organisationId, owner, mika, "PATCH", {
+    const changed = await changeMember(organisationId, owner, mika, {
       role: "operator",
     });
-    expect(changed.status, await changed.clone().text()).toBe(200);
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200);
     const own = await use(mika);
     expect(own).toMatchObject({
       of: "you",

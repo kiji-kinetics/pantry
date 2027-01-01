@@ -153,7 +153,7 @@ type OperationSpec<
   ) => OperationSubject;
   authority: Readonly<{
     capability: CapabilityKey | null;
-    role: "viewer" | "operator" | "admin";
+    role: ControlRole;
     decideRole?: "admin";
     readRole: ControlRole;
   }>;
@@ -281,6 +281,8 @@ export function defineOperation<
       humanOnly !== null)
   )
     throw new Error(`${spec.id} has a decide role that its step cannot use`);
+  if (spec.level === 4 && !["admin", "owner"].includes(spec.authority.role))
+    throw new Error(`${spec.id} needs a strong sign-in of an admin`);
   const { destination } = spec;
   if ((spec.content.reaches === "outside") !== (destination !== undefined))
     throw new Error(
@@ -393,7 +395,7 @@ export function requiredMemberGrant(
 
 export function decideRoleOf(
   operation: Pick<Operation, "authority">,
-): "viewer" | "operator" | "admin" {
+): ControlRole {
   return operation.authority.decideRole ?? operation.authority.role;
 }
 

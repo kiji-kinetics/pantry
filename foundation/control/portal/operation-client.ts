@@ -7,8 +7,13 @@ import {
   parseWords,
 } from "@kiji-kinetics/control-api/portal/operation-decisions";
 import { isRecord } from "@kiji-kinetics/std";
-import { controlMutation, controlRefusal } from "./control-client";
+import {
+  controlErrorTexts,
+  controlMutation,
+  controlRefusal,
+} from "./control-client";
 import { controlPath } from "./control-paths";
+import { confirmIdentity } from "./strong-sign-in";
 
 const openKeys = new Map<string, string>();
 
@@ -63,8 +68,48 @@ export async function requestOperationOrAsk(
   openKeys.delete(change);
   if (isRecord(answer) && isRecord(answer.outcome))
     return { kind: "done", outcome: answer.outcome };
-  if (isRecord(answer) && isRecord(answer.decision)) return { kind: "asked" };
+  if (!isRecord(answer) || !isRecord(answer.decision))
+    throw new Error("The answer of the operation is not valid.");
+  const { needsSignIn, decisionId, digest } = answer.decision;
+  if (needsSignIn !== true) return { kind: "asked" };
+  return {
+    kind: "done",
+    outcome: await signInAndAllow(organisationId, {
+      id: String(decisionId),
+      digest: String(digest),
+    }),
+  };
+}
+
+type CardId = Pick<PendingOperation, "id" | "digest">;
+
+async function signInAndAllow(
+  organisationId: string,
+  card: CardId,
+): Promise<Readonly<Record<string, unknown>>> {
+  const proof = await confirmIdentity(organisationId, card.id);
+  if (proof === null) {
+    await sendAnswer(organisationId, card, "refuse", {}).catch(() => undefined);
+    throw new Error(controlErrorTexts().signInCancelled);
+  }
+  const answer = await sendAnswer(organisationId, card, "allow", proof);
+  if (isRecord(answer) && isRecord(answer.outcome)) return answer.outcome;
   throw new Error("The answer of the operation is not valid.");
+}
+
+function sendAnswer(
+  organisationId: string,
+  card: CardId,
+  answer: "allow" | "refuse",
+  proof: Readonly<Record<string, unknown>>,
+): Promise<unknown> {
+  return controlMutation(
+    controlPath(organisationId, `operation-decisions/${card.id}/${answer}`),
+    "POST",
+    { digest: card.digest, ...proof },
+    undefined,
+    { kind: "prepared", idempotencyKey: `${card.id}:${answer}` },
+  );
 }
 
 export function operationRefusalWords(error: unknown): OperationWords | null {
@@ -79,18 +124,19 @@ export type OperationAnswerEnd = Readonly<{
 
 export async function answerOperationCard(
   organisationId: string,
-  card: Pick<PendingOperation, "id" | "digest">,
+  card: Pick<PendingOperation, "id" | "digest" | "level">,
   answer: "allow" | "refuse",
   spoken: boolean,
 ): Promise<OperationAnswerEnd> {
+  const proof =
+    answer === "allow" && card.level === 4
+      ? await confirmIdentity(organisationId, card.id)
+      : spoken
+        ? { phrase: true }
+        : {};
+  if (proof === null) throw new Error(controlErrorTexts().signInCancelled);
   try {
-    const raw = await controlMutation(
-      controlPath(organisationId, `operation-decisions/${card.id}/${answer}`),
-      "POST",
-      { digest: card.digest, ...(spoken ? { phrase: true } : {}) },
-      undefined,
-      { kind: "prepared", idempotencyKey: `${card.id}:${answer}` },
-    );
+    const raw = await sendAnswer(organisationId, card, answer, proof);
     return {
       ok: true,
       words: isRecord(raw) && isRecord(raw.said) ? parseWords(raw.said) : null,

@@ -77,7 +77,8 @@ export async function operationCardBlocks(
       ? null
       : operationDecider.use().registry.find(decision.operation);
   if (decision === null || operation === null) return null;
-  const complete = decision.facts.every((fact) => fact.written !== true);
+  const complete =
+    decision.level < 4 && decision.facts.every((fact) => fact.written !== true);
   return decisionCardBlocks(
     cardText(operation, decision, complete),
     decision.state === "waiting"

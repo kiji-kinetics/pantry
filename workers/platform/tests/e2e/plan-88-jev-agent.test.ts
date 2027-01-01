@@ -14,7 +14,7 @@ import {
   type Member,
   type MemoryFixture,
 } from "./memory-support";
-import { memberMutation } from "./organisation-fixture";
+import { changeMember } from "./passkey-support";
 import { draftAction, onlyDraft } from "./chat-journey-support";
 import {
   installScriptedModel,
@@ -96,14 +96,10 @@ it(
     const onAgain = await scriptedChat(fixture, reviewer, "SCREENON");
     const onCard = await onlyDraft(fixture, reviewer, onAgain);
     expect(onCard.summary).toBe("Turn on Screen relevance in Settings › Jev.");
-    const demoted = await memberMutation(
-      organisationId,
-      author,
-      reviewer,
-      "PATCH",
-      { role: "operator" },
-    );
-    expect(demoted.status, await demoted.clone().text()).toBe(200);
+    const demoted = await changeMember(organisationId, author, reviewer, {
+      role: "operator",
+    });
+    expect(demoted.status, JSON.stringify(demoted.body)).toBe(200);
     const refused = await draftAction(
       fixture,
       reviewer,

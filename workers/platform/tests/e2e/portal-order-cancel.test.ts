@@ -2,21 +2,18 @@ import { env, exports } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
-import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { advanceOrderQueueEntry } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
-import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   placeCafeOrder,
   publishCafeMenu,
   required,
 } from "./cafe-order-support";
-import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
 import { commerceHeaders, drainCommerceFeed } from "./commerce-support";
 import { network } from "./network";
+import { askToSignIn, passkeyOf } from "./passkey-support";
 import {
   MERCHANT,
-  OWNER,
   installEffectAuthority,
   postControl,
   providerClient,
@@ -378,34 +375,30 @@ async function proposeAndApprove(
   expect(early.status).toBe(409);
   expect((await paymentOf(orderId)).lifecycle.state).toBe("captured");
 
-  const organisation = await requireActiveOrganisationActor({
-    env,
-    organisationId: ORGANISATION_ID,
-    now: Date.now(),
-  });
-  const action = await organisation.getAction({
-    organisationId: ORGANISATION_ID,
-    nonce,
-    now: Date.now(),
-  });
-  if (!action.ok) throw new Error(action.error.code);
-  const config = googleConfig(env);
-  if (config === null) throw new Error("Missing approval configuration");
-  const grant = await completeCommerceApprovalFixture({
-    db: env.DB,
-    config,
-    action: action.value.action,
-    userId: OWNER,
-    subject: "e2e-slack-actor",
-    email: "e2e-slack-actor@example.invalid",
-    stepUpId: "order-cancel-step-up",
-  });
-  const approved = await postControl(
+  const unproven = await postControl(
     session,
     `/${nonce}/approval`,
     {},
+    "order-cancel-unproven",
+  );
+  expect(unproven.status).toBe(401);
+  expect(await unproven.json()).toMatchObject({
+    error: "approval_step_up_required",
+  });
+  expect((await paymentOf(orderId)).lifecycle.state).toBe("captured");
+
+  const asked = await askToSignIn(ORGANISATION_ID, { session }, nonce);
+  expect(asked.status, JSON.stringify(asked.body)).toBe(200);
+  expect(asked.passkey).toBeNull();
+  const passkey = await passkeyOf({ session });
+  const request = (await askToSignIn(ORGANISATION_ID, { session }, nonce))
+    .passkey;
+  if (request === null) throw new Error("No passkey request for the action");
+  const approved = await postControl(
+    session,
+    `/${nonce}/approval`,
+    { passkey: await passkey.sign(request) },
     "order-cancel-approve",
-    grant,
   );
   expect(approved.status, await approved.clone().text()).toBe(200);
   return { nonce, earlyExecute: early.status };

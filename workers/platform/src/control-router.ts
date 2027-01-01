@@ -299,6 +299,10 @@ import {
   handleSessionControlRoute,
   matchSessionControlRoute,
 } from "@kiji-kinetics/control/worker/routes/sessions";
+import {
+  handlePasskeyRoute,
+  matchPasskeyRoute,
+} from "@kiji-kinetics/control/worker/routes/passkeys";
 import { resolveControlSupportRole } from "@kiji-kinetics/control/worker/support-role";
 import {
   handleWorkspaceControlRoute,
@@ -315,6 +319,7 @@ import { OPERATION_REGISTRY } from "./operations";
 import {
   decidePendingDecisionWith,
   pendingDecisionSources,
+  signInSubjectWith,
 } from "./control/pending-decision-parts";
 import {
   handleDecisionSocketRoute,
@@ -389,7 +394,11 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamilyWith(matchSessionControlRoute, (call, route) =>
     handleSessionControlRoute(call.request, call.env, route, call.url, {
       resolveSupportRole: resolveControlSupportRole,
+      signInSubject: signInSubjectWith(call.env),
     }),
+  ),
+  controlRouteFamily(matchPasskeyRoute, (request, env, route) =>
+    handlePasskeyRoute(request, env, route, signInSubjectWith(env)),
   ),
   controlRouteFamilyWith(matchOperatorControlRoute, (call, route) =>
     handleOperatorControlRoute(call.request, call.env, route, call.url),

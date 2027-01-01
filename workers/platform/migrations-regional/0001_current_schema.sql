@@ -3193,7 +3193,7 @@ CREATE TABLE operation_decision (
   flow_json TEXT CHECK (flow_json IS NULL OR json_valid(flow_json)),
   -- Only this person decides. Null: each person with the role.
   asker_person_id TEXT,
-  role TEXT NOT NULL CHECK (role IN ('operator', 'admin')),
+  role TEXT NOT NULL CHECK (role IN ('operator', 'admin', 'owner')),
   case_id TEXT CHECK (case_id IS NULL OR length(case_id) BETWEEN 1 AND 300),
   activity_id TEXT NOT NULL,
   state TEXT NOT NULL CHECK (
@@ -3204,15 +3204,24 @@ CREATE TABLE operation_decision (
   ),
   decided_by_user_id TEXT,
   decided_factor TEXT CHECK (
-    decided_factor IS NULL OR decided_factor IN ('card', 'phrase')
+    decided_factor IS NULL
+    OR decided_factor IN ('card', 'phrase', 'passkey', 'google')
   ),
+  -- The strong sign-in of a level 4 step: who proved it, and for which card.
+  sign_in_json TEXT CHECK (sign_in_json IS NULL OR json_valid(sign_in_json)),
   created_at INTEGER NOT NULL CHECK (created_at >= 0),
   expires_at INTEGER NOT NULL CHECK (expires_at > created_at),
   decided_at INTEGER CHECK (decided_at IS NULL OR decided_at >= created_at),
   PRIMARY KEY (organisation_id, decision_id),
   CHECK ((state = 'waiting') = (decided_at IS NULL)),
   CHECK ((decided_at IS NULL) = (decided_by_user_id IS NULL)),
-  CHECK ((decided_at IS NULL) = (decided_factor IS NULL))
+  CHECK ((decided_at IS NULL) = (decided_factor IS NULL)),
+  CHECK (
+    (sign_in_json IS NOT NULL) = (ifnull(decided_factor, '') IN ('passkey', 'google'))
+  ),
+  CHECK (
+    level < 4 OR state IN ('waiting', 'denied') OR sign_in_json IS NOT NULL
+  )
 ) STRICT;
 CREATE INDEX idx_operation_decision_waiting
   ON operation_decision (organisation_id, expires_at) WHERE state = 'waiting';

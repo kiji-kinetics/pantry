@@ -26,6 +26,8 @@ const FAILED =
 const UNLINKED =
   "Only a member whose Slack account is linked to Kiji Pantry can answer this card.";
 const NOT_YOURS = "This card is for another person. Nothing changed.";
+const SIGN_IN =
+  "This step needs your passkey. Answer it on the Today page of the Portal. Nothing changed.";
 const NOT_WAITING = "This card does not wait for an answer now.";
 
 export async function decideOperationFromSlack(
@@ -67,6 +69,7 @@ async function decide(
     card: click.card,
     answer: click.answer,
     factor: "card",
+    signIn: null,
     now: Date.now(),
   });
   switch (answered.kind) {
@@ -76,6 +79,8 @@ async function decide(
       return `This step needs the ${answered.operation.authority.role} role or higher. Nothing changed.`;
     case "grant_required":
       return "You need Manage purchasing access to confirm this change. Nothing changed.";
+    case "sign_in_required":
+      return SIGN_IN;
     case "phrase_refused":
       return FAILED;
     case "denied":

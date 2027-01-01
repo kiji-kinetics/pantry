@@ -5,17 +5,10 @@ import {
   parseCommerceActionRecordResponse,
   type CommerceActionRecord,
 } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
-import { parseCommerceApprovalResponse } from "@kiji-kinetics/control-api/portal/portal-reads";
 import { ControlApiError, controlMutation, controlRead } from "@kiji-kinetics/control/portal/control-client";
-import {
-  clearPendingCommerceApproval,
-  currentPortalPath,
-  readPendingCommerceApproval,
-  writePendingCommerceApproval,
-} from "../../portal-commerce-approval";
+import { signCommerceAction } from "../../portal-commerce-approval";
 import { commerceActionStateLabel, commerceActionTitle } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
 import { commerceActionDetailSummary, renderCommerceActionChange } from "./commerce-action-status";
-import { signInForApproval } from "@kiji-kinetics/control/portal/approval-sign-in-popup";
 import { DecisionButtons } from "@kiji-kinetics/ui/index";
 import { governedActionAllow, governedActionRefusal } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/decision-labels";
 import { useLanguage } from "@kiji-kinetics/ui/language";
@@ -23,7 +16,6 @@ import { GOVERNED_ACTION_MESSAGES } from "./governed-action-messages";
 import "./chat-commerce-action-card.css";
 
 const ACTION_LINK = /[?&]commerceAction=([A-Za-z0-9_-]{1,128})/gu;
-const APPLY_AFTER_SIGN_IN_KEY = "pantry:commerce-apply-after-approval";
 
 function linkedCommerceActions(text: string): readonly string[] {
   return [...new Set([...text.matchAll(ACTION_LINK)].map((match) => match[1] ?? ""))].filter(
@@ -103,38 +95,7 @@ function ChatCommerceActionCard(props: Readonly<{
     else toast.info(text.notConfirmed);
   }, [props.organisationId, props.nonce, read, text]);
 
-  const approveThenApply = React.useCallback(async (): Promise<void> => {
-    const approval = await controlMutation(
-      actionPath(props.organisationId, props.nonce, "/approval"),
-      "POST",
-      {},
-      undefined,
-      `commerce-action-approval:${props.nonce}`,
-    );
-    parseCommerceApprovalResponse(approval);
-    await apply();
-  }, [props.organisationId, props.nonce, apply]);
-
-  React.useEffect(() => {
-    let current = true;
-    void read().then(async (action) => {
-      if (!current || action === null || !takeApplyAfterSignIn(props.nonce)) return;
-      if (action.state !== "proposed" && action.state !== "approval_requested" && action.state !== "signed") return;
-      setBusy("approve");
-      try {
-        if (action.state === "signed") await apply();
-        else await approveThenApply();
-      } catch {
-        setError(text.notApprovedAndApplied);
-        await read();
-      } finally {
-        setBusy(null);
-      }
-    });
-    return () => {
-      current = false;
-    };
-  }, [read, apply, approveThenApply, props.nonce, text]);
+  React.useEffect(() => void read(), [read]);
 
   if (state.kind === "loading") return <section className="chat-commerce-action" aria-busy="true" aria-label={text.proposedChange}>{text.loading}</section>;
   if (state.kind === "missing") return null;
@@ -152,32 +113,9 @@ function ChatCommerceActionCard(props: Readonly<{
     setBusy("approve");
     setError(null);
     try {
-      try {
-        await approveThenApply();
-      } catch (first) {
-        if (!(first instanceof ControlApiError && first.kind === "approval_step_up_required")) throw first;
-        const signIn = await signInForApproval(props.organisationId, props.nonce);
-        if (signIn === "blocked") throw first;
-        try {
-          await approveThenApply();
-        } catch (second) {
-          if (second instanceof ControlApiError && second.kind === "approval_step_up_required") {
-            setError(text.signInUnfinished);
-            await read();
-            return;
-          }
-          throw second;
-        }
-      }
+      await signCommerceAction(props.organisationId, props.nonce);
+      await apply();
     } catch (failure) {
-      if (failure instanceof ControlApiError && failure.kind === "approval_step_up_required") {
-        markApplyAfterSignIn(props.nonce);
-        const returnPath = currentPortalPath();
-        writePendingCommerceApproval({ appliedBy: "chat_card", organisationId: props.organisationId, actionNonce: props.nonce, returnPath, createdAt: Date.now() });
-        const query = new URLSearchParams({ purpose: "approval", organisation: props.organisationId, action: props.nonce, returnTo: returnPath });
-        window.location.assign(`/v1/control/auth/google/start?${query.toString()}`);
-        return;
-      }
       setError(failure instanceof Error ? failure.message : text.notApproved);
       await read();
     } finally {
@@ -196,8 +134,6 @@ function ChatCommerceActionCard(props: Readonly<{
         undefined,
         `commerce-action-rejection:${props.nonce}`,
       );
-      const pending = readPendingCommerceApproval();
-      if (pending?.actionNonce === props.nonce) clearPendingCommerceApproval(pending);
       toast.info(text.rejected);
       await read();
     } catch (failure) {
@@ -272,23 +208,5 @@ function ChatCommerceActionCard(props: Readonly<{
     } finally {
       setBusy(null);
     }
-  }
-}
-
-function markApplyAfterSignIn(nonce: string): void {
-  try {
-    sessionStorage.setItem(APPLY_AFTER_SIGN_IN_KEY, nonce);
-  } catch {
-    return;
-  }
-}
-
-function takeApplyAfterSignIn(nonce: string): boolean {
-  try {
-    if (sessionStorage.getItem(APPLY_AFTER_SIGN_IN_KEY) !== nonce) return false;
-    sessionStorage.removeItem(APPLY_AFTER_SIGN_IN_KEY);
-    return true;
-  } catch {
-    return false;
   }
 }

@@ -15,17 +15,14 @@ import { PUBLIC_ORIGIN } from "./hibernatable-socket-support";
 import { chatFixture, joinMember, type Member } from "./memory-support";
 import { network } from "./network";
 import { operate } from "./operation-support";
-import {
-  activateOrganisation,
-  lifecycleCommand,
-  memberMutation,
-} from "./organisation-fixture";
+import { activateOrganisation, lifecycleCommand } from "./organisation-fixture";
 import {
   OutsideApp,
   PersonBrowser,
   serveClientDocuments,
   WEEK,
 } from "./outside-app-support";
+import { changeMember } from "./passkey-support";
 import { readOnPage, rowsOf } from "./read-journey-support";
 import { CARD } from "./read-shops/commerce";
 import { ADDRESS, CHAT_TEXT, openMailbox, SUBJECT } from "./read-shops/inbox";
@@ -253,14 +250,10 @@ it(
     const own = await settingsOf(barista);
     expect(own.connections.map(({ app }) => app)).toEqual(["Claude"]);
 
-    const demoted = await memberMutation(
-      ORGANISATION_ID,
-      owner,
-      barista,
-      "PATCH",
-      { role: "viewer" },
-    );
-    expect(demoted.status, await demoted.clone().text()).toBe(200);
+    const demoted = await changeMember(ORGANISATION_ID, owner, barista, {
+      role: "viewer",
+    });
+    expect(demoted.status, JSON.stringify(demoted.body)).toBe(200);
     const afterRole = await claude.call("sales_read", day);
     expect(afterRole.refused).toBe(true);
     expect((await claude.tools()).map(({ name }) => name).sort()).toEqual(
@@ -300,14 +293,13 @@ it(
     const leaving = new OutsideApp("claude", address);
     await leaving.connect(new PersonBrowser(leaver.session));
     expect((await leaving.call("shop_hours_read", WEEK)).refused).toBe(false);
-    const removed = await memberMutation(
+    const removed = await changeMember(
       ORGANISATION_ID,
       owner,
       leaver,
-      "DELETE",
-      {},
+      "remove",
     );
-    expect(removed.status, await removed.clone().text()).toBe(200);
+    expect(removed.status, JSON.stringify(removed.body)).toBe(200);
     await leaving.expectEnded();
 
     expect(await loopUntilStopped(second)).toBe(429);

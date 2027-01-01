@@ -86,14 +86,15 @@ import each of its files. A module with no line for one of these has none.
 
 ## foundation/control
 
-- Folders: 5
+- Folders: 6
   - `foundation/control/portal/`
   - `foundation/control/worker/`
   - `foundation/control/worker/admission/`
   - `foundation/control/worker/card-page/`
+  - `foundation/control/worker/passkey/`
   - `foundation/control/worker/routes/`
 - Packages: `foundation/control`
-- Tables (2): `control_oidc_state`, `control_support_role`
+- Tables (4): `control_oidc_state`, `control_support_role`, `passkey_ceremony`, `user_passkey`
 
 ## foundation/operations
 
@@ -505,13 +506,14 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/organisation
 
-- Folders: 10
+- Folders: 11
   - `areas/organisation/server/actors/organisation/`
   - `areas/organisation/server/agent-tools/organisation/`
   - `areas/organisation/server/contract/`
   - `areas/organisation/server/control/`
   - `areas/organisation/server/control/routes/`
   - `areas/organisation/server/data/`
+  - `areas/organisation/server/operations/`
   - `areas/organisation/server/reads/`
   - `areas/organisation/ui/features/access/`
   - `areas/organisation/ui/features/agent-schedules/`
@@ -554,7 +556,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## surfaces/portal
 
-- Folders: 19
+- Folders: 20
   - `apps/portal/src/`
   - `apps/portal/src/demo/`
   - `apps/portal/src/demo/generate/`
@@ -571,6 +573,7 @@ import each of its files. A module with no line for one of these has none.
   - `surfaces/portal/ui/features/integrations/`
   - `surfaces/portal/ui/features/kitchen-mode/`
   - `surfaces/portal/ui/features/operation-decisions/`
+  - `surfaces/portal/ui/features/strong-sign-in/`
   - `surfaces/portal/ui/google-drive/`
   - `surfaces/portal/ui/pages/`
   - `surfaces/portal/ui/tv/`

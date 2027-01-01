@@ -2,7 +2,14 @@ import type { GoogleOidcConfig } from "./oidc";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { requirePublicOrigin } from "@kiji-kinetics/kernel/public-origin";
 
-export function googleConfig(env: Env): GoogleOidcConfig | null {
+export function googleConfig(
+  env: Pick<
+    Env,
+    | "GOOGLE_OIDC_CLIENT_ID"
+    | "GOOGLE_OIDC_CLIENT_SECRET"
+    | "PANTRY_PUBLIC_ORIGIN"
+  >,
+): GoogleOidcConfig | null {
   if (
     env.GOOGLE_OIDC_CLIENT_ID === undefined ||
     env.GOOGLE_OIDC_CLIENT_SECRET === undefined

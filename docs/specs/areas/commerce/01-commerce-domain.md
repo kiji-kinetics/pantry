@@ -383,10 +383,9 @@ activations stay until the purge of the Organisation erases them.
   spec have no sensitivity. An entity-plane value has one: `public`, `internal`,
   `confidential` or `restricted`. FND-07 owns the rules. `commerce.catalog.publish` and
   `commerce.catalog.update_description` show content outside the Organisation.
-- **Approval step-up.** An approval in the Portal needs a control session that is not
-  older than 10 minutes. It also needs a Google approval grant for the same user, the
-  same Organisation and the same action. Without them, the answer is
-  `approval_step_up_required`.
+- **Approval step-up.** An approval in the Portal needs a strong sign-in for the same
+  user, the same Organisation and the same action: a passkey, or a new Google sign-in of
+  the last 10 minutes (FND-06). Without one, the answer is `approval_step_up_required`.
 - **Money.** Seven commerce capabilities are never a standing permission: their modes
   are only approval required and disabled (`approval_required_disabled`). They are
   `commerce.offer.adjust_price`, `commerce.catalog.publish`,

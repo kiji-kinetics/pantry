@@ -26,7 +26,7 @@ import {
 } from "./memory-support";
 import { foundTools } from "./model-request-support";
 import { network } from "./network";
-import { memberMutation } from "./organisation-fixture";
+import { changeMember } from "./passkey-support";
 import { organisationDatabase } from "./organisation-database";
 import { allowAsPortal } from "./permission-request-support";
 import {
@@ -149,14 +149,10 @@ it(
     expect(script.reads[ADMIN_ASKS]).toHaveLength(1);
     expect(CHAT_TEXTS.in("ja", RESTARTED)).not.toBe(RESTARTED);
 
-    const demoted = await memberMutation(
-      organisationId,
-      owner,
-      leaver,
-      "PATCH",
-      { role: "operator" },
-    );
-    expect(demoted.status, await demoted.clone().text()).toBe(200);
+    const demoted = await changeMember(organisationId, owner, leaver, {
+      role: "operator",
+    });
+    expect(demoted.status, JSON.stringify(demoted.body)).toBe(200);
     const requestsBeforeTheEnd = script.requests[LEAVER_ASKS];
     letGo(script, LEAVER_ASKS);
     await ended(leaver, leaverChat);
@@ -168,14 +164,10 @@ it(
       status: 404,
       error: "organisation_role_insufficient",
     });
-    const restored = await memberMutation(
-      organisationId,
-      owner,
-      leaver,
-      "PATCH",
-      { role: "admin" },
-    );
-    expect(restored.status, await restored.clone().text()).toBe(200);
+    const restored = await changeMember(organisationId, owner, leaver, {
+      role: "admin",
+    });
+    expect(restored.status, JSON.stringify(restored.body)).toBe(200);
     const asAdminAgain = await chatWork(fixture, leaver, leaverChat);
     expect(asAdminAgain).toMatchObject({
       status: 200,

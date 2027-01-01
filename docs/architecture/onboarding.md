@@ -143,8 +143,8 @@ The same key and body return the stored response. The same key with another
 body returns `409 idempotency_key_conflict`. A stale version returns
 `409 configuration_version_conflict` and changes nothing.
 
-A provider-write approval needs a ten-minute step-up bound to the exact
-action (`/auth/google/start?purpose=approval`). The policy binding is
+A provider-write approval needs a strong sign-in bound to the exact action: a
+passkey, or a new Google sign-in (`/auth/google/start?purpose=approval`). The policy binding is
 `unversioned_default`. Readiness reports other selected branches in
 `approval_authentication`, but they never block activation. See
 [Security architecture: identity and approval (was Spec 8)](./security.md#identity-approval-and-authorization). OAuth callbacks use provider state

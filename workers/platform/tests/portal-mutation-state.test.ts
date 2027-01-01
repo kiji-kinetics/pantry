@@ -11,13 +11,13 @@ describe("Café scoped mutation ledger", () => {
     const commerce = add(initial, { kind: "sync_commerce" });
     const member = add(commerce, {
       kind: "member",
-      userId: "user_a91164e9-f505-553f-b3c3-5609e35ba3b1",
+      personId: "user_a91164e9-f505-553f-b3c3-5609e35ba3b1",
     });
 
     expect(member.size).toBe(2);
     expect(member.isActive({ kind: "sync_commerce" })).toBe(true);
     expect(
-      member.isActive({ kind: "member", userId: "user_a91164e9-f505-553f-b3c3-5609e35ba3b1" }),
+      member.isActive({ kind: "member", personId: "user_a91164e9-f505-553f-b3c3-5609e35ba3b1" }),
     ).toBe(true);
 
     const duplicate = member.add({ kind: "sync_commerce" });
@@ -71,7 +71,7 @@ describe("Café scoped mutation ledger", () => {
     });
     const unchanged = active.remove({
       kind: "member",
-      userId: "user_a91164e9-f505-553f-b3c3-5609e35ba3b1",
+      personId: "user_a91164e9-f505-553f-b3c3-5609e35ba3b1",
     });
     const cleared = active.remove({
       kind: "invitation",

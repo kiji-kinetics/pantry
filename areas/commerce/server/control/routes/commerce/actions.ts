@@ -18,7 +18,6 @@ import {
   requireActiveOrganisationActor,
 } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
-  approvalActionBindingMatches,
   digestApprovalAction,
   isCommerceActionNonce as isActionNonce,
   type ApprovalEvidence,
@@ -49,8 +48,7 @@ import {
   permissionRequiredResponse,
   personPermission,
 } from "@kiji-kinetics/control/worker/permission-required";
-import { consumeGoogleApprovalCeremony } from "@kiji-kinetics/control/worker/oidc";
-import { verifyApprovalStepUp } from "@kiji-kinetics/control/worker/approval-step-up";
+import { proveStrongSignIn } from "@kiji-kinetics/control/worker/strong-sign-in";
 import type { ActiveOrganisationMembership } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   type UnversionedControlMutationBoundary,
@@ -75,13 +73,7 @@ import {
   commerceProviderResourceId,
 } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
-import {
-  admitUserMutation,
-  controlMutationScope,
-  parseMutationBoundary,
-  replayControlMutation,
-  resolveMutationUser,
-} from "@kiji-kinetics/control/worker/admission/control-mutation";
+import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
@@ -525,26 +517,6 @@ function payoutProposeRefusal(): Promise<Response> {
   return Promise.resolve(controlError("commerce_action_forbidden", 403));
 }
 
-async function authorizeCommerceActionDecision(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-  actionNonceRaw: string,
-): Promise<AuthorizedOrganisationRequest | Response> {
-  if (request.method !== "POST") return controlError("method_not_allowed", 405);
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    organisationIdRaw,
-    "admin",
-    true,
-  );
-  if (!authorized.ok) return authorized.response;
-  if (!isActionNonce(actionNonceRaw))
-    return controlError("commerce_action_not_found", 404);
-  return authorized;
-}
-
 export function decideCommerceAction(
   env: Env,
   { request, organisationIdRaw }: PendingDecisionProof,
@@ -561,50 +533,26 @@ async function handleCommerceActionApproval(
   organisationIdRaw: string,
   actionNonceRaw: string,
 ): Promise<Response> {
-  const authorized = await authorizeCommerceActionDecision(
+  const opened = await openActionStep(
     request,
     env,
     organisationIdRaw,
     actionNonceRaw,
+    "approval",
   );
-  if (authorized instanceof Response) return authorized;
-  const body = await readJsonRecord(request);
-  if (!body.ok || Object.keys(body.value).length !== 0)
-    return controlError("commerce_action_approval_invalid", 422);
-  const boundary = await parseMutationBoundary(
-    request,
-    body.value,
-    "unversioned",
-  );
-  if (boundary instanceof Response) return boundary;
-  const now = Date.now();
-  const grant = await verifyApprovalStepUp({
-    request,
-    env,
-    session: authorized.authenticated.session,
-    organisationId: authorized.organisationId,
-    actionNonce: actionNonceRaw,
+  if (opened instanceof Response) return opened;
+  const {
+    authorized,
+    body,
+    boundary,
+    scope,
+    identity,
     now,
-  });
-  if (!grant.ok) return grant.error;
-  const identity = await resolveMutationUser(
-    env,
-    authorized.authenticated.session.userId,
-  );
-  if (identity instanceof Response) return identity;
-  const organisation = await requireActiveOrganisationActor({
-    env,
-    organisationId: authorized.organisationId,
-    now,
-  });
-  const existing = await readCommerceLedgerAction(organisation, {
-    organisationId: authorized.organisationId,
-    nonce: actionNonceRaw,
-    now,
-  });
-  if (!existing.ok) return existing.error;
-  const actionDigest = await digestApprovalAction(existing.value.action);
-  const payoutPath = parseCommerceActionPath(existing.value.action);
+    organisation,
+    entry,
+  } = opened;
+  const actionDigest = await digestApprovalAction(entry.action);
+  const payoutPath = parseCommerceActionPath(entry.action);
   if (
     payoutPath.ok &&
     (payoutPath.value.kind === "submit_supplier_payout" ||
@@ -632,26 +580,17 @@ async function handleCommerceActionApproval(
       return controlError("supplier_payout_approver_forbidden", 403);
     }
   }
-  if (
-    !approvalActionBindingMatches(
-      grant.value.challenge,
-      existing.value.action,
-      actionDigest,
-    )
-  ) {
-    return controlError("approval_step_up_required", 409);
-  }
-  const scope = controlMutationScope(
-    authorized,
-    `/v1/control/organisations/${authorized.organisationId}/commerce/actions/${actionNonceRaw}/approval`,
-    "commerce.action.approval",
-  );
-  const replayed = await replayControlMutation({
-    db: authorized.executionScope.database,
-    scope,
-    boundary,
+  const authentication = await proveStrongSignIn({
+    request,
+    env,
+    session: authorized.authenticated.session,
+    organisationId: authorized.organisationId,
+    subject: { id: entry.action.nonce.value, digest: actionDigest },
+    passkey: body.passkey,
+    now,
   });
-  if (replayed !== null) return replayed;
+  if (authentication === null)
+    return controlError("approval_step_up_required", 401);
   const approval: ApprovalEvidence = {
     kind: "app_user",
     principal: {
@@ -660,23 +599,9 @@ async function handleCommerceActionApproval(
       personId: authorized.membership.personId,
       role: requireApprovalControlRole(authorized.membership.role),
     },
-    authentication: {
-      kind: "google_oidc_step_up",
-      controlSessionId: authorized.authenticated.session.controlSessionId,
-      authenticatedAt: authorized.authenticated.session.createdAt,
-      challenge: grant.value.challenge,
-    },
+    authentication,
   };
-  if (
-    existing.value.state === "proposed" ||
-    existing.value.state === "approval_requested"
-  ) {
-    const consumed = await consumeGoogleApprovalCeremony({
-      db: env.DB,
-      stateHash: grant.value.stateHash,
-      challenge: grant.value.challenge,
-    });
-    if (!consumed) return controlError("approval_step_up_required", 401);
+  if (entry.state === "proposed" || entry.state === "approval_requested") {
     const actionExecution = await controlActionMutationExecution(
       env,
       authorized.organisationId,
@@ -719,8 +644,8 @@ async function handleCommerceActionApproval(
     action: commerceActionRecord(signed.value),
     state: signed.value.state,
     approval: {
-      kind: approval.authentication.kind,
-      authenticated_at: authorized.authenticated.session.createdAt,
+      kind: authentication.kind,
+      authenticated_at: authentication.authenticatedAt,
     },
     case: { caseId: signed.value.caseId, revision: resolved.value.revision },
   };
@@ -744,48 +669,20 @@ async function handleCommerceActionRejection(
   organisationIdRaw: string,
   actionNonceRaw: string,
 ): Promise<Response> {
-  const authorized = await authorizeCommerceActionDecision(
+  const opened = await openActionStep(
     request,
     env,
     organisationIdRaw,
     actionNonceRaw,
+    "rejection",
   );
-  if (authorized instanceof Response) return authorized;
-  const body = await readJsonRecord(request);
-  if (
-    !body.ok ||
-    Object.keys(body.value).length !== 1 ||
-    body.value.reason !== "merchant_declined"
-  ) {
-    return controlError("commerce_action_rejection_invalid", 422);
-  }
-  const boundary = await parseMutationBoundary(
-    request,
-    body.value,
-    "unversioned",
-  );
-  if (boundary instanceof Response) return boundary;
-  const now = Date.now();
-  const identity = await resolveMutationUser(
-    env,
-    authorized.authenticated.session.userId,
-  );
-  if (identity instanceof Response) return identity;
-  const organisation = await requireActiveOrganisationActor({
-    env,
-    organisationId: authorized.organisationId,
-    now,
-  });
-  const existing = await readCommerceLedgerAction(organisation, {
-    organisationId: authorized.organisationId,
-    nonce: actionNonceRaw,
-    now,
-  });
-  if (!existing.ok) return existing.error;
-  const actionDigest = await digestApprovalAction(existing.value.action);
+  if (opened instanceof Response) return opened;
+  const { authorized, boundary, scope, identity, now, organisation, entry } =
+    opened;
+  const actionDigest = await digestApprovalAction(entry.action);
   const rejection: MerchantActionRejectionEvidence =
-    existing.value.state === "rejected"
-      ? existing.value.rejection
+    entry.state === "rejected"
+      ? entry.rejection
       : {
           kind: "merchant_rejection",
           principal: {
@@ -809,17 +706,6 @@ async function handleCommerceActionRejection(
             },
           },
         };
-  const scope = controlMutationScope(
-    authorized,
-    `/v1/control/organisations/${authorized.organisationId}/commerce/actions/${actionNonceRaw}/rejection`,
-    "commerce.action.rejection",
-  );
-  const replayed = await replayControlMutation({
-    db: authorized.executionScope.database,
-    scope,
-    boundary,
-  });
-  if (replayed !== null) return replayed;
   const rejected = await organisation.rejectAction({
     organisationId: authorized.organisationId,
     nonce: actionNonceRaw,
@@ -888,6 +774,87 @@ async function handleCommerceActionRejection(
   return controlJson(responseBody);
 }
 
+type StepBody = Readonly<Record<string, unknown>>;
+
+const ACTION_STEPS = {
+  approval: {
+    invalid: "commerce_action_approval_invalid",
+    receiptBody: (body: StepBody) =>
+      Object.keys(body).every((key) => key === "passkey") ? {} : null,
+  },
+  rejection: {
+    invalid: "commerce_action_rejection_invalid",
+    receiptBody: (body: StepBody) =>
+      Object.keys(body).length === 1 && body.reason === "merchant_declined"
+        ? body
+        : null,
+  },
+  execute: {
+    invalid: "commerce_action_execution_invalid",
+    receiptBody: (body: StepBody) =>
+      Object.keys(body).length === 0 ? body : null,
+  },
+} as const;
+
+async function openActionStep(
+  request: Request,
+  env: Env,
+  organisationIdRaw: string,
+  nonce: string,
+  step: keyof typeof ACTION_STEPS,
+) {
+  if (request.method !== "POST") return controlError("method_not_allowed", 405);
+  const authorized = await authorizeOrganisationRequest(
+    request,
+    env,
+    organisationIdRaw,
+    "admin",
+    true,
+  );
+  if (!authorized.ok) return authorized.response;
+  if (!isActionNonce(nonce))
+    return controlError("commerce_action_not_found", 404);
+  const { invalid, receiptBody } = ACTION_STEPS[step];
+  const body = await readJsonRecord(request);
+  const receipt = body.ok ? receiptBody(body.value) : null;
+  if (!body.ok || receipt === null) return controlError(invalid, 422);
+  const { organisationId } = authorized;
+  const admitted = await admitUserMutation({
+    request,
+    env,
+    authorized,
+    body: receipt,
+    boundary: "unversioned",
+    user: "after_replay",
+    route: `/v1/control/organisations/${organisationId}/commerce/actions/${nonce}/${step}`,
+    operation: `commerce.action.${step}`,
+  });
+  if (admitted instanceof Response) return admitted;
+  const now = Date.now();
+  const organisation = await requireActiveOrganisationActor({
+    env,
+    organisationId,
+    now,
+  });
+  const entry = await readCommerceLedgerAction(organisation, {
+    organisationId,
+    nonce,
+    now,
+  });
+  if (!entry.ok) return entry.error;
+  const { boundary, scope, user: identity } = admitted;
+  return {
+    authorized,
+    body: body.value,
+    boundary,
+    scope,
+    identity,
+    now,
+    organisation,
+    entry: entry.value,
+  };
+}
+
 async function readCommerceLedgerAction(
   organisation: OrganisationActorStub,
   input: Parameters<OrganisationActorStub["getAction"]>[0],
@@ -928,52 +895,25 @@ export async function handleCommerceActionExecution(
   organisationIdRaw: string,
   actionNonceRaw: string,
 ): Promise<Response> {
-  const authorized = await authorizeCommerceActionDecision(
+  const opened = await openActionStep(
     request,
     env,
     organisationIdRaw,
     actionNonceRaw,
+    "execute",
   );
-  if (authorized instanceof Response) return authorized;
-  const body = await readJsonRecord(request);
-  if (!body.ok || Object.keys(body.value).length !== 0)
-    return controlError("commerce_action_execution_invalid", 422);
-  const admitted = await admitUserMutation({
-    request,
-    env,
-    authorized,
-    body: body.value,
-    boundary: "unversioned",
-    user: "after_replay",
-    route: `/v1/control/organisations/${authorized.organisationId}/commerce/actions/${actionNonceRaw}/execute`,
-    operation: "commerce.action.execute",
-  });
-  if (admitted instanceof Response) return admitted;
-  const { boundary, scope, user: identity } = admitted;
-  const now = Date.now();
-  const organisation = await requireActiveOrganisationActor({
-    env,
-    organisationId: authorized.organisationId,
-    now,
-  });
-  const existing = await readCommerceLedgerAction(organisation, {
-    organisationId: authorized.organisationId,
-    nonce: actionNonceRaw,
-    now,
-  });
-  if (!existing.ok) return existing.error;
-  const preflightPath = parseCommerceActionPath(existing.value.action);
+  if (opened instanceof Response) return opened;
+  const { authorized, boundary, scope, identity, now, organisation, entry } =
+    opened;
+  const preflightPath = parseCommerceActionPath(entry.action);
   if (
     preflightPath.ok &&
     (preflightPath.value.kind === "submit_supplier_payout" ||
       preflightPath.value.kind === "resume_supplier_payout_funding")
   ) {
-    if (
-      existing.value.state === "confirmed" ||
-      existing.value.state === "failed"
-    )
-      return new Response(existing.value.providerResult, {
-        status: existing.value.state === "confirmed" ? 200 : 409,
+    if (entry.state === "confirmed" || entry.state === "failed")
+      return new Response(entry.providerResult, {
+        status: entry.state === "confirmed" ? 200 : 409,
         headers: {
           "content-type": "application/json",
           "cache-control": "no-store",
@@ -996,7 +936,7 @@ export async function handleCommerceActionExecution(
       scope,
       boundary,
       organisation,
-      action: existing.value,
+      action: entry,
       actionNonce: actionNonceRaw,
       path: preflightPath.value,
       now,
@@ -1016,7 +956,7 @@ export async function handleCommerceActionExecution(
     env,
     executionScope: authorized.executionScope,
     organisation,
-    action: existing.value,
+    action: entry,
     actionNonce: actionNonceRaw,
     now,
   });

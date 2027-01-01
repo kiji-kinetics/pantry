@@ -489,10 +489,10 @@ export type WorkspaceSettingsPageActions = {
 export type WorkspaceSettingsCommand =
   | {
       readonly kind: "change_member_role";
-      readonly userId: string;
+      readonly personId: string;
       readonly role: ControlRole;
     }
-  | { readonly kind: "remove_member"; readonly userId: string }
+  | { readonly kind: "remove_member"; readonly personId: string }
   | { readonly kind: "revoke_invitation"; readonly invitationId: string }
   | {
       readonly kind: "invite_member";

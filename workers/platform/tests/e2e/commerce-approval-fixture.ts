@@ -1,5 +1,4 @@
 import type { GlobalDatabase } from "@kiji-kinetics/kernel/database-handles";
-import { encodeBase64Url } from "@kiji-kinetics/std";
 import {
   digestApprovalAction,
   type ApprovalActionBinding,
@@ -12,6 +11,7 @@ import {
 } from "@kiji-kinetics/control/worker/oidc";
 import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { type UserId } from "@kiji-kinetics/control-api/ids";
+import { googleAccount } from "./google-account-fixture";
 
 export async function completeCommerceApprovalFixture(input: {
   readonly db: GlobalDatabase;
@@ -42,47 +42,16 @@ export async function completeCommerceApprovalFixture(input: {
     authentication: { kind: "approval_step_up", challenge },
     now,
   });
-  const nonce = new URL(started.authorizationUrl).searchParams.get("nonce");
-  if (nonce === null) throw new Error("Missing OIDC nonce");
-  const pair = await crypto.subtle.generateKey(
-    {
-      name: "RSASSA-PKCS1-v1_5",
-      modulusLength: 2048,
-      publicExponent: new Uint8Array([1, 0, 1]),
-      hash: "SHA-256",
-    },
-    true,
-    ["sign", "verify"],
-  );
-  if (!("publicKey" in pair)) throw new Error("Expected RSA key pair");
-  const header = encodeJson({ alg: "RS256", kid: "pi-effect" });
-  const claims = encodeJson({
-    iss: "https://accounts.google.com",
-    aud: config.clientId,
-    sub: input.subject,
-    exp: Math.floor(now / 1000) + 600,
-    iat: Math.floor(now / 1000),
-    nonce,
-    email: input.email,
-    email_verified: true,
-    name: "E2E Slack Actor",
-  });
-  const signingInput = `${header}.${claims}`;
-  const signature = await crypto.subtle.sign(
-    "RSASSA-PKCS1-v1_5",
-    pair.privateKey,
-    new TextEncoder().encode(signingInput),
-  );
-  const token = `${signingInput}.${encodeBase64Url(new Uint8Array(signature))}`;
-  const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
-  if (jwk instanceof ArrayBuffer) throw new Error("Expected JWK export");
   const completed = await completeGoogleOidc({
     db: input.db,
     config,
     state: started.state,
     code: "pi-effect-code",
     now: Date.now(),
-    fetcher: googleResponse.bind(null, token, jwk),
+    fetcher: await googleAccount(
+      { clientId: config.clientId, subject: input.subject, email: input.email },
+      started.authorizationUrl,
+    ),
   });
   if (!completed.ok || completed.value.approvalChallenge === null)
     throw new Error("Approval OIDC fixture failed");
@@ -94,23 +63,4 @@ export async function completeCommerceApprovalFixture(input: {
     },
     config.clientSecret,
   );
-}
-
-async function googleResponse(
-  token: string,
-  key: JsonWebKey,
-  input: RequestInfo | URL,
-): Promise<Response> {
-  const url = input instanceof Request ? input.url : String(input);
-  if (url === "https://oauth2.googleapis.com/token")
-    return Response.json({ id_token: token });
-  if (url === "https://www.googleapis.com/oauth2/v3/certs")
-    return Response.json({
-      keys: [{ ...key, kid: "pi-effect", alg: "RS256", use: "sig" }],
-    });
-  throw new Error("Unexpected Google approval request");
-}
-
-function encodeJson(value: unknown): string {
-  return encodeBase64Url(new TextEncoder().encode(JSON.stringify(value)));
 }
