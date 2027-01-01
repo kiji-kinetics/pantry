@@ -2,8 +2,9 @@
 
 Status: a study, not approved. Three first parts are built: the pages and tap targets of
 phase 1, the tablet designs Journal and Slip on them, and the two catalogue reads of
-phase 2. The owner asked for the study on
-31 December 2026. The facts are from `dev` `9f1877a32`, before the two parts. A second
+phase 2. Sections "Phase 1" and "Phase 2" name what is still open in them. Phases 3 to 6
+are not started, and section 13 has the decisions that they wait for. The owner asked for
+the study on 31 December 2026. The facts are from `dev` `9f1877a32`, before the two parts. A second
 reader checked the document against the code on the same day, and its findings are in
 sections 3, 6, 7 and 12.
 The sizes of the phases are not measured: phase 1 measures them, as the pilot did for
@@ -411,6 +412,15 @@ for decision 4.
   that plays, for the phases after it.
 - Done: a journey makes a board of three pages, publishes it, and a player in a browser
   moves through the pages by taps. Sous Chef does the same in a chat journey.
+- Still open (1 January 2027):
+  - A look at Journal and Slip on a real tablet and in Safari.
+  - One chat run with a real model that makes a tablet menu.
+  - A setting for the centre of a photo. Without it, a wide photo whose product is not in
+    the middle loses a small part of the product.
+  - The start Price list cuts off its last item when each section has a note and the board
+    shows a second language. The fault report of the board names it (`text_cut_off`).
+  - A detail page for one item, as a second kind of tap target.
+  - The cost of one playing screen for 30 days. The size of the document is measured.
 
 ### Phase 2 — The catalogue
 
@@ -420,6 +430,7 @@ for decision 4.
 - Done: a journey reads the catalogue as an owner and as a viewer, and the viewer gets
   fewer entries. Each read and each operation of the registry that is not for people only
   is in the answer of the owner.
+- Still open (1 January 2027): the words for each field of a view, and a filter by area.
 
 ### Phase 3 — Data blocks
 
