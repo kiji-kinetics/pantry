@@ -387,7 +387,7 @@
   bottom: 26%;
   background: linear-gradient(#504741 0 0) center/100% 1px no-repeat;
   border-block: 1px solid #504741;
-  color: #8dc8ff;
+  --pantry-state-color: #8dc8ff;
 }
 .panel-widget[data-kind="trend"] strong {
   font-size: clamp(16px, min(15cqw, 33cqh), 32px);
