@@ -6,15 +6,29 @@ from copy import deepcopy
 from overhead import OUTPUT, STEP_HZ, program, simulate
 
 
-def rejected(path, expected):
+def rejected(path, expected, payload="exchange"):
     try:
-        simulate(path)
+        simulate(path, payload=payload)
     except RuntimeError as error:
         if expected not in str(error):
             raise
         print(error, flush=True)
         return str(error)
     raise AssertionError(f"Expected {expected}")
+
+
+def check_edge_support(path):
+    # The rack extends only 5 mm past the tray centre. The total reaction
+    # can reach the full tray weight while one side is barely supported.
+    narrow = deepcopy(path)
+    top = next(
+        part for part in narrow["stations"]["rack"]["parts"] if part["name"] == "rack"
+    )
+    left = -top["size"][0] / 2
+    right = 0.005
+    top["center"][0] = (left + right) / 2
+    top["size"][0] = right - left
+    return rejected(narrow, "tray not supported at release")
 
 
 def verify():
@@ -44,9 +58,8 @@ def verify():
     latch = rejected(miss, "missed latch_tab")
     assert "door 0.00 degrees" in latch or "door -0.00 degrees" in latch
 
-    offset = deepcopy(path)
-    offset["targets"]["Oven"][2] -= 0.002
-    tab = rejected(offset, "missed baked_tab")
+    tab = rejected(path, "missed baked_tab", "missed-pickup")
+    blind = rejected(path, "Insufficient fresh tab observations", "blocked-view")
 
     # A shelf installed above the landing surface obstructs the descending tray.
     obstruction = deepcopy(path)
@@ -67,6 +80,8 @@ def verify():
     missing = deepcopy(path)
     del missing["stations"]["rack"]
     no_rack = rejected(missing, "tray not supported at release")
+    edge = check_edge_support(path)
+    slip = rejected(path, "tray slip limit", "slipping-tray")
 
     reports = []
     for hz in (STEP_HZ, 2 * STEP_HZ):
@@ -80,6 +95,9 @@ def verify():
         print(hz, report["loader"], report["unloader"], flush=True)
     for arm in ("loader", "unloader"):
         assert (
+            abs(reports[0][arm]["peakSupportN"] - reports[1][arm]["peakSupportN"]) < 2
+        )
+        assert (
             abs(
                 reports[0][arm]["placementErrorMm"]
                 - reports[1][arm]["placementErrorMm"]
@@ -88,11 +106,34 @@ def verify():
         )
     # Change only the fresh tray's density. The other arm should see the
     # same load and the extra 750 g must end on the oven rails.
-    heavy = simulate(path, heavy_tray=True)
+    heavy = simulate(path, payload="heavy-tray")
     loaded = heavy["frames"][18 * heavy["hz"]]
     for side, kg in (("loader", 3.08), ("unloader", 2.255)):
         assert abs(loaded[side]["assistN"] - kg * 9.81) < 2
-    assert abs(heavy["frames"][-1]["loader"]["supportForceN"] - 3.08 * 9.81) < 0.5
+    assert abs(sum(heavy["frames"][-1]["loader"]["supportN"]) - 3.08 * 9.81) < 0.5
+    reduced = simulate(path, payload="low-friction")
+    slippery = reduced["frames"][18 * reduced["hz"]]["loader"]
+    assert slippery["tabDropMm"] > loaded["loader"]["tabDropMm"]
+    assert min(slippery["padForceN"]) > max(loaded["loader"]["padForceN"])
+    uneven = simulate(path, payload="off-centre")
+    left, right = uneven["frames"][-1]["loader"]["supportN"]
+    assert left > right > 0 and abs(left + right - 1.875 * 9.81) < 0.5
+    oven_runs = {}
+    for payload in ("retry-pickup", "hot-tray", "hot-offset", "uneven-heat"):
+        run = simulate(path, payload=payload)
+        unloader = run["report"]["unloader"]
+        assert unloader["placementErrorMm"] < 0.5
+        recovery = run["frames"][-1]["recovery"]
+        if payload == "hot-tray":
+            assert recovery["kind"] == "none"
+        else:
+            assert recovery["kind"] == "recovered"
+            assert 3 <= recovery["samples"] <= 5
+            assert 0 < recovery["spreadMm"] <= 0.25
+            for frame in run["frames"]:
+                if frame["recovery"]["kind"] in ("opening", "aligning"):
+                    assert frame["unloader"]["sourceForceN"] > 18
+        oven_runs[payload] = {"report": unloader, "recovery": recovery}
     output = OUTPUT.with_name("overhead-journey.json")
     output.parent.mkdir(exist_ok=True, parents=True)
     output.write_text(
@@ -104,12 +145,18 @@ def verify():
                     clearance,
                     latch,
                     tab,
+                    blind,
                     blocked,
                     weak,
                     no_rack,
+                    edge,
+                    slip,
                 ],
                 "runs": reports,
                 "heavyTray": heavy["report"],
+                "lowFriction": reduced["report"],
+                "offCentre": uneven["report"],
+                "ovenPickups": oven_runs,
             },
             indent=2,
         )

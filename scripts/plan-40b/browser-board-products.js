@@ -74,9 +74,9 @@ async (page) => {
   check("the product without a photo keeps its letter", (await panel.locator(".menu-board-product", { hasText: "Oat Latte" }).locator("span.menu-board-product-mark").textContent()) === "O");
   await capture(page, "01-products");
 
-  const frame = await page.locator(".menu-board-stage .menu-board-frame").boundingBox();
-  const viewport = await page.locator(".menu-board-viewport").boundingBox();
-  await row.dragTo(page.locator(".menu-board-viewport"), {
+  const frame = await page.locator(".pantry-canvas-stage .menu-board-frame").boundingBox();
+  const viewport = await page.locator(".pantry-canvas-viewport").boundingBox();
+  await row.dragTo(page.locator(".pantry-canvas-viewport"), {
     targetPosition: { x: frame.x + frame.width * 0.3 - viewport.x, y: frame.y + frame.height * 0.5 - viewport.y },
   });
   await until("the product shows on the board", () => products(page).count(), (count) => count === 1);

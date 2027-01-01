@@ -5,9 +5,9 @@
   overflow-y: auto;
   padding: calc(var(--float-top, 0px) + 16px) 20px 40px;
   box-sizing: border-box;
-  background-color: var(--menu-canvas-bg, var(--surface));
+  background-color: var(--canvas-bg, var(--surface));
   background-image: radial-gradient(
-    var(--menu-canvas-dot, transparent) 1px,
+    var(--canvas-dot, transparent) 1px,
     transparent 1.4px
   );
   background-size: 20px 20px;

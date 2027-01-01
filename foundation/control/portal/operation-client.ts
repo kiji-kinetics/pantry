@@ -103,12 +103,24 @@ function sendAnswer(
   answer: "allow" | "refuse",
   proof: Readonly<Record<string, unknown>>,
 ): Promise<unknown> {
+  return sendCardStep(organisationId, card.id, answer, {
+    digest: card.digest,
+    ...proof,
+  });
+}
+
+function sendCardStep(
+  organisationId: string,
+  cardId: string,
+  step: "allow" | "refuse" | "undo",
+  body: Readonly<Record<string, unknown>>,
+): Promise<unknown> {
   return controlMutation(
-    controlPath(organisationId, `operation-decisions/${card.id}/${answer}`),
+    controlPath(organisationId, `operation-decisions/${cardId}/${step}`),
     "POST",
-    { digest: card.digest, ...proof },
+    body,
     undefined,
-    { kind: "prepared", idempotencyKey: `${card.id}:${answer}` },
+    { kind: "prepared", idempotencyKey: `${cardId}:${step}` },
   );
 }
 
@@ -120,6 +132,7 @@ export function operationRefusalWords(error: unknown): OperationWords | null {
 export type OperationAnswerEnd = Readonly<{
   ok: boolean;
   words: OperationWords | null;
+  undo: boolean;
 }>;
 
 export async function answerOperationCard(
@@ -135,16 +148,28 @@ export async function answerOperationCard(
         ? { phrase: true }
         : {};
   if (proof === null) throw new Error(controlErrorTexts().signInCancelled);
+  return cardEnd(sendAnswer(organisationId, card, answer, proof));
+}
+
+export function undoOperationCard(
+  organisationId: string,
+  cardId: string,
+): Promise<OperationAnswerEnd> {
+  return cardEnd(sendCardStep(organisationId, cardId, "undo", {}));
+}
+
+async function cardEnd(sent: Promise<unknown>): Promise<OperationAnswerEnd> {
   try {
-    const raw = await sendAnswer(organisationId, card, answer, proof);
+    const raw = await sent;
     return {
       ok: true,
       words: isRecord(raw) && isRecord(raw.said) ? parseWords(raw.said) : null,
+      undo: isRecord(raw) && raw.undo === true,
     };
   } catch (error) {
     const body = controlRefusal(error)?.body;
     if (isRecord(body) && isRecord(body.words))
-      return { ok: false, words: parseWords(body.words) };
+      return { ok: false, words: parseWords(body.words), undo: false };
     throw error;
   }
 }

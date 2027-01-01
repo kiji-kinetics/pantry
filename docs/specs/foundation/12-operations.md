@@ -7,7 +7,7 @@ one passes the same gate. A **read** (level 0) gives an answer and changes nothi
 **change** (levels 1 to 4) checks the input, the role, the information flow and the
 decision of a person. It then runs and records one line of the activity. The route, the
 agent tool, the decision card, the activity line and the spoken sentence come from the one
-definition. 156 changes are operations. Each other change of Pantry still has its own
+definition. 164 changes are operations. Each other change of Pantry still has its own
 route and its own tool.
 
 ## What it does
@@ -212,7 +212,7 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 - **The names.** The ids do not hold the word "catalogue": the search would then give
   these reads for a question about the products of the shop.
 
-### The 158 changes
+### The 164 changes
 
 | Id                                    | Capability                                | Lowest role                |       Level | Undo                                  | Repeat  | The caller before                                  |
 | ------------------------------------- | ----------------------------------------- | -------------------------- | ----------: | ------------------------------------- | ------- | -------------------------------------------------- |
@@ -225,7 +225,7 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `delivery_schedule.set`               | `commerce.delivery_schedule.manage`       | Admin                      |           2 | Itself, with the schedule before      | `value` | Orders › Delivery dates (COM-04)                   |
 | `shop_location.set`                   | `commerce.shop_location.manage`           | Admin                      |           2 | Final                                 | `value` | Hours & roster (COM-04)                            |
 | `recipe.save`                         | `commerce.recipe.save`                    | Operator                   |           2 | Final                                 | `key`   | Recipes, Costs & margins                           |
-| `bake_level.set`                      | `kitchen.bake.propose`                    | Admin                      |           2 | Final                                 | `key`   | Bakes › level drawer (KIT-05)                      |
+| `bake_level.set`                      | `kitchen.bake.propose`                    | Admin                      |           2 | Itself, with the values before        | `key`   | Bakes › level drawer (KIT-05)                      |
 | `stock.receive`                       | `commerce.stock.change`                   | Operator                   |           2 | Final                                 | `key`   | Stock: Receive supplies (COM-03)                   |
 | `stock.count`                         | `commerce.stock.change`                   | Operator                   |           2 | Final                                 | `key`   | Stock: Count stock (COM-03)                        |
 | `stock.adjust`                        | `commerce.stock.change`                   | Operator                   |           2 | Final                                 | `key`   | Stock: Adjust stock (COM-03)                       |
@@ -287,6 +287,12 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `device.revoke`                       | `device.change`                           | Admin                      |           3 | Final                                 | `key`   | Devices (DEV-01)                                   |
 | `device.limits_set`                   | `device.change`                           | Operator; an admin decides |           3 | Final                                 | `key`   | Devices: Limits (DEV-01)                           |
 | `device_alert_settings.set`           | `device.change`                           | Admin                      |           2 | Final                                 | `value` | Devices: Alert times (DEV-01)                      |
+| `touchscreen.save`                    | None: `humanOnly`                         | Operator                   |           2 | Final                                 | `value` | Devices › Touchscreens (DEV-01)                    |
+| `touchscreen.pair`                    | None: `humanOnly`                         | Admin                      |           2 | Final                                 | `value` | Devices › Touchscreens (DEV-01)                    |
+| `touchscreen.publish`                 | None: `humanOnly`                         | Admin                      |           2 | Final                                 | `value` | Devices › Touchscreens (DEV-01)                    |
+| `touchscreen.remove`                  | None: `humanOnly`                         | Admin                      |           2 | Final                                 | `value` | Devices › Touchscreens (DEV-01)                    |
+| `touchscreen.rename`                  | None: `humanOnly`                         | Admin                      |           2 | Final                                 | `value` | Devices › Touchscreens (DEV-01)                    |
+| `touchscreen.identify`                | None: `humanOnly`                         | Admin                      |           2 | Final                                 | `key`   | Devices › Touchscreens (DEV-01)                    |
 | `device_camera_policy.set`            | `device.change`                           | Admin                      |           3 | Final                                 | `value` | Devices: the camera (DEV-01)                       |
 | `device_snapshot.take`                | `device.camera.capture`                   | Operator                   |           2 | Final                                 | `key`   | Devices: the camera (DEV-01)                       |
 | `counter_sale.open`                   | `commerce.counter_sale.take`              | Operator                   |           2 | Final                                 | `value` | Register: Charge, Cash (CAFE-01)                   |
@@ -776,6 +782,26 @@ the values of the record. A step of a schedule starts no turn.
   tell the person what of the task still waits for them: another card, or an order that
   they must place.
 
+**Undo.** The person who allowed a step can take it back for 10 minutes
+(`POST …/operation-decisions/:decision/undo`, `undoAllowedOperation`). The call names the
+decision alone. Pantry takes the outcome from the receipt of the allow, makes the input of
+the undo from it, and runs the undo as a press of that person. The key of the run comes
+from the decision, so a second call makes no second change.
+
+- The answer of an allow has `undo`: if this person can undo this step (`findUndo`). It is
+  false when the step has no undo, when the undo is the step itself, when the person may
+  not decide the undo, when the undo needs a higher level than the step, and when the
+  undo is a level 4 step, because that step needs its own sign-in. So the undo
+  of `device.pause`, which starts a machine, is not one tap.
+- One rule says if a step has an undo, for a page and for an agent (`undoStepOf`). A final
+  operation has none. A step that changed nothing (`changed: false`) has none, so nobody
+  takes back the change of another person. An operation can also say that one change has
+  none: its `undo.input` gives null, as for the first counter level of a product.
+- The chat that asked gets one more turn: the change happened, and the same person took it
+  back. It waits for a turn that runs. A Slack thread gets no such turn, because it keeps
+  one turn for each card.
+- The state of the decision stays `done`. The undo is a line of its own in the activity.
+
 ### Spoken commands
 
 - The sentences are a part of the operation (`spoken.forms`), in English and Japanese.
@@ -918,16 +944,17 @@ The routes are under `/v1/control/organisations/:id`:
 | `POST /spoken-operations`                    | Operator, then the role of the step    | `{ text }`: a spoken command. `heard: false` when no operation has the words |
 | `POST /operation-decisions/:decision/allow`  | Who decides, by the level and the role | `{ digest }`, and `phrase: true` after a spoken phrase. Run the frozen input |
 | `POST /operation-decisions/:decision/refuse` | The same                               | End the question. Nothing changes                                            |
+| `POST /operation-decisions/:decision/undo`   | Who allowed it and may undo it         | Run the undo of the step, for 10 minutes after the allow. Else 409           |
 | `GET /decisions/socket`                      | Viewer, from the Portal origin         | The signal socket of a page that shows what waits. It sends no decision      |
 
-| Status | Error codes                                                                                                                                                                 |
-| -----: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-|    404 | `operation_not_found`, `operation_decision_not_found`. A role that is too low for a route gets `organisation_role_insufficient` (FND-06)                                    |
-|    403 | `operation_forbidden`                                                                                                                                                       |
-|    409 | `idempotency_key_conflict`, `operation_decision_not_waiting`, `operation_values_changed`, `operation_phrase_refused`, `operation_asker_role_lost`, `operation_flow_refused` |
-|    422 | `idempotency_key_invalid`, `operation_input_invalid`, `operation_decision_invalid`                                                                                          |
-|    500 | `operation_outcome_unknown`. It is not 503, because a page reads 503 as "nothing changed"                                                                                   |
-|    503 | `operation_unavailable`: nothing changed                                                                                                                                    |
+| Status | Error codes                                                                                                                                                                                         |
+| -----: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|    404 | `operation_not_found`, `operation_decision_not_found`. A role that is too low for a route gets `organisation_role_insufficient` (FND-06)                                                            |
+|    403 | `operation_forbidden`                                                                                                                                                                               |
+|    409 | `idempotency_key_conflict`, `operation_decision_not_waiting`, `operation_undo_ended`, `operation_values_changed`, `operation_phrase_refused`, `operation_asker_role_lost`, `operation_flow_refused` |
+|    422 | `idempotency_key_invalid`, `operation_input_invalid`, `operation_decision_invalid`                                                                                                                  |
+|    500 | `operation_outcome_unknown`. It is not 503, because a page reads 503 as "nothing changed"                                                                                                           |
+|    503 | `operation_unavailable`: nothing changed                                                                                                                                                            |
 
 A refusal of the area has its own code and its own words in both languages.
 
@@ -950,15 +977,15 @@ The reads:
 
 The changes:
 
-| Module                     | Files                                                                                                                                                              |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `foundation/operations`    | `operation.ts`, `registry.ts`, `gate.ts`, `decisions.ts`, `answer.ts`, `activity.ts`, `activity-events.ts`, `page-changes.ts`, `page.ts` (the routes), `spoken.ts` |
-| `foundation/agent-tools`   | `operations/operations.ts` (the tool of an operation), `activity/activity.ts`, `activity/event-watch.ts`                                                           |
-| `foundation/tool-handlers` | `agent-tools/operations.ts` (the gate for a turn), `operation-flow.ts` (the exit check), `operation-outcome.ts` (the follow-up turn), `event-watches.ts`           |
-| `foundation/control`       | `portal/operation-client.ts` (the page)                                                                                                                            |
-| Areas                      | `areas/<area>/server/operations/`, and `areas/<area>/server/reads/activity-events.ts` (what happened there)                                                        |
-| Surfaces                   | `surfaces/portal/ui/features/operation-decisions/`, `surfaces/slack/server/operation-card.ts` and `operation-decision.ts`, `surfaces/voice/server/confirmation.ts` |
-| `workers/platform`         | `src/operations.ts` (the list), `src/control/operation-decider.ts` (the wiring), `src/approval-follow-up.ts` (the turn of a wake)                                  |
+| Module                     | Files                                                                                                                                                                         |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `foundation/operations`    | `operation.ts`, `registry.ts`, `gate.ts`, `decisions.ts`, `answer.ts`, `undo.ts`, `activity.ts`, `activity-events.ts`, `page-changes.ts`, `page.ts` (the routes), `spoken.ts` |
+| `foundation/agent-tools`   | `operations/operations.ts` (the tool of an operation), `activity/activity.ts`, `activity/event-watch.ts`                                                                      |
+| `foundation/tool-handlers` | `agent-tools/operations.ts` (the gate for a turn), `operation-flow.ts` (the exit check), `operation-outcome.ts` (the follow-up turn), `event-watches.ts`                      |
+| `foundation/control`       | `portal/operation-client.ts` (the page)                                                                                                                                       |
+| Areas                      | `areas/<area>/server/operations/`, and `areas/<area>/server/reads/activity-events.ts` (what happened there)                                                                   |
+| Surfaces                   | `surfaces/portal/ui/features/operation-decisions/`, `surfaces/slack/server/operation-card.ts` and `operation-decision.ts`, `surfaces/voice/server/confirmation.ts`            |
+| `workers/platform`         | `src/operations.ts` (the list), `src/control/operation-decider.ts` (the wiring), `src/approval-follow-up.ts` (the turn of a wake)                                             |
 
 ## Rules and limits
 

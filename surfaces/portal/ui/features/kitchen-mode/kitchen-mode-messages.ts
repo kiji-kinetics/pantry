@@ -31,6 +31,11 @@ export const KITCHEN_MODE_MESSAGES = defineMessages({
     done: "Done",
     approvedBy: (name: string, time: string) =>
       `${name} approved it at ${time}.`,
+    undo: "Undo",
+    undone: "Undone",
+    undoneBy: (name: string, time: string) =>
+      `${name} took it back at ${time}.`,
+    notUndone: "It is not undone. Try again.",
     next: "Next decision",
     backToShop: "Back to the shop",
     signedIn: (name: string) => `Signed in: ${name}`,
@@ -71,6 +76,10 @@ export const KITCHEN_MODE_MESSAGES = defineMessages({
     ownDevice: "ご自身の端末で回答してください。",
     done: "完了",
     approvedBy: (name, time) => `${name} さんが ${time} に承認しました。`,
+    undo: "元に戻す",
+    undone: "元に戻しました",
+    undoneBy: (name, time) => `${name} さんが ${time} に元に戻しました。`,
+    notUndone: "元に戻せませんでした。もう一度お試しください。",
     next: "次の判断へ",
     backToShop: "店の状況に戻る",
     signedIn: (name) => `ログイン中: ${name}`,

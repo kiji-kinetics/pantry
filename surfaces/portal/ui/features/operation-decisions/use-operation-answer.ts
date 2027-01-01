@@ -23,6 +23,7 @@ export type OperationAnswerEnd = Readonly<{
   decision: "allow" | "refuse";
   said: OperationWords | null;
   failure: string | null;
+  undo: boolean;
 }>;
 
 type OperationAnswer = Readonly<{
@@ -55,6 +56,7 @@ export function useOperationAnswer(
     setProblem(null);
     let failure: string | null = null;
     let words: OperationWords | null = null;
+    let undo = false;
     try {
       const end = await answerOperationCard(
         organisationId,
@@ -62,7 +64,7 @@ export function useOperationAnswer(
         decision,
         spoken,
       );
-      if (end.ok) words = end.words;
+      if (end.ok) ({ words, undo } = end);
       else failure = end.words?.[language] ?? text.notSent;
     } catch (error) {
       failure =
@@ -72,7 +74,9 @@ export function useOperationAnswer(
     }
     setSaid(words);
     setProblem(failure);
-    await onAnswered({ decision, said: words, failure }).catch(() => undefined);
+    await onAnswered({ decision, said: words, failure, undo }).catch(
+      () => undefined,
+    );
     setBusy(false);
     return failure ?? (words === null ? null : { said: words.en });
   }

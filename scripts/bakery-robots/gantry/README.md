@@ -85,18 +85,46 @@ Choose **Oven exchange** and select **Run exchange**. The Portal runs the Rust e
 The worker loads the pinned overhead model and FR10 collision meshes on demand. No Python process, saved replay or robot connection is needed.
 Select **Heavy fresh tray** to add 750 g to the tray and scale its inertia with its mass.
 The complete fresh load changes from 2.33 kg to 3.08 kg. The baked load stays at 2.255 kg.
-The four fault scenarios show a missed latch, a failed tray pickup, a wrist collision and a missing cooling rack.
+Two more cases use the same 3.08 kg tray. **Heavy tray · reduced friction** halves the tab friction coefficient from 0.60 to 0.30.
+**Heavy tray · severe slip** lowers it to 0.05. The gripper stops as the tab slides down between the pads.
+These are simulated friction values. The latch and the baked tray retain their usual contact properties.
+Select **Off-centre load** to leave the right tin empty. The fresh tray, two pies and three tins weigh 1.875 kg.
+The missing 455 g pie moves the mass centre 29 mm to the left. The empty tin remains free to move.
+Its mass and inertia use an estimated 25 g metal disk and wall of uniform thickness. The engine disables the pastry collision shape.
+**Retry pickup** places the baked tray 2 mm too deep. **Tray 6 mm too deep** exceeds the correction limit and stops the exchange.
+**Hot baked tray** starts at 180 °C. **Hot tray · misaligned** adds a 0.8 mm lateral offset and a 1.5 mm depth error.
+**Uneven heat · misaligned tray** uses the same offsets. Select **Heat map** to see the three temperatures on the baked tray.
+**Retry pickup · blocked camera** hides the tab after a miss. The jaws stay open and the tray stays on the oven rails.
+The other fault scenarios show a missed latch, a wrist collision, a low rack and a missing rack.
+With **Cooling rack 1 mm too low**, the tray touches the rack while the gripper still carries part of its weight.
 **Follow** tracks the latch and trays from their measured poses. The camera changes with replay time, including when you seek.
 Select **Loader** or **Unloader** for a close view from beside that gripper.
 **Gap** measures the distance between the two contact faces, including the displacement of the spring-backed inserts.
 **Compression** shows the travel of each insert. **Squeeze** shows the net reaction along each jaw axis.
+**Pad flex** shows the mean downward movement of both inserts relative to the jaws.
+**Tab drop** measures how far the tab sits below the midpoint of the two pad faces along the pad axis.
+It excludes the motion of the inserts in their springs. A negative value means the tab is above the midpoint.
+**Tray bow** shows how far the deck centre moves from the line between its two ends, measured normal to the centre panel.
+On narrow screens, select **Grip details** to see these readings.
 **Lift** shows the upward force that both pads apply to the tray. A negative value means the pads press down.
+**Sensor** shows the simulated lift reading during a tray grasp. It reads zero outside the grasp.
 The contact calculation resolves the normal and friction forces in world coordinates before it adds them.
 **Assist** shows the equivalent upward force that the controller requests through the joint drives.
+**Roll** shows the torque from pad contacts about the tray’s front-to-back axis, in newton-metres.
+The controller resolves each force at its contact point. The sum includes friction and forces on the tab lips.
+At rest, the missing pie 120 mm from the centre changes the required roll torque by about 0.54 N·m.
+**L/R** shows the upward reaction under each half of the tray, viewed from the tab.
+**Peak support** reports the highest combined force on the oven rails and on the rack, in that order.
+Each peak uses all 4,000 solver steps per second. The 100 Hz display can miss a short impulse.
 The latch can load the pads without adding tray weight.
-**Oven rails** and **Rack** show the upward normal force at each destination. They exclude contacts at the source.
+Each bar shows the share of upward force from the original surface, the pads and the destination, in that order.
+Surface readings include only upward normal forces. The bar excludes downward pressure and controller assistance.
+After the calculation finishes, select **Pickup** or **Set-down** on either arm.
+The close view pauses at the sample where the pads and surface share the load most equally. Select **Play** to continue at quarter speed.
+After a successful retry, **Review retry** replays the missed grip, wrist correction and second grip at quarter speed.
 Drag to orbit or scroll to zoom. Select **Follow** to resume tracking or **Overview** to see both arms.
-The fault cases and browsers with reduced motion start in **Overview**.
+The slip case follows the loader. Other faults and browsers with reduced motion start in **Overview**.
+If the exchange stops after motion starts, select **Review last second** to replay the final second at quarter speed.
 Use **¼×** to inspect a pickup or release at quarter speed. This changes playback only. Closing the viewer stops the calculation.
 
 In the Portal the cable carriers roll with the measured carriages. Their links keep a fixed pitch around each return bend.
@@ -134,28 +162,78 @@ The unloading arm mounts at a half turn to keep its base joint in range.
 [The motion program](exchange.mjs) supplies joint and carriage targets at 500 Hz.
 [The native controller](../../../crates/bakery-native/src/native/overhead.rs) advances both arms, both trays, six tins and the door in [one MuJoCo model](overhead_cell.py).
 The arms move separate loads. They share the Reflex velocity limits, 6 ms filter and measured motion checks.
-Each arm filters its measured vertical load with a 40 ms time constant. The upper limit is 125% of its tray weight.
+The lift sensor samples at 500 Hz. It has a 10 ms delay and bounded noise with a standard deviation of 1.2 N.
+These estimates follow the Reflex force sensor preset. The simulated bias changes by +0.01 N/s on the loader and −0.01 N/s on the unloader.
+Each arm uses a separate seeded noise sequence. It filters the delayed lift reading with a 40 ms time constant.
+The upper limit is 125% of its tray weight.
 The controller applies that force at the current combined mass centre of the tray and all three tins.
 This converts the lever arm into a wrist moment. No timed payload ramp or attachment constraint carries the tray.
-When the destination bears at least 75% of the weight and tilt is below 0.1°, the arm can relieve residual pressure.
+When the destination bears at least 88% of the weight and tilt is below 0.04°, the arm can relieve residual pressure.
 This adjustment integrates the difference between the support force and the weight while both pads remain loaded.
-The simulation uses the exact model masses and contact data. It does not model sensor noise or identify an unknown load.
+The controller knows the model masses. The release and collision checks use solved contacts independently of sensor noise.
+
+The tray has a 110 mm centre section and two 95 mm end sections. Two damped joints approximate bending of the folded sheet.
+Each joint has an estimated stiffness of 1,200 N·m/rad and damping of 1.4 N·m·s/rad.
+The tab moves with the front section. The model distributes the sheet mass by volume and includes all three sections in the wrist load.
+The Portal and Blender replay the joint angles at actual scale. This approximation does not model local dents or torsion of the sheet.
+The prep table, oven rails and rack use a 3 ms contact response with an initial MuJoCo impedance of 0.90.
+This reduces the sensitivity of the peak load to small changes in the order of edge contacts. The tins retain their own 1.5 ms response.
 
 During free travel, adjacent wrist and rail movements overlap around selected waypoints.
 The third number at each of these waypoints gives the blend time on each side in seconds.
 The arms still stop to close the jaws, seat the tray and release it.
 
+#### Unloader correction at the oven
+
+If the jaws close on the edges of the pocket, the gap can exceed the expected 43–45 mm range even with force on both pads.
+The unloader can retry once when the gap is at least 45 mm. It reserves 0.15 mm of the 3 mm correction limit for measurement error.
+The oven rails must carry the stationary tray for 40 ms before the jaws reopen. Both sides must keep contact throughout the retry.
+The unloader allows 350 ms to reopen. It measures the tab centre relative to the pad faces before and after opening.
+The simulated wrist camera samples the horizontal offset at 50 Hz with a 40 ms delay.
+Each axis has up to 0.08 mm of repeatable noise. The camera rounds each reading to the nearest 0.05 mm.
+During reopening, the camera needs 75 mm of clearance. In the blocked case it gets no new readings after the miss.
+The arm averages three to five readings from the latest 100 ms of available data. It stops if fewer than three remain.
+It also stops if the diagonal of the rectangle enclosing those readings exceeds 0.25 mm. The replay calls this distance the spread.
+These are simulated sensor settings. The model uses geometry to generate readings and does not process camera images.
+The controller adjusts the rail and wrist over 350 ms and closes the jaws over 500 ms. It verifies the grip before lift.
+The correction blends out after the vertical lift. The unloader uses 1.2 seconds of its final idle time.
+The loader continues on its own path. Both arms and all collision checks share the same clock throughout.
+The retry applies only to the initial oven pickup. It cannot override the slip, collision or release stops.
+
+#### Hot tray geometry
+
+The uniform model expands the tray from 20 to 180 °C. The uneven model holds the front at 120 °C, centre at 160 °C and rear at 180 °C.
+The [ASM aluminium data hosted by NIST](https://materialsdata.nist.gov/bitstream/handle/11115/179/Properties%20of%20Wrought%20Aluminum.pdf?isAllowed=y&sequence=3) lists 24.5 µm/(m·K) for alloy 6063 over 20–200 °C.
+This alloy is a proxy. At a uniform 180 °C the scale factor of 1.00392 increases the 400 × 300 mm deck to 401.57 × 301.18 mm.
+The model scales the contact surfaces, tab and bend locations before MuJoCo computes inertia.
+The sheet density changes to preserve mass. The pies and tins remain separate bodies.
+The controller accounts for the tab shift at both stations. Each section expands from its joint. The cooler front expands less than the rear.
+The Portal scales only the baked tray. The heat map uses false colours to show the fixed temperatures.
+The model does not simulate cooling, thermal warping or changes in material stiffness with temperature.
+
 The two carriages translate independently. Each FR10 has six driven joints with the model's inertias, collision hulls and effort caps.
 The jaws grip the tabs by contact. Each jaw uses a MuJoCo force actuator limited to ±100 N.
 Each 160 g finger has a 120 g jaw and a 40 g moving insert. The model assumes a 350 kN/m spring,
-190 N·s/m of damping and 0.7 mm of travel. The contact geometry moves with the insert.
+190 N·s/m of damping and 0.7 mm of travel along the jaw axis.
+Vertical flex has a separate 30 kN/m spring, 65 N·s/m of damping and ±1.5 mm of travel.
+Both motions move the same contact face in MuJoCo and the replay.
 Each finger slows near the 44 mm tab. When both inserts register at least 5 N, the 80 ms squeeze ramp starts.
 Both pads must sustain at least 40 N for 40 ms before the arm can lift or turn the latch.
-The loader takes up the weight over the first 14 mm of lift.
-Both arms slow again for the last 1.5 mm of descent, then hold position for 160 ms before release.
-The controller reduces squeeze only if the destination bears at least 60% of the weight.
-Before release, all destination supports must stay in contact for 40 ms and carry at least 75% of the weight in total.
-During this period the tilt must stay below 0.1° and the vertical speed below 5 mm/s.
+The tray grip starts at 72 N per pad. The controller samples tab displacement with the same 10 ms delay as the lift sensor.
+The controller projects the last 10 ms of downward travel over the 30 ms sensor and motor response interval.
+As the largest projected drop grows from 0.10 to 0.35 mm, the squeeze command rises linearly from 72 to 95 N per pad.
+The controller retains the extra squeeze until the tray has support. The latch uses a separate 95 N grip.
+The centred pad has 0.75 mm of vertical clearance in the pocket. A measured drop of 0.65 mm stops the simulation.
+Only measured displacement can trigger this stop. The margin is provisional and does not establish a hardware safety limit.
+Both arms load the pads slowly over the first 2 mm of lift.
+The arms slow before the far edge touches down. The final wrist target leaves 0.2 mm for the pads to recover.
+Each half of the tray must transfer at least 10% of its weight to the destination.
+Together the two halves must transfer within 10% of the tray weight.
+The magnitude of the vertical pad force must stay below 10% of that weight.
+Tilt must stay below 0.1° and vertical speed below 5 mm/s.
+After 40 ms of stable support the controller reduces the current squeeze command to 12 N over 90 ms.
+If support changes outside those limits, the controller restores the grip command and restarts the check.
+The jaws can open only after the full 130 ms check.
 If the check fails, the simulation stops with the gripper closed. These thresholds are simulation assumptions.
 The estimated first-order motor response reaches 63% of a force change in 20 ms.
 The model uses 1,250 N·s/m of jaw damping. These values need measurement on the gripper.
@@ -175,16 +253,32 @@ The tray must stay supported after release for the last 0.25 seconds. Tin moveme
 Rust returns 100 measured samples each second. The Portal streams those samples directly. Blender reads the exported recording.
 The overlay shows the current tilt and load transfer of each tray. Blender checks the export against measured positions at eight points in the cycle.
 
-[The native and browser check](../../production-simulation/verify-overhead-journey.mjs) compares interrupted runs, nominal and heavy exchanges, and six faults.
-The faults cover overlapping carriages, wrist contact, a 10 mm gap between carriages, a missed latch, a 2 mm pickup error and a missing rack.
+[The native and browser check](../../production-simulation/verify-overhead-journey.mjs) covers interrupted runs, eight successful exchanges and nine faults.
+It checks that the pad torque during carry agrees with the difference in rail reactions after release for the off-centre load.
+The faults cover overlapping carriages, wrist contact, a 10 mm gap between carriages, a missed latch, a 6 mm pickup error, a blocked camera, excessive slip, a low rack and a missing rack.
+The check compares the raw force peaks from both engines for each successful exchange. The allowed difference is less than 2 N per destination.
 The [independent reference](verify_overhead.py) runs the sibling Reflex controller at 4 and 8 kHz.
-It also tests a shelf 60 mm above the landing surface and a jaw command delayed by 130 ms.
+It also tests a shelf 60 mm above the landing surface, a jaw command delayed by 130 ms and a rack that ends 5 mm beyond the tray centre.
 To repeat it, run `PYTHONPATH=../kiji-reflex/src scripts/bakery-robots/.venv/bin/python scripts/bakery-robots/gantry/verify_overhead.py` from the repository root.
 A failed check stops the simulation. It does not attempt automatic recovery.
 
 Servo gains, friction, spring preload, rail mass and drive limits are estimates. The collision checks cover the modeled workcell.
-The surrounding shops, people, thermal effects and latch locking mechanism remain outside this study.
+The surrounding shops, people, heat transfer and latch locking mechanism remain outside this study.
 The native fork-clamp cell and the fixed-arm rim-gripper model use different equipment.
+
+### Compare bench measurements with the model
+
+Run `python scripts/bakery-robots/gantry/fit_grip.py measurements.csv` on a recording. Use one header per file, with the columns in the order shown.
+
+| CSV header                    | Measurement                                                                  | Result                                                 |
+| ----------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `force_n,deflection_mm`       | Settled force and deflection for one pad, along one axis                     | Spring stiffness in N/m                                |
+| `moment_nm,bend_mrad`         | Settled moment and change in angle across one tray section joint             | Bending stiffness in N·m/rad                           |
+| `time_s,reference_n,sensor_n` | Synchronized reference and sensor forces with several load changes and holds | Delay, gain, bias, linear drift and residual RMS noise |
+
+Use at least three loads for a stiffness fit. The offset and root mean square (RMS) error use the displacement column's units.
+Use uniform timestamps at 50 Hz or faster for the sensor fit. The delay resolution is one sample. Use a long recording to assess slow drift.
+The fitter reports estimates only. Check the fit on a separate recording before changing the model. A simulated trace cannot calibrate physical hardware.
 
 ## Watch the two-arm shelf handoff
 

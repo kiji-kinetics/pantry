@@ -64,12 +64,16 @@ function record(scene, objects) {
     for (const joint of arm.joints) channels.push([joint, "quaternion", []]);
     for (const { jaw, pad } of arm.fingers) {
       channels.push([jaw, "position", []]);
+      channels.push([pad, "position", []]);
       channels.push([pad, "scale", []]);
     }
   }
-  for (const item of [...scene.fresh, ...scene.baked]) {
-    channels.push([item, "position", []]);
-    channels.push([item, "quaternion", []]);
+  for (const tray of [scene.fresh, scene.baked]) {
+    for (const item of tray.bodies) {
+      channels.push([item, "position", []]);
+      channels.push([item, "quaternion", []]);
+    }
+    for (const end of tray.ends) channels.push([end, "quaternion", []]);
   }
   const { door, handle, swivel } = scene.latch;
   for (const part of [door, handle, swivel])

@@ -16,7 +16,7 @@ const MESSAGES = defineMessages({
     equipment: "2 FR10 arms · MuJoCo 4.0",
     millimetres: "mm",
     intro:
-      "Two FR10 arms share a rail and exchange three-pie trays at one oven. Run the 39.5-second cycle in this browser.",
+      "Two FR10 arms share a rail and exchange pie trays at one oven. Run the 39.5-second cycle in this browser.",
     case: "Simulation",
     run: "Run exchange",
     close: "Close",
@@ -29,8 +29,17 @@ const MESSAGES = defineMessages({
     scenarios: {
       exchange: "Oven exchange",
       "heavy-tray": "Heavy fresh tray · 3.08 kg",
-      "missed-pickup": "Tray 2 mm too deep",
+      "low-friction": "Heavy tray · reduced friction",
+      "slipping-tray": "Heavy tray · severe slip",
+      "off-centre": "Off-centre load · empty right tin",
+      "retry-pickup": "Retry pickup · 2 mm too deep",
+      "hot-tray": "Hot baked tray · 180 °C",
+      "hot-offset": "Hot tray · misaligned",
+      "uneven-heat": "Uneven heat · misaligned tray",
+      "blocked-view": "Retry pickup · blocked camera",
+      "missed-pickup": "Tray 6 mm too deep",
       "missed-latch": "Missed door latch",
+      "low-rack": "Cooling rack 1 mm too low",
       "missing-rack": "Missing cooling rack",
       "wrist-conflict": "Wrist collision",
     },
@@ -57,10 +66,49 @@ const MESSAGES = defineMessages({
     unsupported:
       "The destination cannot support the tray. The jaws stayed closed.",
     weakGrip: "The pads did not establish a stable grip.",
+    slip: "The tray tab slipped past the 0.65 mm limit. The jaws stayed closed.",
+    reviewStop: "Review last second",
+    reviewRetry: "Review retry",
+    cameraLost: "The wrist camera lost sight of the tab. The jaws stayed open.",
+    cameraUncertain: "The tab position estimates disagree. The arm stopped.",
+    samples: "samples",
+    spread: "spread",
+    heatMap: "Heat map",
+    heatLabel: "Baked tray · front to rear",
+    opening: "Missed grip · Opening jaws",
+    aligning: "Aligning with tab",
+    regripping: "Closing jaws again",
+    recovered: "Grip confirmed on retry",
+    unsupportedRetry: "Cannot retry without open jaws and stable rail support.",
+    hotDimensions: "Baked tray at 180 °C · 401.57 × 301.18 mm",
+    correction: "Wrist correction",
+    peak: "Peak support",
+    peakHint: "Highest force on the oven rails and rack, sampled at 4 kHz",
     gap: "Gap",
+    details: "Grip details",
     pads: "Squeeze",
     padHint: "Force along each jaw’s closing axis",
     travel: "Compression",
+    flex: "Pad flex",
+    flexHint: "Mean downward displacement of the two pad faces",
+    bow: "Tray bow",
+    bowHint:
+      "Distance from the tray centre to the line between its front and rear edges",
+    drop: "Tab drop",
+    dropHint: "Downward movement of the tray tab relative to the pad faces",
+    sensor: "Sensor",
+    sensorHint:
+      "Simulated lift signal with 10 ms delay, noise and drift. The arm filters this signal for assistance.",
+    prep: "Prep",
+    share: "Share of upward force at the tray",
+    roll: "Roll",
+    rollHint:
+      "Torque from the pads about the tray’s front-to-back axis. Positive means more lift on the left.",
+    sides: "L/R",
+    sidesHint:
+      "Upward force on the left and right halves, viewed from the tray tab",
+    pickup: "Pickup",
+    landing: "Set-down",
     lift: "Lift",
     liftHint: "Vertical force from both pads on the tray",
     assist: "Assist",
@@ -78,7 +126,7 @@ const MESSAGES = defineMessages({
     equipment: "FR10 2台 · MuJoCo 4.0",
     millimetres: "mm",
     intro:
-      "1本のレールを共有するFR10がパイ3個ずつの天板を入れ替えます。39.5秒の動作をこのブラウザーで計算します。",
+      "1本のレールを共有するFR10がパイの天板を入れ替えます。39.5秒の動作をこのブラウザーで計算します。",
     case: "シミュレーション",
     run: "入れ替えを実行",
     close: "閉じる",
@@ -91,8 +139,17 @@ const MESSAGES = defineMessages({
     scenarios: {
       exchange: "天板の入れ替え",
       "heavy-tray": "重い天板（焼成前 3.08 kg）",
-      "missed-pickup": "天板が奥に2 mmずれた場合",
+      "low-friction": "重い天板（摩擦低下）",
+      "slipping-tray": "重い天板（大きな滑り）",
+      "off-centre": "偏荷重（右の型が空）",
+      "retry-pickup": "再把持（天板が奥に2 mmずれた場合）",
+      "hot-tray": "焼成後の天板（180 °C）",
+      "hot-offset": "高温の天板（位置ずれ）",
+      "uneven-heat": "温度差のある天板（位置ずれ）",
+      "blocked-view": "再把持（カメラの視界不良）",
+      "missed-pickup": "天板が奥に6 mmずれた場合",
       "missed-latch": "取っ手の把持失敗",
+      "low-rack": "冷却ラックが1 mm低い場合",
       "missing-rack": "冷却ラックなし",
       "wrist-conflict": "手首の衝突",
     },
@@ -119,10 +176,49 @@ const MESSAGES = defineMessages({
     unsupported:
       "天板を支える面がないため、グリッパーを閉じたまま停止しました。",
     weakGrip: "両側の把持力が安定しませんでした。",
+    slip: "天板のタブの滑りが上限の0.65 mmに達したため、グリッパーを閉じたまま停止しました。",
+    reviewStop: "停止前の1秒を再生",
+    reviewRetry: "再把持を再生",
+    cameraLost:
+      "手首カメラがタブを見失ったため、グリッパーを開いたまま停止しました。",
+    cameraUncertain: "タブの位置の推定値が一致しないため停止しました。",
+    samples: "回の観測",
+    spread: "ばらつき",
+    heatMap: "温度分布",
+    heatLabel: "焼成後の天板・手前から奥",
+    opening: "把持失敗・グリッパーを開いています",
+    aligning: "タブに位置合わせ中",
+    regripping: "グリッパーを再び閉じています",
+    recovered: "再把持を確認",
+    unsupportedRetry:
+      "グリッパーの開きとレールの支持が確保できず、再把持を中止しました。",
+    hotDimensions: "焼成後の天板 180 °C · 401.57 × 301.18 mm",
+    correction: "手首位置の補正",
+    peak: "最大支持力",
+    peakHint: "4 kHzで計算した炉内レールとラックの最大支持力",
     gap: "開き幅",
+    details: "把持の詳細",
     pads: "把持力",
     padHint: "左右のパッドが閉じる方向の力",
     travel: "圧縮量",
+    flex: "たわみ",
+    flexHint: "左右のパッド表面の下向き変位の平均",
+    bow: "天板の反り",
+    bowHint: "天板の前端と後端を結ぶ直線から中央までの距離",
+    drop: "タブのずれ",
+    dropHint: "パッドの接触面に対するタブの下向きの移動量",
+    sensor: "センサー",
+    sensorHint:
+      "遅延10 ms、ノイズ、ドリフトを含む持ち上げ力の推定値。平滑化して荷重補償に使います。",
+    prep: "作業台",
+    share: "天板を支える上向きの力の分担",
+    roll: "ロール",
+    rollHint:
+      "天板の前後軸に対するパッドのトルク。左を持ち上げる向きが正です。",
+    sides: "左/右",
+    sidesHint: "天板のタブ側から見た左右の支持力",
+    pickup: "持ち上げ",
+    landing: "載せ降ろし",
     lift: "持ち上げ力",
     liftHint: "両パッドが天板に加える鉛直方向の力",
     assist: "荷重補償",
@@ -143,6 +239,8 @@ type State = {
   time: number;
   playing: boolean;
   slow: boolean;
+  details: boolean;
+  heatMap: boolean;
   view: Camera | null;
 };
 const views: readonly Camera[] = [
@@ -158,8 +256,17 @@ const views: readonly Camera[] = [
 const scenarios: readonly Scenario[] = [
   "exchange",
   "heavy-tray",
+  "low-friction",
+  "slipping-tray",
+  "off-centre",
+  "retry-pickup",
+  "hot-tray",
+  "hot-offset",
+  "uneven-heat",
+  "blocked-view",
   "missed-latch",
   "missed-pickup",
+  "low-rack",
   "missing-rack",
   "wrist-conflict",
 ];
@@ -210,10 +317,19 @@ function explanation(text: Text, reason: string) {
       return text.wristContact;
     case "Missed tray tab":
       return text.missedTray;
+    case "Insufficient fresh tab observations":
+      return text.cameraLost;
+    case "Inconsistent tab observations":
+      return text.cameraUncertain;
+    case "Retry needs open jaws and a supported tray":
+    case "Lost rail support during retry":
+      return text.unsupportedRetry;
     case "Tray not supported at release":
       return text.unsupported;
     case "Grip force not established":
       return text.weakGrip;
+    case "Tray slip limit":
+      return text.slip;
     case "Missed latch tab":
       return text.missedLatch;
     default:
@@ -250,63 +366,164 @@ function result(text: Text, status: Status): string {
   }
 }
 
+type Arm = "loader" | "unloader";
+type Transfer = "pickup" | "landing";
+
+function recoveryLabel(text: Text, recovery: Frame["recovery"]) {
+  const kind = recovery.kind;
+  switch (kind) {
+    case "none":
+      return null;
+    case "opening":
+      return text.opening;
+    case "aligning":
+    case "regripping":
+    case "recovered":
+      return [
+        text[kind],
+        `${text.correction} ${Math.hypot(...recovery.shiftMm).toFixed(2)} ${text.millimetres}`,
+        `${recovery.samples} ${text.samples} · ${text.spread} ${recovery.spreadMm.toFixed(2)} ${text.millimetres}`,
+      ].join(" · ");
+    default:
+      return assertNever(kind);
+  }
+}
+
+function openingFrame(frame: Frame) {
+  return frame.recovery.kind === "opening";
+}
+
+function supportForce(arm: Frame[Arm]) {
+  const [left, right] = arm.supportN;
+  return left + right;
+}
+
 function ArmReadings({
   frame,
   side,
   text,
+  inspect,
 }: {
   frame: Frame;
-  side: "loader" | "unloader";
+  side: Arm;
   text: Text;
+  inspect: ((side: Arm, transfer: Transfer) => void) | null;
 }) {
   const arm = frame[side];
   const [left, right] = arm.compression;
   const gap = 76 - 1000 * (arm.jaws[0] + arm.jaws[1] - left - right);
+  const flex = (-1000 * (arm.shear[0] + arm.shear[1])) / 2;
+  const [front, rear] = arm.bend;
+  const bow = (95 / 2) * Math.abs(Math.sin(front) - Math.sin(rear));
+  const source = side === "loader" ? text.prep : text.shelf;
   const destination = side === "loader" ? text.shelf : text.rack;
   return (
     <div className="overhead-arm">
-      <strong>{text.cameras[side]}</strong>
-      <span>
-        {text.gap}{" "}
-        <b>
-          {gap.toFixed(1)} {text.millimetres}
-        </b>
-      </span>
-      <span title={text.padHint}>
-        {text.pads}{" "}
-        <b>
-          {arm.padForceN[0].toFixed(0)} / {arm.padForceN[1].toFixed(0)}{" "}
-          {text.newtons}
-        </b>
-      </span>
-      <span>
-        {text.travel}{" "}
-        <b>
-          {(1000 * Math.max(0, left)).toFixed(2)} /{" "}
-          {(1000 * Math.max(0, right)).toFixed(2)} {text.millimetres}
-        </b>
-      </span>
-      <span>
-        {text.tilt} <b>{arm.tilt.toFixed(2)}°</b>
-      </span>
-      <span title={text.liftHint}>
-        {text.lift}{" "}
-        <b>
-          {(Math.round(arm.liftN * 10) / 10).toFixed(1)} {text.newtons}
-        </b>
-      </span>
-      <span title={text.assistHint}>
-        {text.assist}{" "}
-        <b>
-          {arm.assistN.toFixed(1)} {text.newtons}
-        </b>
-      </span>
-      <span>
-        {destination}{" "}
-        <b>
-          {arm.supportForceN.toFixed(1)} {text.newtons}
-        </b>
-      </span>
+      <div className="overhead-inspect">
+        <strong>{text.cameras[side]}</strong>
+        <span title={text.rollHint}>
+          {text.roll}{" "}
+          <b>{(Math.round(arm.rollTorqueNm * 100) / 100).toFixed(2)} N·m</b>
+        </span>
+        <button
+          type="button"
+          disabled={!inspect}
+          onClick={inspect?.bind(null, side, "pickup")}
+          aria-label={text.cameras[side] + " · " + text.pickup}
+        >
+          {text.pickup}
+        </button>
+        <button
+          type="button"
+          disabled={!inspect}
+          onClick={inspect?.bind(null, side, "landing")}
+          aria-label={text.cameras[side] + " · " + text.landing}
+        >
+          {text.landing}
+        </button>
+      </div>
+      <div className="overhead-pad">
+        <span>
+          {text.gap}{" "}
+          <b>
+            {gap.toFixed(1)} {text.millimetres}
+          </b>
+        </span>
+        <span title={text.padHint}>
+          {text.pads}{" "}
+          <b>
+            {arm.padForceN[0].toFixed(0)} / {arm.padForceN[1].toFixed(0)}{" "}
+            {text.newtons}
+          </b>
+        </span>
+        <span>
+          {text.travel}{" "}
+          <b>
+            {(1000 * Math.max(0, left)).toFixed(2)} /{" "}
+            {(1000 * Math.max(0, right)).toFixed(2)} {text.millimetres}
+          </b>
+        </span>
+        <span>
+          {text.tilt} <b>{arm.tilt.toFixed(2)}°</b>
+        </span>
+        <span title={text.flexHint}>
+          {text.flex}{" "}
+          <b>
+            {(Math.round(flex * 100) / 100).toFixed(2)} {text.millimetres}
+          </b>
+        </span>
+        <span title={text.assistHint}>
+          {text.assist}{" "}
+          <b>
+            {arm.assistN.toFixed(1)} {text.newtons}
+          </b>
+        </span>
+        <span title={text.bowHint}>
+          {text.bow}{" "}
+          <b>
+            {bow.toFixed(2)} {text.millimetres}
+          </b>
+        </span>
+        <span title={text.dropHint}>
+          {text.drop}{" "}
+          <b>
+            {(Math.round(arm.tabDropMm * 100) / 100).toFixed(2)}{" "}
+            {text.millimetres}
+          </b>
+        </span>
+        <span title={text.sensorHint}>
+          {text.sensor}{" "}
+          <b>
+            {arm.sensedLiftN.toFixed(1)} {text.newtons}
+          </b>
+        </span>
+      </div>
+      <div className="overhead-share" title={text.share} aria-hidden="true">
+        <i style={{ flexGrow: arm.sourceForceN }} />
+        <i style={{ flexGrow: Math.max(0, arm.liftN) }} />
+        <i style={{ flexGrow: supportForce(arm) }} />
+      </div>
+      <div className="overhead-forces">
+        <span>
+          {source}{" "}
+          <b>
+            {arm.sourceForceN.toFixed(1)} {text.newtons}
+          </b>
+        </span>
+        <span title={text.liftHint}>
+          {text.lift}{" "}
+          <b>
+            {(Math.round(arm.liftN * 10) / 10).toFixed(1)} {text.newtons}
+          </b>
+        </span>
+        <span title={text.sidesHint}>
+          {destination} {text.sides}{" "}
+          <b>
+            {arm.supportN[0].toFixed(1)} / {arm.supportN[1].toFixed(1)}{" "}
+            {text.newtons}
+          </b>
+        </span>
+      </div>
     </div>
   );
 }
@@ -317,9 +534,19 @@ class Viewer extends React.Component<Props, State> {
     time: 0,
     playing: true,
     slow: false,
+    details: false,
+    heatMap: false,
     view:
       (this.props.scenario === "exchange" ||
-        this.props.scenario === "heavy-tray") &&
+        this.props.scenario === "heavy-tray" ||
+        this.props.scenario === "low-friction" ||
+        this.props.scenario === "slipping-tray" ||
+        this.props.scenario === "retry-pickup" ||
+        this.props.scenario === "hot-tray" ||
+        this.props.scenario === "hot-offset" ||
+        this.props.scenario === "uneven-heat" ||
+        this.props.scenario === "blocked-view" ||
+        this.props.scenario === "off-centre") &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches
         ? "follow"
         : "overview",
@@ -440,6 +667,35 @@ class Viewer extends React.Component<Props, State> {
   private toggleSpeed = () => {
     this.setState({ slow: !this.state.slow });
   };
+  private reviewFrom(time: number) {
+    this.pause();
+    this.display(Math.max(0, time));
+    this.setState({ slow: true }, this.toggle);
+  }
+  private reviewStop = () => {
+    this.reviewFrom(this.end() - 1);
+  };
+  private reviewRetry = () => {
+    const first = this.frames.findIndex(openingFrame);
+    if (first < 0) return;
+    this.camera("unloader");
+    this.reviewFrom(first / 100 - 0.25);
+  };
+  private toggleDetails = () => {
+    this.setState({ details: !this.state.details }, this.refit);
+  };
+  private toggleHeatMap = () => {
+    const heatMap = !this.state.heatMap;
+    this.scene?.setHeatMap(heatMap);
+    this.setState({ heatMap });
+  };
+
+  private zoneLabel = (zone: OverheadScene["heatZones"][number]) => (
+    <span key={zone.celsius}>
+      <i style={{ backgroundColor: zone.color }} />
+      {zone.celsius} °C
+    </span>
+  );
   private seek = (event: React.ChangeEvent<HTMLInputElement>) => {
     this.pause();
     this.display(event.currentTarget.valueAsNumber);
@@ -456,6 +712,26 @@ class Viewer extends React.Component<Props, State> {
     this.scene?.setCameraPreset(view);
     this.setState({ view });
   };
+  private inspect = (side: Arm, transfer: Transfer) => {
+    let difference = Infinity;
+    let sample = 0;
+    for (const [index, frame] of this.frames.entries()) {
+      const arm = frame[side];
+      const surface =
+        transfer === "pickup" ? arm.sourceForceN : supportForce(arm);
+      if (arm.liftN < 2 || surface < 2) continue;
+      const delta = Math.abs(arm.liftN - surface);
+      if (delta < difference) {
+        difference = delta;
+        sample = index;
+      }
+    }
+    if (!Number.isFinite(difference)) return;
+    this.pause();
+    this.display(sample / 100);
+    this.camera(side);
+    this.setState({ slow: true });
+  };
   private viewButton = (view: Camera) => (
     <button
       type="button"
@@ -471,6 +747,11 @@ class Viewer extends React.Component<Props, State> {
     const { time, status, playing } = this.state;
     const frame = this.frames[Math.round(time * 100)];
     const report = status.kind === "completed" ? status.report : null;
+    const retry =
+      frame && status.kind !== "stopped" && recoveryLabel(text, frame.recovery);
+    const canReview =
+      report && this.frames.at(-1)?.recovery.kind === "recovered";
+    const inspect = status.kind === "completed" ? this.inspect : null;
     const active = status.kind === "running" || status.kind === "starting";
     const ended = time >= this.end() && !active;
     const { label, Icon } = transportAction(text, playing, ended);
@@ -483,7 +764,11 @@ class Viewer extends React.Component<Props, State> {
       >
         <header>
           <div>
-            <small>{text.equipment}</small>
+            <small>
+              {scenario === "hot-tray" || scenario === "hot-offset"
+                ? text.hotDimensions
+                : text.equipment}
+            </small>
             <h2>{text.scenarios[scenario]}</h2>
           </div>
           {frame && <nav>{views.map(this.viewButton)}</nav>}
@@ -496,12 +781,31 @@ class Viewer extends React.Component<Props, State> {
             <X size={19} />
           </button>
         </header>
-        <div
-          className="overhead-stage"
-          ref={this.container}
-          onPointerDownCapture={this.freeCamera}
-          onWheelCapture={this.freeCamera}
-        />
+        <div className="overhead-stage">
+          <div
+            className="overhead-canvas"
+            ref={this.container}
+            onPointerDownCapture={this.freeCamera}
+            onWheelCapture={this.freeCamera}
+          />
+          {scenario === "uneven-heat" && frame && (
+            <div className="overhead-heat">
+              <button
+                type="button"
+                onClick={this.toggleHeatMap}
+                aria-pressed={this.state.heatMap}
+              >
+                {text.heatMap}
+              </button>
+              {this.state.heatMap && this.scene && (
+                <div className="overhead-zones">
+                  <strong>{text.heatLabel}</strong>
+                  {this.scene.heatZones.map(this.zoneLabel)}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
         <footer>
           <div
             className="overhead-result"
@@ -510,6 +814,29 @@ class Viewer extends React.Component<Props, State> {
           >
             {result(text, status)}
           </div>
+          {(retry || canReview) && (
+            <div className="overhead-retry">
+              {retry && <span>{retry}</span>}
+              {canReview && (
+                <button
+                  type="button"
+                  className="overhead-review"
+                  onClick={this.reviewRetry}
+                >
+                  <RotateCcw size={14} /> {text.reviewRetry}
+                </button>
+              )}
+            </div>
+          )}
+          {status.kind === "stopped" && this.end() > 0 && (
+            <button
+              type="button"
+              className="overhead-review"
+              onClick={this.reviewStop}
+            >
+              <RotateCcw size={14} /> {text.reviewStop}
+            </button>
+          )}
           {active && (
             <progress
               max={1}
@@ -518,7 +845,18 @@ class Viewer extends React.Component<Props, State> {
             />
           )}
           {frame && (
-            <div className="overhead-readings">
+            <div
+              className="overhead-readings"
+              data-expanded={this.state.details}
+            >
+              <button
+                type="button"
+                className="overhead-details"
+                aria-expanded={this.state.details}
+                onClick={this.toggleDetails}
+              >
+                {this.state.details ? "−" : "+"} {text.details}
+              </button>
               <span>
                 {text.door}{" "}
                 <b>{Math.abs((frame.oven[0] * 180) / Math.PI).toFixed(1)}°</b>
@@ -539,11 +877,28 @@ class Viewer extends React.Component<Props, State> {
                       {text.millimetres}
                     </b>
                   </span>
+                  <span title={text.peakHint}>
+                    {text.peak}{" "}
+                    <b>
+                      {report.loader.peakSupportN.toFixed(1)} /{" "}
+                      {report.unloader.peakSupportN.toFixed(1)} {text.newtons}
+                    </b>
+                  </span>
                 </>
               )}
               <div className="overhead-grips">
-                <ArmReadings frame={frame} side="loader" text={text} />
-                <ArmReadings frame={frame} side="unloader" text={text} />
+                <ArmReadings
+                  frame={frame}
+                  side="loader"
+                  text={text}
+                  inspect={inspect}
+                />
+                <ArmReadings
+                  frame={frame}
+                  side="unloader"
+                  text={text}
+                  inspect={inspect}
+                />
               </div>
             </div>
           )}

@@ -256,6 +256,7 @@ export function parseMenuScreenPairing(
 
 export function parseMenuScreenPairingState(
   value: unknown,
+  purpose: "menu" | "panel",
 ): MenuScreenPairingState | null {
   if (!isRecord(value)) return null;
   if (value.state === "waiting")
@@ -264,7 +265,7 @@ export function parseMenuScreenPairingState(
       ? { state: "waiting", expiresAt: value.expiresAt }
       : null;
   if (value.state === "paired")
-    return hasExactKeys(value, ["state", "token"]) && isScreenToken(value.token)
+    return hasExactKeys(value, ["state", "token"]) && isScreenToken(value.token, purpose)
       ? { state: "paired", token: value.token }
       : null;
   return null;
@@ -713,9 +714,10 @@ function isSecret(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_-]{32,128}$/u.test(value);
 }
 
-function isScreenToken(value: unknown): value is string {
+function isScreenToken(value: unknown, purpose: "menu" | "panel"): value is string {
   return (
-    typeof value === "string" && value.length <= 512 && /^scr1\./u.test(value)
+    typeof value === "string" && value.length <= 512 &&
+    value.startsWith(purpose === "menu" ? "scr1." : "pnl1.")
   );
 }
 

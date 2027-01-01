@@ -25,6 +25,7 @@ import { network } from "./network";
 import {
   activityCounts,
   allowWaitingOperation,
+  undoOperation,
   waitingOperations,
 } from "./operation-support";
 
@@ -116,7 +117,12 @@ async function bakeLevelJourney(): Promise<void> {
   const set = await setLevel(organisationId, owner.session, levelChange(whole));
   expect(set.status, JSON.stringify(set.body)).toBe(200);
   expect(set.body).toMatchObject({
-    outcome: { baseLevelPieces: LEVEL, revision: 1, changed: true },
+    outcome: {
+      baseLevelPieces: LEVEL,
+      revision: 1,
+      changed: true,
+      replaced: null,
+    },
     said: { en: `The counter level is ${String(LEVEL)} pieces now.` },
   });
   const first = await level();
@@ -133,7 +139,7 @@ async function bakeLevelJourney(): Promise<void> {
     expectedRevision: 1,
   });
   expect(again.body).toMatchObject({
-    outcome: { revision: 1, changed: false },
+    outcome: { revision: 1, changed: false, replaced: null },
   });
 
   const refusals = {
@@ -203,6 +209,7 @@ async function bakeLevelJourney(): Promise<void> {
   expect(lowered.status, JSON.stringify(lowered.body)).toBe(200);
   expect(lowered.body).toMatchObject({
     outcome: { baseLevelPieces: 36, revision: 2, changed: true },
+    undo: true,
   });
   expect(await level()).toMatchObject({
     levelPieces: 36,
@@ -214,6 +221,32 @@ async function bakeLevelJourney(): Promise<void> {
     revision: 2,
   });
   expect(await level()).toMatchObject({ counterPieces: 6, toBakePieces: 36 });
+  if (card === undefined) throw new Error("The level had no card");
+  const putBack = await undoOperation(fixture, admin, card);
+  expect(putBack.status, JSON.stringify(putBack.body)).toBe(200);
+  expect(putBack.body).toMatchObject({
+    ok: true,
+    said: { en: `The counter level is ${String(LEVEL)} pieces now.` },
+  });
+  expect(await undoOperation(fixture, admin, card)).toEqual(putBack);
+  const restored = await level();
+  expect(restored).toMatchObject({
+    levelPieces: LEVEL,
+    piecesPerGroup: TRAY,
+    workflowId: null,
+    kitchenLocation: null,
+    decideByMinute: -480,
+    limitPieces: 60,
+    revision: 3,
+    counterPieces: 6,
+    toBakePieces: 48,
+  });
+  const lowerAgain = await setLevel(
+    organisationId,
+    admin.session,
+    piecesAlone(inventoryItemId, 36),
+  );
+  expect(lowerAgain.body).toMatchObject({ outcome: { revision: 4 } });
 
   scripts.NOLIMIT = {
     tool: "bake_level_set",
@@ -229,15 +262,44 @@ async function bakeLevelJourney(): Promise<void> {
     before: { en: "60 pieces" },
     after: null,
   });
-  expect((await allowWaitingOperation(fixture, admin, unlimited)).status).toBe(
-    200,
-  );
+  const noLimit = await allowWaitingOperation(fixture, admin, unlimited);
+  expect(noLimit.status).toBe(200);
+  expect(noLimit.body).toMatchObject({
+    undo: true,
+    outcome: {
+      revision: 5,
+      replaced: {
+        levelPieces: 36,
+        piecesPerGroup: TRAY,
+        baker: null,
+        decideByMinute: -480,
+        limitPieces: 60,
+      },
+    },
+  });
   expect(await level()).toMatchObject({
     levelPieces: 36,
     decideByMinute: -480,
     limitPieces: null,
-    revision: 3,
+    revision: 5,
   });
+  const byOwner = await setLevel(
+    organisationId,
+    owner.session,
+    piecesAlone(inventoryItemId, 24),
+  );
+  expect(byOwner.body).toMatchObject({ outcome: { revision: 6 } });
+  const kept = await level();
+  if (limitCard === undefined) throw new Error("The limit had no card");
+  const tooLate = await undoOperation(fixture, admin, limitCard);
+  expect(tooLate).toMatchObject({
+    status: 409,
+    body: {
+      error: "bake_level_stale",
+      words: { en: expect.stringMatching(/Someone changed this level/u) },
+    },
+  });
+  expect(await level()).toEqual(kept);
 
   scripts.NEWLEVEL = {
     tool: "bake_level_set",
@@ -258,8 +320,8 @@ async function bakeLevelJourney(): Promise<void> {
   };
   expect(lines).toEqual({
     page: [
-      { operation: OPERATION, status: "done", n: 2 },
-      { operation: OPERATION, status: "failed", n: 5 },
+      { operation: OPERATION, status: "done", n: 5 },
+      { operation: OPERATION, status: "failed", n: 6 },
     ],
     agent: [
       { operation: OPERATION, status: "done", n: 2 },
@@ -271,6 +333,8 @@ async function bakeLevelJourney(): Promise<void> {
     levels: {
       page: first,
       afterTheAgentLowered: lowered.body,
+      afterUndo: { answer: putBack.body, level: restored },
+      undoAfterALaterChange: tooLate.body,
       onTheBakesPage: await level(),
     },
     refusals: {

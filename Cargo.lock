@@ -1181,9 +1181,13 @@ name = "shop-gateway"
 version = "0.1.0"
 dependencies = [
  "cobot-protocol",
+ "httparse",
  "iot-sensors",
+ "rustls",
  "serde",
  "serde_json",
+ "sha2",
+ "subtle",
  "tungstenite",
  "ureq",
 ]

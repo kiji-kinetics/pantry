@@ -1,0 +1,117 @@
+{
+  "panelId": "panel_0123456789abcdeffedcba98",
+  "name": "Pastry bench",
+  "revision": 1,
+  "widgets": [
+    {
+      "id": "item0",
+      "content": {
+        "kind": "reading",
+        "binding": {
+          "kind": "measure",
+          "deviceId": "bench",
+          "name": "temperature",
+          "unit": "°C"
+        }
+      },
+      "rect": {
+        "x": 16,
+        "y": 56,
+        "width": 264,
+        "height": 136
+      },
+      "label": "Room"
+    },
+    {
+      "id": "item1",
+      "content": {
+        "kind": "reading",
+        "binding": {
+          "kind": "measure",
+          "deviceId": "bench",
+          "name": "humidity",
+          "unit": "%"
+        }
+      },
+      "rect": {
+        "x": 296,
+        "y": 56,
+        "width": 168,
+        "height": 136
+      },
+      "label": "Humidity"
+    },
+    {
+      "id": "item2",
+      "content": {
+        "kind": "timer",
+        "minutes": 12
+      },
+      "rect": {
+        "x": 16,
+        "y": 208,
+        "width": 448,
+        "height": 120
+      },
+      "label": "Rest timer"
+    },
+    {
+      "id": "item3",
+      "content": {
+        "kind": "timer",
+        "minutes": 45
+      },
+      "rect": {
+        "x": 16,
+        "y": 344,
+        "width": 192,
+        "height": 120
+      },
+      "label": "Proofing timer"
+    },
+    {
+      "id": "item4",
+      "content": {
+        "kind": "status",
+        "deviceId": "cobot"
+      },
+      "rect": {
+        "x": 224,
+        "y": 344,
+        "width": 240,
+        "height": 120
+      },
+      "label": "Tray cobot"
+    }
+  ],
+  "facts": [
+    {
+      "kind": "value",
+      "points": [
+        {
+          "value": 23.4,
+          "at": 988000
+        }
+      ]
+    },
+    {
+      "kind": "value",
+      "points": [
+        {
+          "value": 64,
+          "at": 988000
+        }
+      ]
+    },
+    {
+      "kind": "timer"
+    },
+    {
+      "kind": "timer"
+    },
+    {
+      "kind": "state",
+      "state": "busy"
+    }
+  ]
+}

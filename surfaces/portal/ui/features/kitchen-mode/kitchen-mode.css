@@ -136,6 +136,11 @@
   color: var(--pantry-success-text);
 }
 
+.kitchen-mode-pill[data-tone="plain"] {
+  background: var(--pantry-surface);
+  color: var(--pantry-ink);
+}
+
 .kitchen-mode-facts {
   display: grid;
   gap: 8px;

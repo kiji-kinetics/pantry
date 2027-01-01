@@ -26,6 +26,8 @@ import type { OperationRegistry } from "./registry";
 
 export type OperationEnd = "done" | "refused" | "unknown" | "denied";
 
+export type OperationNews = OperationEnd | "undone";
+
 export type OperationDecider<Bindings> = Readonly<{
   registry: OperationRegistry<Bindings>;
   flow: (
@@ -44,7 +46,7 @@ export type OperationDecider<Bindings> = Readonly<{
     told: Readonly<{
       operation: Operation<Bindings>;
       decision: OperationDecision;
-      end: OperationEnd | "values_changed";
+      end: OperationNews | "values_changed";
     }>,
   ) => Promise<void>;
 }>;
@@ -144,7 +146,7 @@ export async function answerOperation(
       { status: "failed", reference: null },
       now,
     );
-    await tell(env, scope, operation, decision, "denied");
+    await tellDecisionEnd(env, scope, operation, decision, "denied");
     return { kind: "denied", operation };
   }
   const proof = await proofOf(decision, given);
@@ -163,7 +165,7 @@ export async function answerOperation(
   });
   const end = endOf(answer);
   if (end !== null)
-    await tell(
+    await tellDecisionEnd(
       env,
       scope,
       operation,
@@ -206,12 +208,12 @@ function endOf(answer: AllowAnswer): OperationEnd | "values_changed" | null {
   }
 }
 
-async function tell(
+export async function tellDecisionEnd(
   env: Env,
   scope: OrganisationExecutionScope,
   operation: Operation<Env>,
   decision: OperationDecision,
-  end: OperationEnd | "values_changed",
+  end: OperationNews | "values_changed",
 ): Promise<void> {
   try {
     await operationDecider.use().tell(env, scope, { operation, decision, end });
@@ -223,7 +225,7 @@ async function tell(
       error: errorMessage(error).slice(0, 500),
     });
   }
-  if (end === "values_changed") return;
+  if (end === "values_changed" || end === "undone") return;
   const { decisionId } = decision;
   await wakeWatches(env, scope, [
     {

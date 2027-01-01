@@ -197,26 +197,16 @@ export async function readDeviceDays(
       history: { ok: true, from, to: now, devices: [] },
       readings: new Map(),
     };
-  const [events, samples] = await Promise.all([
+  const [events, readings] = await Promise.all([
     listDeviceEventsSince(db, scope.organisationId, {
       subjectIds,
       kinds: STATE_KINDS,
       since: from,
     }),
-    Promise.all(
-      views.gateways
-        .filter((gateway) => gateway.enrollment === "active")
-        .map(async (gateway) => {
-          const read = await deviceFleetStub(env, scope, gateway.locationId)
-            ?.samplesSince(gateway.deviceId, now - READING_MS, READING_SAMPLES)
-            .catch(() => []);
-          return [gateway.deviceId, read ?? []] as const;
-        }),
-    ),
+    readMeasures(env, scope, views, now),
   ]);
   const eventsOf = (subjectId: string): readonly DeviceEventRecord[] =>
     events.filter((event) => event.subjectId === subjectId);
-  const samplesOf = new Map(samples);
 
   const offlineOf = new Map<string, Line>(
     views.gateways.map((gateway) => [
@@ -235,7 +225,6 @@ export async function readDeviceDays(
     ]),
   );
 
-  const readings = new Map<string, readonly DeviceReading[]>();
   const devices: DeviceHistoryEntry[] = views.gateways.map((gateway) => ({
     deviceId: gateway.deviceId,
     spans: historySpans({
@@ -265,15 +254,7 @@ export async function readDeviceDays(
             before: firstHealth.createdAt,
           })) === "health_fault";
     const record = records.get(device.deviceId);
-    const measured =
-      record === undefined
-        ? []
-        : readingsOf(
-            (samplesOf.get(device.gatewayId) ?? []).filter(
-              (sample) => sample.sourceKey === record.sourceKey,
-            ),
-          );
-    readings.set(device.deviceId, measured);
+    const measured = readings.get(device.deviceId) ?? [];
     devices.push({
       deviceId: device.deviceId,
       spans: historySpans({
@@ -297,4 +278,31 @@ export async function readDeviceDays(
     });
   }
   return { history: { ok: true, from, to: now, devices }, readings };
+}
+
+export async function readMeasures(
+  env: Env,
+  scope: OrganisationExecutionScope,
+  views: KitchenDeviceViews,
+  now: number,
+) {
+  const samples = await Promise.all(
+    views.gateways
+      .filter((gateway) => gateway.enrollment === "active")
+      .map(async (gateway) => {
+        const read = await deviceFleetStub(env, scope, gateway.locationId)
+          ?.samplesSince(gateway.deviceId, now - READING_MS, READING_SAMPLES)
+          .catch(() => []);
+        return [gateway.deviceId, read ?? []] as const;
+      }),
+  );
+  const samplesOf = new Map(samples);
+  const readings = new Map<string, readonly DeviceReading[]>();
+  for (const record of views.records.devices) {
+    const own = (samplesOf.get(record.gatewayId) ?? []).filter(
+      (sample) => sample.sourceKey === record.sourceKey,
+    );
+    readings.set(record.deviceId, readingsOf(own));
+  }
+  return readings;
 }

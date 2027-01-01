@@ -57,6 +57,14 @@ import {
   menuBoardCommentResolve,
   menuBoardCreate,
 } from "@kiji-kinetics/area-cafe/server/operations/menu-board-records";
+import {
+  savePanel,
+  pairPanel,
+  renamePanel,
+  identifyPanel,
+  publishPanel,
+  removePanel,
+} from "@kiji-kinetics/area-devices/server/operations/touchscreens";
 import { menuBoardPublish } from "@kiji-kinetics/area-cafe/server/operations/menu-boards";
 import { cafeMenuPublish } from "@kiji-kinetics/area-cafe/server/operations/menu-publication";
 import {
@@ -409,6 +417,12 @@ export const AGENT_OPERATIONS = [
 
 export const OPERATION_REGISTRY = createOperationRegistry<Env>([
   ...AGENT_OPERATIONS,
+  savePanel,
+  pairPanel,
+  renamePanel,
+  identifyPanel,
+  publishPanel,
+  removePanel,
   outsideAppsAllow,
   outsideAppDisconnect,
   menuScreenPair,

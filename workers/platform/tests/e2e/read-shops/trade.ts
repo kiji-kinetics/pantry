@@ -15,12 +15,7 @@ import { publishCashCounter, sellForCash } from "../counter-register-support";
 import { controlBase, send } from "../device-fleet-support";
 import { joinMember, type MemoryFixture } from "../memory-support";
 import { network } from "../network";
-import {
-  grantOwnerPurchasing,
-  operate,
-  saveShopHours,
-  SHOP_TIME_ZONE,
-} from "../operation-support";
+import { operate, saveShopHours, SHOP_TIME_ZONE } from "../operation-support";
 import { providerClient } from "../pi-sdk-effect-support";
 import { readOnPage, rowsOf } from "../read-journey-support";
 import { LOCATION, PlanJourney } from "../production-plan-support";
@@ -142,8 +137,7 @@ export async function openTradeShop(fixture: MemoryFixture) {
   expect(level.status, JSON.stringify(level.body)).toBe(200);
   await shop.setUpProduction();
   await shop.createRequests(3);
-  await grantOwnerPurchasing(owner);
-  const flour = await orderFlour(shop);
+  const flour = await orderFlour(shop, owner);
   await flour.receive("flour-part");
 
   const square = new FakeSquare();

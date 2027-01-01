@@ -620,7 +620,7 @@ async function screenList(
 async function pairingState(pairingId: string, secret: string) {
   const response = await pairingResponse(pairingId, secret);
   expect(response.status).toBe(200);
-  return parseMenuScreenPairingState(await response.json());
+  return parseMenuScreenPairingState(await response.json(), "menu");
 }
 
 async function screenFeed(

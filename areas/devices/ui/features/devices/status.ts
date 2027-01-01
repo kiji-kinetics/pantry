@@ -299,7 +299,7 @@ export function lastHeard(device: DeviceView): string {
   }
 }
 
-function elapsed(at: number): string {
+export function elapsed(at: number): string {
   const { heard } = words();
   const seconds = Math.max(0, Math.round((Date.now() - at) / 1000));
   if (seconds < 60) return heard.justNow;

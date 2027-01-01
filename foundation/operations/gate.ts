@@ -44,6 +44,7 @@ import {
 } from "./decisions";
 import {
   decideRoleOf,
+  levelOf,
   requiredMemberGrant,
   type DecisionLevel,
   type Operation,
@@ -539,7 +540,7 @@ async function stage<Bindings>(
   activity: Line,
 ): Promise<GateAnswer> {
   const { scope, now } = context;
-  const baseLevel = typeof operation.level === "number" ? operation.level : 2;
+  const { level: baseLevel } = levelOf(operation);
   const level = reason === "policy" && baseLevel < 3 ? 3 : baseLevel;
   const role = decideRoleOf(operation);
   const signsIn = level === 4 && pressedByPerson(actor) && reaches(actor, role);
@@ -668,7 +669,7 @@ function receiptScope(
   };
 }
 
-async function readReceipt<Bindings>(
+export async function readReceipt<Bindings>(
   operation: Operation<Bindings>,
   context: Omit<OperationContext<Bindings>, "actor">,
   member: OperationMember,

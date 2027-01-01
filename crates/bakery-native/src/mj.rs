@@ -162,6 +162,7 @@ model_arrays! {
     dof_damping, dof_damping_mut: f64 = |m| size(m.nv);
     dof_frictionloss, dof_frictionloss_mut: f64 = |m| size(m.nv);
     geom_bodyid: i32 = |m| size(m.ngeom);
+    geom_friction, geom_friction_mut: f64 = |m| size(m.ngeom) * 3;
     geom_type: i32 = |m| size(m.ngeom);
     geom_quat: f64 = |m| size(m.ngeom) * 4;
     geom_rbound: f64 = |m| size(m.ngeom);

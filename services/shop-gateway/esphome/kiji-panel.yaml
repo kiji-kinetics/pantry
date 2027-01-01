@@ -1,0 +1,126 @@
+# Guition ESP32-S3-4848S040. The screen never drives the wall-box relays.
+substitutions:
+  node: kiji-panel
+  time_server: 0.pool.ntp.org
+  pantry_origin: https://pantry.kiji.sh
+
+esphome:
+  name: ${node}
+  min_version: 2026.12.0
+  includes:
+    - panel_ui.h
+    - panel_runtime.h
+    - panel.h
+  on_boot:
+    priority: -100
+    then:
+      - lambda: |-
+          kiji::set_label_fallback(id(japanese_labels)->get_lv_font());
+          kiji::panel.start("${pantry_origin}");
+
+esp32:
+  variant: esp32s3
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+    advanced:
+      use_full_certificate_bundle: true
+      include_builtin_idf_components: [esp_http_client, esp-tls]
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+logger:
+  hardware_uart: UART0
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  reboot_timeout: 0s
+  ap:
+    ssid: ${node}-setup
+    password: !secret setup_password
+
+captive_portal:
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+time:
+  - platform: sntp
+    id: clock_utc
+    timezone: Asia/Tokyo
+    # Set this substitution to a shop NTP server for cold starts without internet.
+    servers:
+      - ${time_server}
+      - 1.pool.ntp.org
+      - 2.pool.ntp.org
+
+json:
+
+spi:
+  clk_pin: GPIO48
+  mosi_pin: GPIO47
+
+i2c:
+  sda: GPIO19
+  scl:
+    number: GPIO45
+    ignore_strapping_warning: true
+
+output:
+  - platform: gpio
+    id: backlight
+    pin: GPIO38
+
+display:
+  - platform: mipi_rgb
+    model: GUITION-4848S040
+    id: lcd
+    update_interval: never
+    auto_clear_enabled: false
+
+touchscreen:
+  - platform: gt911
+    id: touch
+    display: lcd
+
+# BIZ UDGothic, SIL Open Font License 1.1. Ship BIZ-UDGothic-OFL.txt with the image.
+font:
+  - id: japanese_labels
+    file: https://raw.githubusercontent.com/google/fonts/01ac47e0b1cddbc298334c69a5dfafb0205ffa28/ofl/bizudgothic/BIZUDGothic-Regular.ttf
+    size: 16
+    bpp: 2
+    glyphs: !include panel-japanese.yaml
+
+lvgl:
+  displays: lcd
+  touchscreens: touch
+  default_font: montserrat_16
+  style_definitions:
+    - id: panel_labels
+      text_font: japanese_labels
+    - id: panel_display
+      text_font: montserrat_48
+    - id: panel_caption
+      text_font: montserrat_22
+    - id: panel_number
+      text_font: montserrat_32
+    - id: panel_small
+      text_font: montserrat_12
+  widgets:
+    - label:
+        align: CENTER
+        text: "Kiji Pantry"
+    - line:
+        points: ["184,270", "296,270"]
+        line_color: 0xFFAD67
+  on_boot:
+    - output.turn_on: backlight
+
+interval:
+  - interval: 250ms
+    then:
+      - lambda: kiji::panel.tick(id(clock_utc).now().is_valid());

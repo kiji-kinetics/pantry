@@ -101,7 +101,7 @@ it(
       purchasing: false,
     });
 
-    const flour = await orderFlour(shop);
+    const flour = await orderFlour(shop, owner);
     await drainCommerceFeed(organisationId);
     expect(await purchasingOnPage(viewer)).toEqual({
       kind: "ready",

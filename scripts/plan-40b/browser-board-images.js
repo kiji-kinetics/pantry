@@ -73,9 +73,9 @@ async (page) => {
   await capture(page, "01-images");
 
   const images = (target) => target.locator(".menu-board-canvas-element.menu-board-element-image img.menu-board-image");
-  const frame = await page.locator(".menu-board-stage .menu-board-frame").boundingBox();
-  const viewport = await page.locator(".menu-board-viewport").boundingBox();
-  await tiles.nth(1).dragTo(page.locator(".menu-board-viewport"), {
+  const frame = await page.locator(".pantry-canvas-stage .menu-board-frame").boundingBox();
+  const viewport = await page.locator(".pantry-canvas-viewport").boundingBox();
+  await tiles.nth(1).dragTo(page.locator(".pantry-canvas-viewport"), {
     targetPosition: { x: frame.x + frame.width * 0.6 - viewport.x, y: frame.y + frame.height * 0.45 - viewport.y },
   });
   await until("the image shows on the board", () => images(page).count(), (count) => count === 1);
@@ -108,7 +108,7 @@ async (page) => {
   await until("Bring to front puts it in front again", async () => (await layer(secondId)) > (await layer(firstId)), Boolean);
   await drawer.getByRole("button", { name: "Use as background", exact: true }).click();
   const box = (locator) => locator.boundingBox();
-  const board = page.locator(".menu-board-stage .menu-board-frame");
+  const board = page.locator(".pantry-canvas-stage .menu-board-frame");
   await until("the background image fills the menu", async () => {
     const [image, whole] = [await box(page.locator(`.menu-board-canvas-element[data-element-id="${secondId}"]`)), await box(board)];
     return image !== null && whole !== null && Math.abs(image.x - whole.x) <= 2 && Math.abs(image.y - whole.y) <= 2 &&

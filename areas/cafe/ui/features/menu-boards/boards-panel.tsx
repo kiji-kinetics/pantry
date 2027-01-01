@@ -37,9 +37,9 @@ import { BoardPageViewSource } from "./board-page-view-source";
 import { PromptEdit } from "./prompt-edit";
 import { BoardCommentList, CommentPins, ElementComments, useBoardComments, type BoardComments } from "./board-comments";
 import { CanvasEditor, CanvasPlacementFields, participantColor, unstackPlacements } from "./canvas-editor";
-import { BoardViewport } from "./board-viewport";
 import { boardPageContent } from "./board-tap";
 import { ElementPageFields, PageNotice, PageStrip, boardOnPage, elementOnPage } from "./board-pages";
+import { CanvasViewport } from "@kiji-kinetics/ui/canvas-viewport";
 import { useDesignTools } from "./design-tools";
 import { StartBoard } from "./start-board";
 import type { ShopPlace } from "./shop-floor";
@@ -407,10 +407,10 @@ export function MenuBoardsPanel(props: Readonly<{
   };
   const startBoard = (place: ShopPlace | null = null): void => setCreating({ place });
   const chrome = useCanvasChrome();
-  return <section className="menu-board-workspace" aria-label={shared.menus} data-canvas-chrome={chrome === null ? undefined : ""}><div className="menu-board-workspace-body">
+  return <section className="menu-board-workspace" data-canvas-workspace="" aria-label={shared.menus} data-canvas-chrome={chrome === null ? undefined : ""}><div className="menu-board-workspace-body">
     {chrome === null ? null : <CanvasMenu chrome={chrome} title={board?.title ?? null} onNewBoard={() => startBoard()} onAllBoards={openGallery} />}
     {chrome === null ? null : <CanvasConsole chrome={chrome} />}
-    <aside className="menu-board-panel menu-board-panel-start" aria-label={messages.menusAndLayers}>
+    <aside className="menu-board-panel menu-board-panel-start" data-canvas-start="" aria-label={messages.menusAndLayers}>
       {starting || home ? null : props.menuLinks}
       <section className="menu-board-panel-section menu-boards-list" aria-label={messages.menuList}>
         <header>
@@ -476,7 +476,7 @@ export function MenuBoardsPanel(props: Readonly<{
       onClose={gallery ? () => setGallery(false) : null}
       onChanged={reload}
     /> : null}
-    {board === null ? <div className="menu-board-viewport menu-board-viewport-empty" /> : <BoardEditor
+    {board === null ? <div className="pantry-canvas-viewport pantry-canvas-viewport-empty" /> : <BoardEditor
       key={board.boardId}
       organisationId={props.organisationId}
       summary={board}
@@ -783,7 +783,7 @@ function BoardEditor(props: Readonly<{
       stageChildren={pins}
       stageRef={boardArea}
       fitKey={board.layout}
-    /> : <BoardViewport
+    /> : <CanvasViewport
       design={MENU_BOARD_SCREEN_SIZES[MENU_BOARD_LAYOUTS[board.layout].shape]}
       fitKey={board.layout}
       stageChildren={pins}
@@ -800,8 +800,8 @@ function BoardEditor(props: Readonly<{
           onSelectElement={editable ? select : undefined}
         />
       </div>}
-    </BoardViewport>}
-    <div className="menu-board-float menu-board-toolbar menu-boards-toolbar" role="toolbar" aria-label={messages.menuTools}>
+    </CanvasViewport>}
+    <div className="menu-board-float menu-board-toolbar menu-boards-toolbar" data-canvas-toolbar="" role="toolbar" aria-label={messages.menuTools}>
       {canvas ? <>
         <span className="menu-board-toolbar-shape" ref={setShapeHost} />
         <span className="menu-board-toolbar-divider" aria-hidden="true" />
@@ -852,7 +852,7 @@ function BoardEditor(props: Readonly<{
         </button>
       </span>
     </div>
-    <aside className="menu-board-panel menu-board-panel-end" aria-label={messages.inspector}>
+    <aside className="menu-board-panel menu-board-panel-end" data-canvas-end="" aria-label={messages.inspector}>
       <header className="menu-board-panel-actions">
         <span className="menu-board-people" aria-label={messages.people(others.length)}>
           {others.slice(0, 4).map((participant) => <span

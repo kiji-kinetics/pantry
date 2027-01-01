@@ -6,6 +6,7 @@ const APPROVAL_OUTCOMES = [
   "unknown",
   "rejected",
   "expired",
+  "undone",
 ] as const;
 export type ApprovalOutcome = (typeof APPROVAL_OUTCOMES)[number];
 
@@ -56,6 +57,8 @@ const RESULT: Record<ApprovalOutcome, string> = {
     "An owner or admin approved it, but Pantry does not know if the change happened. Read the record before a new step.",
   rejected: "An owner or admin rejected it, so nothing changed.",
   expired: "Nobody decided it before its card expired, so nothing changed.",
+  undone:
+    "An owner or admin approved it, and then a person took the change back.",
 };
 
 export function approvalFollowUpText(

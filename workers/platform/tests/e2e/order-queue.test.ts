@@ -985,7 +985,7 @@ async function pairedScreen(
     `${PUBLIC_ORIGIN}/v1/screens/pairings/${pairing.pairingId}`,
     { headers: { Authorization: `Bearer ${pairing.secret}` } },
   );
-  const state = parseMenuScreenPairingState(await response.json());
+  const state = parseMenuScreenPairingState(await response.json(), "menu");
   if (state?.state !== "paired") throw new Error("Screen not paired");
   return state.token;
 }
