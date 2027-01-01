@@ -3,7 +3,13 @@ import { textLimit } from "@kiji-kinetics/contract-schema";
 import { isRecord, utf8ByteLength } from "@kiji-kinetics/std";
 import { rankByWords } from "@kiji-kinetics/std/word-search";
 import { roleReaches } from "@kiji-kinetics/tenancy/data/control-plane";
-import { agentCapability, decideRoleOf, type Operation } from "./operation";
+import { memberCapabilityIds } from "@kiji-kinetics/control/worker/authorization";
+import {
+  agentCapability,
+  decideRoleOf,
+  requiredMemberGrant,
+  type Operation,
+} from "./operation";
 import {
   boundedList,
   CODE_WORD,
@@ -91,7 +97,7 @@ export function defineCatalogueReads<Bindings>(
     },
     description:
       "List what Kiji Pantry can read and change for the person who asks: each read and each operation, with its id, its kind, its title in English and Japanese and its level. " +
-      "byPage says that the person can use it on its page, where the role decides. byAgent says that an agent can use it for the person from here, because this chat holds its capability. An entry is in the list when one of the two is true. " +
+      "byPage says that the person can use it on its page, with their role and any required member grant. byAgent says that an agent can use it for the person from here, because this chat holds its capability. An entry is in the list when one of the two is true. " +
       "A read has level 0 and changes nothing. The level of an operation says who decides when an agent asks: 1 runs at once, 2 waits for the person who asked, 3 waits for a person with the role that decides. " +
       `${FOR_THE_KIND} ` +
       `kind makes the list smaller. text keeps the ${String(TEXT_MATCHES)} best matches of words in English or Japanese. The entries are in the order of their ids. ` +
@@ -291,6 +297,12 @@ export function defineCatalogueReads<Bindings>(
   return [definitionsRead, definitionRead] as const;
 }
 
+function needsMemberGrant<Bindings>(entry: Entry<Bindings>): boolean {
+  return (
+    entry.kind === "operation" && requiredMemberGrant(entry.definition) !== null
+  );
+}
+
 async function usableBy<Bindings>(
   context: ReadContext<Bindings>,
   entries: readonly Entry<Bindings>[],
@@ -305,6 +317,15 @@ async function usableBy<Bindings>(
   if (inRole.length === 0) return [];
   const capabilities = await context.agentCapabilities();
   if (capabilities === null) return null;
+  const needsGrant = inRole.some(needsMemberGrant);
+  const memberGrants = needsGrant
+    ? await memberCapabilityIds({
+        organisationId: context.scope.organisationId,
+        executionScope: context.scope,
+        membership: context.member,
+      })
+    : null;
+  if (needsGrant && memberGrants === null) return null;
   const held = new Map<ReadNeed<Bindings>["holds"], Promise<boolean>>();
   const holds = (need: ReadNeed<Bindings> | null): Promise<boolean> => {
     if (need === null) return Promise.resolve(true);
@@ -314,8 +335,14 @@ async function usableBy<Bindings>(
   };
   const uses = await Promise.all(
     inRole.map(async (entry): Promise<UsableEntry<Bindings>> => {
+      const grant =
+        entry.kind === "operation"
+          ? requiredMemberGrant(entry.definition)
+          : null;
       const byPage =
-        entry.kind === "operation" || (await holds(entry.definition.needs));
+        entry.kind === "read"
+          ? await holds(entry.definition.needs)
+          : grant === null || memberGrants?.has(grant) === true;
       const capability =
         entry.kind === "read"
           ? READ_TOOL_CAPABILITY

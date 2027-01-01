@@ -155,7 +155,7 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
   the title in English and Japanese, the level and the two facts below. A read is
   level 0. The entries are in the order of their ids.
 - **Two facts for the person who asks.** `byPage`: the person can use the entry on its
-  page. The role decides, as at the gate of a page. For a read that needs a capability
+  page. Both the role and any required member grant apply. For a read that needs a capability
   beside its role, the check of that read decides too. `byAgent`: an agent can use the
   entry for the person through this caller. For that, `byPage` is true and the caller
   holds the capability that puts the tool into a turn: `portal.pages.read` for a read,

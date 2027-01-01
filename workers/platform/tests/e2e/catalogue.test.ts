@@ -76,7 +76,10 @@ it(
     await openReadShop(owner);
 
     const ownerBefore = await listed(owner);
-    expect(idsOf(ownerBefore, "operation")).toEqual(OPERATION_IDS);
+    expect(idsOf(ownerBefore, "operation")).not.toContain(
+      "purchase_request.update",
+    );
+    expect((await entryOf(owner, "purchase_request.update")).status).toBe(404);
     expect(entryIn(ownerBefore, "discount.create")).toMatchObject({
       byPage: true,
       byAgent: false,
@@ -97,6 +100,13 @@ it(
     const ownerNow = await listed(owner);
     expect(idsOf(ownerNow, "read")).toEqual(READ_IDS);
     expect(idsOf(ownerNow, "operation")).toEqual(OPERATION_IDS);
+    expect(entryIn(ownerNow, "purchase_request.update")).toMatchObject({
+      byPage: true,
+      byAgent: true,
+    });
+    expect((await entryOf(operator, "purchase_request.update")).status).toBe(
+      404,
+    );
     expect(ownerNow.filter((entry) => !entry.byPage || !entry.byAgent)).toEqual(
       [],
     );
