@@ -14,11 +14,12 @@ import { traceWarn, withSpan } from "@kiji-kinetics/kernel/observability";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { memberHasCapability } from "@kiji-kinetics/control/worker/authorization";
 import { factTexts } from "@kiji-kinetics/control-api";
-import { assertNever, errorMessage, isRecord } from "@kiji-kinetics/std";
+import { assertNever, errorMessage, isRecord, sleep } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   activityIdOf,
   beginActivity,
+  reopenFailedActivity,
   settleActivity,
   type ActivityCaller,
   type ActivityTurn,
@@ -244,7 +245,30 @@ async function passGate<Bindings>(
       activity,
     );
   if (actor.kind !== "person") throw new Error("A workflow cannot run a step");
-  return execute(operation, { ...context, actor }, input, activity);
+  const execution = { ...context, actor };
+  return operation.destination === null || activity.isNew
+    ? execute(operation, execution, input, activity)
+    : executeAfterTwin(operation, execution, input, activity);
+}
+
+const TWIN_WAITS_MS = [200, 400, 800, 1_600, 3_000];
+
+async function executeAfterTwin<Bindings>(
+  operation: Operation<Bindings>,
+  context: OperationContext<Bindings>,
+  input: unknown,
+  activity: Line,
+): Promise<GateAnswer> {
+  const { scope, actor } = context;
+  const { activityId } = activity;
+  for (const wait of [0, ...TWIN_WAITS_MS]) {
+    await sleep(wait);
+    const answer = await readReceipt(operation, context, actor.member, input);
+    if (answer !== null) return answer;
+    if (await reopenFailedActivity(scope, activityId))
+      return execute(operation, context, input, activity);
+  }
+  return { kind: "unknown", activityId };
 }
 
 async function recoverStep<Bindings>(
@@ -456,7 +480,7 @@ function endOfRun(answer: RunAnswer): DecisionEnd {
   }
 }
 
-type Line = Awaited<ReturnType<typeof beginActivity>>;
+type Line = Omit<Awaited<ReturnType<typeof beginActivity>>, "isNew">;
 
 function lineKey(operation: Pick<Operation, "id">, key: string) {
   return ["operation", operation.id, key];

@@ -151,17 +151,16 @@ async function requestSnapshot(
   const snapshotId =
     input.snapshotId ??
     `dsn_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
-  if (
+  const isAsked = async () =>
     input.snapshotId !== undefined &&
     (await db
       .prepare(
         "SELECT 1 FROM device_snapshot WHERE snapshot_id = ? AND organisation_id = ? AND device_id = ?",
       )
       .bind(snapshotId, organisationId, device.deviceId)
-      .first()) !== null
-  )
-    return { ok: true, snapshotId };
-  await db.batch([
+      .first()) !== null;
+  if (await isAsked()) return { ok: true, snapshotId };
+  const ask = db.batch([
     db
       .prepare(
         `INSERT INTO device_snapshot (
@@ -189,6 +188,12 @@ async function requestSnapshot(
       now,
     }),
   ]);
+  try {
+    await ask;
+  } catch (error) {
+    if (await isAsked()) return { ok: true, snapshotId };
+    throw error;
+  }
   const sent = await input.send(device.gatewayId, {
     type: "snapshot",
     requestId: `${snapshotId}:${device.deviceId}`,

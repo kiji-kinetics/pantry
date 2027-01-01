@@ -4,11 +4,12 @@ import { operationMutation } from "@kiji-kinetics/control/worker/admission/opera
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   defineOperation,
+  OVERTAKEN,
   type OperationCard,
   type OperationCardContext,
   type OperationContext,
-  type OperationRun,
   type Words,
+  type Attempt,
 } from "@kiji-kinetics/operations/operation";
 import {
   changeWorkspaceAiBudget,
@@ -149,7 +150,7 @@ export const aiBudgetSet = defineOperation({
   run: async (
     context: OperationContext<Env>,
     input,
-  ): Promise<OperationRun<Changed, never>> => {
+  ): Promise<Attempt<Changed, never>> => {
     const { env, scope, now } = context;
     const { budget, limits, applied, active } = await readBudget(context);
     const done = {
@@ -175,12 +176,12 @@ export const aiBudgetSet = defineOperation({
       !changed.ok ||
       (await publishOrganisationPolicy(env, scope, now)) === null
     )
-      return { kind: "unavailable" };
+      return OVERTAKEN;
     const settled = await settleWorkspaceAiBudget({
       scope,
       budget: changed.value,
       mutation,
     });
-    return settled.ok ? done : { kind: "unavailable" };
+    return settled.ok ? done : OVERTAKEN;
   },
 });

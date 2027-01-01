@@ -10,6 +10,7 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import { isMenuBoardText } from "@kiji-kinetics/menu-board-crdt";
 import {
   defineOperation,
+  OVERTAKEN,
   refused,
   type OperationCard,
   type OperationCardContext,
@@ -17,6 +18,7 @@ import {
   type OperationFact,
   type OperationRun,
   type Words,
+  type Attempt,
 } from "@kiji-kinetics/operations/operation";
 import { oneOf } from "@kiji-kinetics/operations/read";
 import { encodeBase64Url, sha256Hex } from "@kiji-kinetics/std";
@@ -499,7 +501,7 @@ export const menuScreenPair = defineOperation({
     context: OperationContext<Env>,
     input,
   ): Promise<
-    OperationRun<Readonly<{ screenId: string; boardId: string }>, PairRefusal>
+    Attempt<Readonly<{ screenId: string; boardId: string }>, PairRefusal>
   > => {
     const { env, scope, now } = context;
     const code = input.code.trim().toUpperCase();
@@ -523,9 +525,14 @@ export const menuScreenPair = defineOperation({
       userId: context.actor.member.userId,
     });
     if (!paired.ok)
-      return paired.error.code === "organisation_placement_conflict"
-        ? { kind: "unavailable" }
-        : refused(paired.error.code);
+      switch (paired.error.code) {
+        case "organisation_placement_conflict":
+          return { kind: "unavailable" };
+        case "menu_screen_exists":
+          return OVERTAKEN;
+        default:
+          return refused(paired.error.code);
+      }
     const claimed = await claimScreenPairing(env.DB, {
       pairingId: pairing.pairing_id,
       organisationId: String(scope.organisationId),

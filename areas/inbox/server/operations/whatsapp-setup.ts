@@ -18,6 +18,7 @@ import {
   type OperationRefused,
   type OperationRun,
   type Words,
+  type Attempt,
 } from "@kiji-kinetics/operations/operation";
 import { oneOf, orNull } from "@kiji-kinetics/operations/read";
 import { Type, type Static } from "typebox";
@@ -382,6 +383,7 @@ async function serveNumber(
   { number, binding, agent, current, settings }: NumberPlan,
 ): Promise<
   | "served"
+  | "overtaken"
   | "unavailable"
   | "whatsapp_connection_inactive"
   | "whatsapp_phone_number_claimed"
@@ -408,12 +410,13 @@ async function serveNumber(
     { scope, userId, now },
     { integrationAccountId, binding, installationId: agent.installationId },
   );
-  if (serving === null) return "unavailable";
+  if (serving === null) return "overtaken";
   const published =
     policy.kind === "enabled" &&
     settingFacts(NUMBER_SETTINGS, current, settings).length === 0
       ? policy
       : await publishSettings({ ...target, account, settings, userId, now });
+  if (published === null) return "overtaken";
   const connector = await whatsappConnector(
     env,
     scope.organisationId,
@@ -431,7 +434,7 @@ async function serveNumber(
     credentialGeneration: credential.value.credentialGeneration,
     now,
   });
-  return activated.ok ? "served" : "unavailable";
+  return activated.ok ? "served" : "overtaken";
 }
 
 async function servingBinding(
@@ -501,9 +504,9 @@ async function publishSettings({
     publishedBy: userId,
     now,
   });
-  if (!published.ok || published.value.kind !== "enabled")
-    throw new Error("The policy of the WhatsApp number was not saved");
-  return published.value;
+  return published.ok && published.value.kind === "enabled"
+    ? published.value
+    : null;
 }
 
 type NumberOutcome = Readonly<{
@@ -591,14 +594,14 @@ export const whatsappAccountTurnOn = defineOperation({
   run: async (
     context: OperationContext<Env>,
     input,
-  ): Promise<OperationRun<NumberOutcome, NumberTurnOnRefusal>> => {
+  ): Promise<Attempt<NumberOutcome, NumberTurnOnRefusal>> => {
     const plan = await planNumber(context, input);
     if (plan.kind === "refused") return plan;
     const end = plan.changed ? await serveNumber(context, plan) : "served";
     return end === "served"
       ? { kind: "done", outcome: turnOnOutcome(input, plan) }
-      : end === "unavailable"
-        ? { kind: "unavailable" }
+      : end === "unavailable" || end === "overtaken"
+        ? { kind: end }
         : refused(end);
   },
 });
@@ -752,7 +755,7 @@ export const whatsappAccountSettingsSet = defineOperation({
   run: async (
     context: OperationContext<Env>,
     input,
-  ): Promise<OperationRun<SettingsOutcome, SettingsRefusal>> => {
+  ): Promise<Attempt<SettingsOutcome, SettingsRefusal>> => {
     const plan = await planSettings(context, input);
     if (plan.kind === "refused") return plan;
     const end = plan.changed ? await serveNumber(context, plan) : "served";
@@ -760,7 +763,7 @@ export const whatsappAccountSettingsSet = defineOperation({
       ? { kind: "done", outcome: settingsOutcome(input, plan) }
       : end === "whatsapp_connection_inactive"
         ? refused(end)
-        : { kind: "unavailable" };
+        : { kind: end === "overtaken" ? end : "unavailable" };
   },
 });
 

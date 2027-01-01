@@ -22,7 +22,10 @@ export async function createSkill(
           `INSERT INTO skill (
          skill_id, organisation_id, title, sensitivity, lifecycle, current_revision,
          created_by_user_id, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, 'published', 1, ?, ?, ?)`,
+       ) SELECT ?1, ?2, ?3, ?4, 'published', 1, ?5, ?6, ?7
+       WHERE NOT EXISTS (SELECT 1 FROM skill
+         WHERE organisation_id = ?2 AND title = ?3
+           AND lifecycle = 'published')`,
         )
         .bind(
           command.operationId,

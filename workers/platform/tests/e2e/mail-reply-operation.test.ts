@@ -12,7 +12,7 @@ import {
   EMAIL_MAILBOX_RESOURCE_SCOPE,
 } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
-import { encodeBase64Url, isRecord } from "@kiji-kinetics/std";
+import { encodeBase64Url, isRecord, sleep } from "@kiji-kinetics/std";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { enableCapability } from "./access-route-support";
 import { conversationCase, finished, toolOutput } from "./chat-journey-support";
@@ -133,8 +133,17 @@ async function mailReplyJourney(): Promise<void> {
   expect(gmail.sends).toHaveLength(1);
 
   const key = crypto.randomUUID();
-  const page = await operate(fixture, owner, "mail_reply.send", input, key);
+  const gmailAnswers = Promise.withResolvers<void>();
+  gmail.answers = gmailAnswers.promise;
+  const press = () => operate(fixture, owner, "mail_reply.send", input, key);
+  const firstPress = press();
+  await expect.poll(() => gmail.sends.length).toBe(2);
+  const secondPress = press();
+  await sleep(500);
+  gmailAnswers.resolve();
+  const [page, twin] = await Promise.all([firstPress, secondPress]);
   expect(page.status, JSON.stringify(page.body)).toBe(200);
+  expect(twin.body).toEqual(page.body);
   expect(gmail.sends).toHaveLength(2);
   const repeated = await operate(fixture, owner, "mail_reply.send", input, key);
   expect(repeated.body).toEqual(page.body);
@@ -417,10 +426,15 @@ type SentReply = Readonly<{ raw: string; threadId: string }>;
 type ThreadMailbox = {
   readonly sends: SentReply[];
   knownMessageIds: boolean;
+  answers: Promise<void>;
 };
 
 function serveThread(): ThreadMailbox {
-  const mailbox: ThreadMailbox = { sends: [], knownMessageIds: false };
+  const mailbox: ThreadMailbox = {
+    sends: [],
+    knownMessageIds: false,
+    answers: Promise.resolve(),
+  };
   const message = {
     id: "m1",
     threadId: "t1",
@@ -462,8 +476,10 @@ function serveThread(): ThreadMailbox {
       )
         return new Response("invalid", { status: 400 });
       mailbox.sends.push({ raw: body.raw, threadId: body.threadId });
+      const id = `sent-${String(mailbox.sends.length)}`;
+      await mailbox.answers;
       return HttpResponse.json({
-        id: `sent-${String(mailbox.sends.length)}`,
+        id,
         threadId: "t1",
       });
     }),

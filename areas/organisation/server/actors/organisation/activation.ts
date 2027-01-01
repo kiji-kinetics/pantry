@@ -268,6 +268,8 @@ type OnboardingActivationParts = Parameters<
   Parameters<typeof ensureActivationPolicyStep>[0];
 
 export class OrganisationActivation {
+  private lastActivation: Promise<unknown> = Promise.resolve();
+
   constructor(
     private readonly host: OrganisationModuleHost,
     private readonly organisation: OnboardingActivationParts,
@@ -276,10 +278,14 @@ export class OrganisationActivation {
   async activateOnboarding(
     input: OnboardingActivationInput,
   ): Promise<Result<ActivationReceipt, OnboardingActivationError>> {
-    return this.host.command(
-      input.organisationId,
-      this.admittedActivateOnboarding.bind(this, input),
+    const activation = this.lastActivation.then(() =>
+      this.host.command(
+        input.organisationId,
+        this.admittedActivateOnboarding.bind(this, input),
+      ),
     );
+    this.lastActivation = activation.catch(() => undefined);
+    return activation;
   }
 
   private async admittedActivateOnboarding(

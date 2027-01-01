@@ -14,6 +14,8 @@ import {
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { parseCaseId, type CaseId } from "@kiji-kinetics/kernel/ids";
 import {
+  OVERTAKEN,
+  type NotDone,
   defineOperation,
   refused,
   type OperationCard,
@@ -39,9 +41,7 @@ import { observeProjectReference } from "../projects/references";
 import {
   askerOf,
   LABELS,
-  lookAgain,
   NONE,
-  OVERTAKEN,
   PROJECT_ID,
   PROJECT_MISSING,
   PROJECT_RECORD_CLOSED,
@@ -51,7 +51,6 @@ import {
   placeFact,
   writtenChange,
   writtenFact,
-  type NotDone,
   type StepContext,
 } from "./parts";
 
@@ -298,7 +297,7 @@ export const projectCreate = defineOperation({
     en: () => "The project is ready.",
     ja: () => "プロジェクトを作成しました。",
   },
-  run: lookAgain(async (context, input) => {
+  run: async (context, input) => {
     const content = contentOf(input);
     if (await closedReference(context, content, []))
       return refused("project_reference_unavailable");
@@ -317,7 +316,7 @@ export const projectCreate = defineOperation({
       content,
     });
     return stop ?? { kind: "done", outcome: { projectId } };
-  }),
+  },
 });
 
 function contentOf(
@@ -439,7 +438,7 @@ export const projectEdit = defineOperation({
         ? "プロジェクトを変更しました。"
         : "プロジェクトはすでにこの内容です。",
   },
-  run: lookAgain(async (context, input) => {
+  run: async (context, input) => {
     const opened = await openEdit(context, input);
     if (opened.kind === "refused") return opened;
     const { project, content, unchanged } = opened;
@@ -458,7 +457,7 @@ export const projectEdit = defineOperation({
         outcome: { projectId: project.id, changed: !unchanged },
       }
     );
-  }),
+  },
 });
 
 async function openDeletion(context: StepContext, projectId: ProjectId) {
@@ -517,7 +516,7 @@ export const projectDelete = defineOperation({
     en: () => "The project is deleted.",
     ja: () => "プロジェクトを削除しました。",
   },
-  run: lookAgain(async (context, { projectId }) => {
+  run: async (context, { projectId }) => {
     const opened = await openDeletion(context, projectId);
     if (opened.kind !== "open") return opened;
     const { revision, access } = opened.project;
@@ -529,7 +528,7 @@ export const projectDelete = defineOperation({
       expectedAccessRevision: access.accessRevision,
     });
     return stop ?? { kind: "done", outcome: { projectId } };
-  }),
+  },
 });
 
 type DefaultSet = Readonly<{
@@ -612,7 +611,7 @@ export const projectSetDefault = defineOperation({
         ? "新しいチャットはこのプロジェクトに入ります。"
         : "すでに既定のプロジェクトです。",
   },
-  run: lookAgain(async (context, { projectId }) => {
+  run: async (context, { projectId }) => {
     const opened = await openDefault(context, projectId);
     if (opened.kind === "refused") return opened;
     const pointer = await readDefaultProject(
@@ -637,7 +636,7 @@ export const projectSetDefault = defineOperation({
         },
       }
     );
-  }),
+  },
 });
 
 const CASE_REFUSALS = {
@@ -798,7 +797,7 @@ export const caseMove = defineOperation({
         ? "ケースを別のプロジェクトに移動しました。"
         : "ケースはすでにこのプロジェクトにあります。",
   },
-  run: lookAgain(async (context, input) => {
+  run: async (context, input) => {
     const opened = await openCase(context, input);
     if (opened.kind === "refused") return opened;
     const { id, revision, outcome } = opened;
@@ -819,7 +818,7 @@ export const caseMove = defineOperation({
     if (moved.kind === "rejected") return notMoved(moved.code);
     signalChat(scope, { kind: "organisation" });
     return { kind: "done", outcome };
-  }),
+  },
 });
 
 function notMoved(

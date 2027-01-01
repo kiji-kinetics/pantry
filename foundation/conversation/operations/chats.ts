@@ -7,6 +7,9 @@ import type {
 } from "@kiji-kinetics/control-api";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
+  OVERTAKEN,
+  type Attempt,
+  type NotDone,
   defineOperation,
   refused,
   type OperationCard,
@@ -46,9 +49,7 @@ import {
   CHAT_VIEW_ONLY,
   chatReaders,
   LABELS,
-  lookAgain,
   NO,
-  OVERTAKEN,
   PROJECT_ID,
   readOpenChat,
   stepId,
@@ -56,8 +57,6 @@ import {
   writtenChange,
   writtenFact,
   YES,
-  type Attempt,
-  type NotDone,
   type StepContext,
 } from "./parts";
 
@@ -198,7 +197,7 @@ export const chatRename = defineOperation({
         ? `チャットの名前を「${spacedOnce(title)}」に変更しました。`
         : "チャットはすでにこの名前です。",
   },
-  run: lookAgain(async (context, { chatId, title, from }) => {
+  run: async (context, { chatId, title, from }) => {
     const { scope, now } = context;
     const stored = await readOpenChat(context, chatId);
     if (stored === null) return refused("chat_not_found");
@@ -224,7 +223,7 @@ export const chatRename = defineOperation({
       case "chat_revision_conflict":
         return OVERTAKEN;
     }
-  }),
+  },
 });
 
 const STATE_REFUSALS = {
@@ -311,7 +310,7 @@ export const chatSetArchived = defineOperation({
         ? "チャットはアーカイブにあります。"
         : "チャットは一覧にあります。",
   },
-  run: lookAgain(async (context, { chatId, archived }) => {
+  run: async (context, { chatId, archived }) => {
     const stored = await readOpenChat(context, chatId);
     if (stored === null) return refused("chat_not_found");
     return isArchived(stored) === archived
@@ -320,7 +319,7 @@ export const chatSetArchived = defineOperation({
           kind: archived ? "archive" : "restore",
           expectedRevision: stored.revision,
         });
-  }),
+  },
 });
 
 export const chatSetPinned = defineOperation({
@@ -372,13 +371,13 @@ export const chatSetPinned = defineOperation({
     ja: (_outcome, { pinned }) =>
       pinned ? "チャットを固定しています。" : "チャットは固定されていません。",
   },
-  run: lookAgain(async (context, { chatId, pinned }) => {
+  run: async (context, { chatId, pinned }) => {
     const stored = await readOpenChat(context, chatId);
     if (stored === null) return refused("chat_not_found");
     return isPinned(stored) === pinned
       ? sameChat(chatId)
       : changeMetadata(context, chatId, { kind: pinned ? "pin" : "unpin" });
-  }),
+  },
 });
 
 const MOVE_REFUSALS = {
@@ -502,7 +501,7 @@ export const chatMove = defineOperation({
           ? "プロジェクト内でチャットの位置を変えました。"
           : "チャットを別のプロジェクトに移動しました。",
   },
-  run: lookAgain(async (context, input) => {
+  run: async (context, input) => {
     const { scope, now, key } = context;
     const asker = askerOf(context);
     const stored = await readOpenChat(context, input.chatId);
@@ -532,7 +531,7 @@ export const chatMove = defineOperation({
     if (moved.kind === "rejected") return notMoved(moved.code);
     signalChat(scope, { kind: "organisation" });
     return { kind: "done", outcome };
-  }),
+  },
 });
 
 function notMoved(
@@ -783,7 +782,7 @@ export const chatDelete = defineOperation({
     en: () => "The chat is deleted.",
     ja: () => "チャットを削除しました。",
   },
-  run: lookAgain(async (context, { chatId }) => {
+  run: async (context, { chatId }) => {
     const { env, scope, key } = context;
     const asker = askerOf(context);
     const deletion = await readChatDeletion(scope.database, asker, chatId);
@@ -811,7 +810,7 @@ export const chatDelete = defineOperation({
     return deleted.kind === "deleted"
       ? { kind: "done", outcome: { chatId } }
       : refused("chat_delete_unfinished");
-  }),
+  },
 });
 
 async function deletionStop(

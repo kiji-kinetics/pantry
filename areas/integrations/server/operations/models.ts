@@ -12,15 +12,16 @@ import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capabili
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   defineOperation,
+  OVERTAKEN,
   refused,
   type OperationCard,
   type OperationCardContext,
   type OperationContext,
   type OperationFact,
   type OperationRefusal,
-  type OperationRefused,
-  type OperationRun,
   type Words,
+  type Attempt,
+  type NotDone,
 } from "@kiji-kinetics/operations/operation";
 import { oneOf } from "@kiji-kinetics/operations/read";
 import { Type } from "typebox";
@@ -112,10 +113,11 @@ function isRefusal(problem: ModelSelectionProblem): problem is Refusal {
   return Object.hasOwn(REFUSALS, problem);
 }
 
-function notSelected(
-  problem: ModelSelectionProblem,
-): OperationRefused<Refusal> | Readonly<{ kind: "unavailable" }> {
-  return isRefusal(problem) ? refused(problem) : { kind: "unavailable" };
+function notSelected(problem: ModelSelectionProblem): NotDone<Refusal> {
+  if (isRefusal(problem)) return refused(problem);
+  return problem === "configuration_version_conflict"
+    ? OVERTAKEN
+    : { kind: "unavailable" };
 }
 
 type ModelSelect = Readonly<{
@@ -232,7 +234,7 @@ export const aiModelSelect = defineOperation({
   run: async (
     context: OperationContext<Env>,
     { account },
-  ): Promise<OperationRun<ModelSelect, Refusal>> => {
+  ): Promise<Attempt<ModelSelect, Refusal>> => {
     const { selection, configurationVersion } = await readSelected(context);
     const before = selection.kind;
     if (before === account)

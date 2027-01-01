@@ -679,7 +679,7 @@ sheet through its own route (KIT-04).
 | `card`                 | The lines of the decision card with the values of today, or the refusal that the step gets today                                                                                                                                                                                                                                                                                                 |
 | `say`, `spoken`        | The spoken sentence of the outcome, and the sentences that ask for the operation by voice                                                                                                                                                                                                                                                                                                        |
 | `humanOnly`            | `approval`, `secret`, `sign_in` or `before_live` (the shop has no agent before it goes live): the only reasons for an operation that no agent may ask for. Only such an operation can have the role viewer                                                                                                                                                                                       |
-| `run`                  | The change. It returns `done`, `refused` with a code, or `unavailable` (nothing changed). A thrown error means "not known"                                                                                                                                                                                                                                                                       |
+| `run`                  | The change. It returns `done`, `refused` with a code, `OVERTAKEN` (another save came first) or `unavailable` (nothing changed). A thrown error means "not known"                                                                                                                                                                                                                                 |
 
 The Worker does not start with a wrong definition. `createOperationRegistry` refuses:
 
@@ -825,13 +825,24 @@ the change, and the store writes nothing when it has that value.
   after the change. If not, a `key` step stays `unknown`, and the agent tells the person
   what the record shows. A `value` step gets a new card.
 - **A run with no person** recovers nothing by itself: a person decides.
-- **Two equal calls at the same moment** have two keys, for example from two tabs, or from a
-  person and the agent. The store accepts one of them. An operation of a chat, a project, a
-  Case or a goal then reads the record again and runs one more time (`lookAgain` of
-  `foundation/conversation/operations/parts.ts`). So the second caller gets `changed: false`,
-  or the refusal that is true now. If the store refuses two times, the answer is
-  `unavailable`. `project.share` with the members that the project has already is done, not
-  refused.
+- **Two equal calls at the same moment** come from a double press, two tabs, or a person and
+  the agent. The store accepts one of them. The other run then reads the record again and
+  runs one more time (`defineOperation`). So the second caller gets `changed: false`, or
+  the refusal that is true now.
+  - `run` answers `OVERTAKEN` when another save came first. Then the operation looks again
+    at once, after 0.25 seconds and after one more second. If each look is overtaken, the
+    answer is `unavailable`.
+  - A refusal with the status 409 gets one more look, because a refusal writes nothing. A
+    step that sends gets no second look after a refusal.
+  - `publishOrganisationPolicy` tries again in the same way, so the step that saved a
+    change also gives its true outcome.
+- **A new agent, its skill and its place** are saved only when the Organisation has no
+  active one with that name, or that version in that area. So two equal calls make one.
+- **Two calls of a step that sends, with one key:** the activity line of the key is the
+  claim. Only the run that wrote the line sends. The other run waits for a maximum of 6
+  seconds for the receipt and answers with it. If the first run was refused, the other
+  run takes the claim. If no outcome comes, the answer is `unknown`, and nothing is sent.
+- `project.share` with the members that the project has already is done, not refused.
 
 ### The callers of a change
 

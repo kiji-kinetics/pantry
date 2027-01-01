@@ -12,12 +12,14 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import { parseChannelId, parseWorkspaceId } from "@kiji-kinetics/kernel/ids";
 import {
   defineOperation,
+  OVERTAKEN,
   refused,
   type OperationCard,
   type OperationCardContext,
   type OperationContext,
   type OperationRefusal,
   type OperationRun,
+  type Attempt,
 } from "@kiji-kinetics/operations/operation";
 import { oneOf } from "@kiji-kinetics/operations/read";
 import { assertNever } from "@kiji-kinetics/std";
@@ -360,7 +362,7 @@ export const organisationSetupSave = defineOperation({
   run: async (
     context: StepContext,
     input,
-  ): Promise<OperationRun<SetupSaved, SetupRefusal>> => {
+  ): Promise<Attempt<SetupSaved, SetupRefusal>> => {
     const { scope, actor, now } = context;
     const setup = await readSetup(context, input);
     if (setup.kind === "refused") return setup;
@@ -393,9 +395,10 @@ export const organisationSetupSave = defineOperation({
         return refused("shop_state");
       case "organisation_not_found":
       case "organisation_placement_conflict":
-      case "configuration_version_conflict":
       case "commerce_system_missing":
         return { kind: "unavailable" };
+      case "configuration_version_conflict":
+        return OVERTAKEN;
       default:
         return assertNever(saved.error);
     }

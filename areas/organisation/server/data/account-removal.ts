@@ -268,7 +268,14 @@ export async function removeIntegrationAccount(input: {
       },
     }),
   );
-  await session.batch(statements);
+  try {
+    await session.batch(statements);
+  } catch (error) {
+    const latest = await readOrganisationState(session, input.organisationId);
+    if (latest?.configurationVersion === state.configurationVersion)
+      throw error;
+    return { ok: false, error: { code: "configuration_version_conflict" } };
+  }
   if (sharedSlackInstallation)
     await revokeDisabledSlackOrganisationConnection(input.directory, {
       organisationId: input.organisationId,

@@ -2,7 +2,7 @@ import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
-import { errorMessage } from "@kiji-kinetics/std";
+import { errorMessage, sleep } from "@kiji-kinetics/std";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { compilePublishAndActivateOrganisationPolicy } from "./policy-snapshot";
 
@@ -11,7 +11,23 @@ type PublishedPolicy = Extract<
   { ok: true }
 >["value"];
 
+const OVERTAKEN_WAITS_MS = [100, 400];
+
 export async function publishOrganisationPolicy(
+  env: Env,
+  scope: OrganisationExecutionScope,
+  now: number,
+): Promise<PublishedPolicy | null> {
+  let published = await publishCurrentPolicy(env, scope, now);
+  for (const wait of OVERTAKEN_WAITS_MS) {
+    if (published !== null) break;
+    await sleep(wait);
+    published = await publishCurrentPolicy(env, scope, now);
+  }
+  return published;
+}
+
+async function publishCurrentPolicy(
   env: Env,
   scope: OrganisationExecutionScope,
   now: number,

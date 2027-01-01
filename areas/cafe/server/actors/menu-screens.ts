@@ -174,7 +174,14 @@ export class MenuScreens {
       userId: UserId;
       now: number;
     }>,
-  ): Promise<"paired" | "screen_limit"> {
+  ): Promise<"paired" | "screen_limit" | "screen_exists"> {
+    const tokenHash = await sha256Hex(input.secret);
+    if (
+      this.#sql
+        .exec("SELECT 1 FROM menu_screen WHERE screen_id = ?", input.screenId)
+        .toArray().length > 0
+    )
+      return "screen_exists";
     const count = this.#sql
       .exec<{ count: number }>(
         "SELECT count(*) AS count FROM menu_screen WHERE removed_at IS NULL",
@@ -188,7 +195,7 @@ export class MenuScreens {
       input.screenId,
       input.name,
       input.boardId,
-      await sha256Hex(input.secret),
+      tokenHash,
       input.userId,
       input.now,
     );

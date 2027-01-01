@@ -30,14 +30,15 @@ import { ACCESS_TEXTS } from "@kiji-kinetics/control-api/texts/access";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   defineOperation,
+  OVERTAKEN,
   refused,
   type OperationCard,
   type OperationCardContext,
   type OperationContext,
   type OperationFact,
   type OperationRefusal,
-  type OperationRun,
   type Words,
+  type Attempt,
 } from "@kiji-kinetics/operations/operation";
 import { CODE_WORD, oneOf } from "@kiji-kinetics/operations/read";
 import type { ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
@@ -443,7 +444,7 @@ export const accessChange = defineOperation({
   run: async (
     context: OperationContext<Env>,
     input,
-  ): Promise<OperationRun<AccessChangeResult, Refusal>> => {
+  ): Promise<Attempt<AccessChangeResult, Refusal>> => {
     const applied = await applyAccessRequests(
       context.env,
       context.scope,
@@ -451,9 +452,7 @@ export const accessChange = defineOperation({
       await operationMutation(context, "access.change", input),
     );
     if (applied.ok) return { kind: "done", outcome: applied.value };
-    return isRefusal(applied.error)
-      ? refused(applied.error)
-      : { kind: "unavailable" };
+    return isRefusal(applied.error) ? refused(applied.error) : OVERTAKEN;
   },
 });
 
@@ -532,7 +531,7 @@ export const accessDefaultsApply = defineOperation({
   run: async (
     context: OperationContext<Env>,
     input,
-  ): Promise<OperationRun<Applied, never>> => {
+  ): Promise<Attempt<Applied, never>> => {
     const { env, scope, now } = context;
     const plan = await planAccessDefaults(scope);
     if (plan === null) return { kind: "unavailable" };
@@ -551,6 +550,6 @@ export const accessDefaultsApply = defineOperation({
           kind: "done",
           outcome: { added: plan.modes.length + plan.grants.length },
         }
-      : { kind: "unavailable" };
+      : OVERTAKEN;
   },
 });

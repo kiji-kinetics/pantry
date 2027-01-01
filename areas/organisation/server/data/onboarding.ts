@@ -787,12 +787,23 @@ export async function ensureCurrentReadinessFromSignals(input: {
     now: input.now,
     ...(await input.signals()),
   };
-  if (current === null || current.readinessVersion === 0) {
-    return evaluateAndStoreReadiness(evaluation);
+  if (
+    current !== null &&
+    current.readinessVersion > 0 &&
+    !(await readinessAssessmentStale(evaluation, current))
+  )
+    return current;
+  try {
+    return await evaluateAndStoreReadiness(evaluation);
+  } catch (error) {
+    const twin = await readCurrentReadiness(input);
+    if (
+      twin === null ||
+      twin.readinessVersion <= (current?.readinessVersion ?? 0)
+    )
+      throw error;
+    return twin;
   }
-  return (await readinessAssessmentStale(evaluation, current))
-    ? evaluateAndStoreReadiness(evaluation)
-    : current;
 }
 
 async function readinessAssessmentStale(

@@ -119,13 +119,15 @@ export async function beginActivity(
 ): Promise<
   Readonly<{
     activityId: string;
+    isNew: boolean;
     settle: (outcome: ActivityOutcome) => Promise<void>;
   }>
 > {
   const { scope } = start;
-  const activityId = await insertActivity(start, "unknown", now());
+  const { activityId, isNew } = await insertActivity(start, "unknown", now());
   return {
     activityId,
+    isNew,
     settle: (outcome) => settleActivity(scope, activityId, outcome, now()),
   };
 }
@@ -142,12 +144,12 @@ async function insertActivity(
   start: ActivityStart,
   status: ActivityStatus,
   now: number,
-): Promise<string> {
+): Promise<Readonly<{ activityId: string; isNew: boolean }>> {
   const { scope, turn, what } = start;
   const activityId = await activityIdOf(start.key);
   const operation = what.kind === "operation" ? what : null;
   const tool = what.kind === "tool" ? what : null;
-  await scope.database
+  const inserted = await scope.database
     .prepare(
       `INSERT INTO activity (
          organisation_id, activity_id, caller, person_id, reader_key, read_role,
@@ -188,7 +190,21 @@ async function insertActivity(
       start.screenName ?? null,
     )
     .run();
-  return activityId;
+  return { activityId, isNew: inserted.meta.changes > 0 };
+}
+
+export async function reopenFailedActivity(
+  { database, organisationId }: OrganisationExecutionScope,
+  activityId: string,
+): Promise<boolean> {
+  const reopened = await database
+    .prepare(
+      `UPDATE activity SET status = 'unknown', settled_at = NULL
+        WHERE organisation_id = ? AND activity_id = ? AND status = 'failed'`,
+    )
+    .bind(organisationId, activityId)
+    .run();
+  return reopened.meta.changes > 0;
 }
 
 export async function settleActivity(

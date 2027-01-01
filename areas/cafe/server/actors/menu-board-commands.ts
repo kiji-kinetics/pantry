@@ -133,7 +133,7 @@ async function runCommand(
       });
       return paired === "paired"
         ? { ok: true, value: { screenId: command.screenId } }
-        : { ok: false, error: { code: "menu_screen_limit" } };
+        : { ok: false, error: { code: `menu_${paired}` } };
     }
     case "assign_screen":
       if (!parts.boards.exists(command.boardId))

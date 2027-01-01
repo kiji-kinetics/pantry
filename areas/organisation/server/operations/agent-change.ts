@@ -21,14 +21,16 @@ import {
 } from "@kiji-kinetics/conversation/data/agent-operation-runner";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
+  OVERTAKEN,
   refused,
+  type Attempt,
+  type NotDone,
   type OperationCard,
   type OperationCardContext,
   type OperationContext,
   type OperationFact,
   type OperationRefusal,
   type OperationRefused,
-  type OperationRun,
   type Words,
 } from "@kiji-kinetics/operations/operation";
 import { textLimit } from "@kiji-kinetics/contract-schema";
@@ -302,7 +304,7 @@ export function agentChange<
     run: async (
       context: OperationContext<Env>,
       input: Input,
-    ): Promise<OperationRun<Outcome, Refusal | AgentRefusal>> => {
+    ): Promise<Attempt<Outcome, Refusal | AgentRefusal>> => {
       const step = await planned(context, input);
       if (step.kind === "refused") return step;
       if (step.kind === "unchanged")
@@ -371,7 +373,7 @@ const INVALID: Readonly<Record<string, AgentRefusal>> = {
 
 function notChanged(
   error: AgentOperationsError | PublishedResourceBoundaryError,
-): Refused | Readonly<{ kind: "unavailable" }> {
+): NotDone<AgentRefusal> {
   switch (error.code) {
     case "agent_operation_not_found":
       return refused(MISSING[error.field] ?? "version_changed");
@@ -387,6 +389,7 @@ function notChanged(
     case "revision_conflict":
       return refused("version_changed");
     case "agent_operation_persistence_failed":
+      return OVERTAKEN;
     case "unavailable":
       return { kind: "unavailable" };
     default:

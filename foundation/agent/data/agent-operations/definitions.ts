@@ -35,7 +35,10 @@ export async function createDefinition(
           `INSERT INTO agent_definition (
          agent_definition_id, organisation_id, display_name, role, purpose, lifecycle,
          current_revision, created_by_user_id, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, 'active', 1, ?, ?, ?)`,
+       ) SELECT ?1, ?2, ?3, ?4, ?5, 'active', 1, ?6, ?7, ?8
+       WHERE NOT EXISTS (SELECT 1 FROM agent_definition
+         WHERE organisation_id = ?2 AND display_name = ?3
+           AND lifecycle = 'active')`,
         )
         .bind(
           command.operationId,
@@ -321,7 +324,14 @@ export async function installAgent(
          installation_id, organisation_id, agent_definition_id, definition_revision,
          policy_revision, granted_capabilities_json, lifecycle,
          created_by_user_id, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
+       ) SELECT ?1, ?2, ?3, ?4, ?5, ?6, 'active', ?7, ?8, ?9
+       WHERE NOT EXISTS (SELECT 1 FROM agent_installation AS other
+         JOIN agent_area_assignment AS place
+           ON place.installation_id = other.installation_id
+        WHERE other.organisation_id = ?2 AND other.agent_definition_id = ?3
+          AND other.definition_revision = ?4
+          AND other.granted_capabilities_json = ?6
+          AND other.lifecycle = 'active' AND place.area_id = ?10)`,
         )
         .bind(
           command.operationId,
@@ -333,6 +343,7 @@ export async function installAgent(
           command.actorUserId,
           command.now,
           command.now,
+          command.areaId,
         ),
       db
         .prepare(

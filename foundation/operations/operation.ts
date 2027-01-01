@@ -12,7 +12,7 @@ import type {
 import type { AuthorizedSharedScreen } from "@kiji-kinetics/control/worker/authorization";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import { isRecord } from "@kiji-kinetics/std";
+import { isRecord, sleep } from "@kiji-kinetics/std";
 import { spokenForm, type HeardWords, type SpokenForm } from "./spoken";
 
 export type Words = OperationWords;
@@ -146,6 +146,16 @@ export function refused<Refusal extends string>(
     : { kind: "refused", code, detail };
 }
 
+export const OVERTAKEN = { kind: "overtaken" } as const;
+
+export type Attempt<Outcome, Refusal extends string> =
+  OperationRun<Outcome, Refusal> | typeof OVERTAKEN;
+
+export type NotDone<Refusal extends string> = Exclude<
+  Attempt<never, Refusal>,
+  { kind: "done" }
+>;
+
 export type OperationCard<Refusal extends string, Outcome = never> =
   | Readonly<{ kind: "card"; facts: readonly OperationFact[] }>
   | Readonly<{
@@ -212,7 +222,7 @@ type OperationSpec<
   run: (
     context: OperationContext<Bindings>,
     input: Static<Input>,
-  ) => Promise<OperationRun<Static<Outcome>, Refusal>>;
+  ) => Promise<Attempt<Static<Outcome>, Refusal>>;
 }>;
 
 export type Operation<Bindings = never, Id extends string = string> = Readonly<{
@@ -274,6 +284,26 @@ function requireFacts(id: string, schema: unknown): void {
 function checkOutcome(id: string, schema: TSchema, outcome: unknown): void {
   if (!Value.Check(schema, outcome))
     throw new Error(`${id} returned an outcome outside its schema`);
+}
+
+const OVERTAKEN_WAITS_MS = [250, 1_000];
+
+function lostRace<Refusal extends string>(
+  {
+    refusals,
+    destination,
+  }: Readonly<{
+    refusals: Readonly<Record<Refusal, OperationRefusal>>;
+    destination?: unknown;
+  }>,
+  attempt: Attempt<unknown, Refusal>,
+): boolean {
+  return (
+    attempt.kind === "overtaken" ||
+    (attempt.kind === "refused" &&
+      destination === undefined &&
+      refusals[attempt.code].status === 409)
+  );
 }
 
 type AdmittedInput =
@@ -425,7 +455,18 @@ export function defineOperation<
         spec.say.ja(typedOutcome(outcome), typedInput(input)),
     },
     run: async (context, input) => {
-      const result = await spec.run(context, typedInput(input));
+      const attempt = () => spec.run(context, typedInput(input));
+      const first = await attempt();
+      let last = lostRace(spec, first) ? await attempt() : first;
+      for (const wait of OVERTAKEN_WAITS_MS) {
+        if (last.kind !== "overtaken") break;
+        await sleep(wait);
+        last = await attempt();
+      }
+      const result: OperationRun<Static<Outcome>, Refusal> = last.kind ===
+      "overtaken"
+        ? { kind: "unavailable" }
+        : last;
       if (result.kind === "done")
         checkOutcome(spec.id, spec.outcome, result.outcome);
       return result;

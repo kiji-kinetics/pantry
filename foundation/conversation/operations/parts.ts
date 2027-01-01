@@ -9,11 +9,9 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId, PersonId } from "@kiji-kinetics/kernel/ids";
 import type {
   OperationCardContext,
-  OperationContext,
   OperationFact,
   OperationReaders,
   OperationRefusal,
-  OperationRun,
   Words,
 } from "@kiji-kinetics/operations/operation";
 import { sha256Hex } from "@kiji-kinetics/std";
@@ -167,33 +165,6 @@ export function askerOf({ scope, actor }: ScopeOfStep): ConversationScope {
 
 export async function stepId(key: string): Promise<string> {
   return `op_${(await sha256Hex(key)).slice(0, 40)}`;
-}
-
-export const OVERTAKEN = { kind: "overtaken" } as const;
-
-export type Attempt<Outcome, Refusal extends string> =
-  OperationRun<Outcome, Refusal> | typeof OVERTAKEN;
-
-export type NotDone<Refusal extends string> = Exclude<
-  Attempt<never, Refusal>,
-  { kind: "done" }
->;
-
-export function lookAgain<Input, Outcome, Refusal extends string>(
-  attempt: (
-    context: OperationContext<Env>,
-    input: Input,
-  ) => Promise<Attempt<Outcome, Refusal>>,
-) {
-  return async (
-    context: OperationContext<Env>,
-    input: Input,
-  ): Promise<OperationRun<Outcome, Refusal>> => {
-    const first = await attempt(context, input);
-    if (first.kind !== "overtaken") return first;
-    const second = await attempt(context, input);
-    return second.kind === "overtaken" ? { kind: "unavailable" } : second;
-  };
 }
 
 export function writtenFact(label: Words, after: string): OperationFact {

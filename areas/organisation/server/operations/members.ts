@@ -4,13 +4,15 @@ import { signalChat } from "@kiji-kinetics/conversation/chat/signals";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   defineOperation,
+  OVERTAKEN,
   refused,
   type OperationCard,
   type OperationCardContext,
   type OperationContext,
   type OperationRefusal,
-  type OperationRun,
   type Words,
+  type Attempt,
+  type NotDone,
 } from "@kiji-kinetics/operations/operation";
 import { oneOf } from "@kiji-kinetics/operations/read";
 import {
@@ -123,9 +125,7 @@ type MembershipError = Extract<
   { ok: false }
 >["error"];
 
-function notChanged(
-  error: MembershipError,
-): Exclude<OperationRun<never, Refusal>, { kind: "done" }> {
+function notChanged(error: MembershipError): NotDone<Refusal> {
   switch (error.code) {
     case "organisation_membership_not_found":
       return refused("member_not_found");
@@ -136,7 +136,7 @@ function notChanged(
     case "organisation_lifecycle_conflict":
       return refused("shop_state");
     case "configuration_version_conflict":
-      return { kind: "unavailable" };
+      return OVERTAKEN;
     default:
       return assertNever(error);
   }
@@ -213,7 +213,7 @@ export const memberRoleSet = defineOperation({
   run: async (
     context: OperationContext<Env>,
     input,
-  ): Promise<OperationRun<RoleSet, Refusal>> => {
+  ): Promise<Attempt<RoleSet, Refusal>> => {
     const { scope, actor, now } = context;
     const { personId, role } = input;
     const member = (await readMembers(context)).find(
@@ -294,7 +294,7 @@ export const memberRemove = defineOperation({
   run: async (
     context: OperationContext<Env>,
     input,
-  ): Promise<OperationRun<Removed, Refusal>> => {
+  ): Promise<Attempt<Removed, Refusal>> => {
     const { scope, actor, now } = context;
     const { personId } = input;
     const member = (await readMembers(context)).find(

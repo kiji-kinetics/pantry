@@ -10,13 +10,15 @@ import { signalChat } from "@kiji-kinetics/conversation/chat/signals";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   defineOperation,
+  OVERTAKEN,
   refused,
   type OperationCard,
   type OperationCardContext,
   type OperationContext,
   type OperationFact,
   type OperationRefusal,
-  type OperationRun,
+  type Attempt,
+  type NotDone,
 } from "@kiji-kinetics/operations/operation";
 import { oneOf } from "@kiji-kinetics/operations/read";
 import { assertNever } from "@kiji-kinetics/std";
@@ -71,7 +73,7 @@ const REFUSALS = {
 type Refusal = keyof typeof REFUSALS;
 type CardContext = OperationCardContext<Env>;
 type StepContext = OperationContext<Env>;
-type NotChanged = Exclude<OperationRun<never, Refusal>, { kind: "done" }>;
+type NotChanged = NotDone<Refusal>;
 
 const STEP = { ...ORGANISATION_STEP, refusals: REFUSALS } as const;
 const NO_INPUT = Type.Object({}, { additionalProperties: false });
@@ -110,8 +112,9 @@ function notChanged({ code }: ChangeError): NotChanged {
       return refused("shop_state");
     case "organisation_not_found":
     case "organisation_placement_conflict":
-    case "configuration_version_conflict":
       return { kind: "unavailable" };
+    case "configuration_version_conflict":
+      return OVERTAKEN;
     default:
       return assertNever(code);
   }
@@ -165,7 +168,7 @@ export const organisationRename = defineOperation({
   run: async (
     context: StepContext,
     input,
-  ): Promise<OperationRun<Changed, Refusal>> => {
+  ): Promise<Attempt<Changed, Refusal>> => {
     const { env, scope, actor, now } = context;
     const name = input.name.trim();
     if ((await readShop(context)).name === name)
@@ -287,7 +290,7 @@ export const organisationArchive = defineOperation({
   run: async (
     context: StepContext,
     input,
-  ): Promise<OperationRun<Archived, Refusal>> => {
+  ): Promise<Attempt<Archived, Refusal>> => {
     const { lifecycle } = await readShop(context);
     if (lifecycle === "purging" || lifecycle === "purged")
       return refused("organisation_purge_started");
@@ -374,8 +377,15 @@ export const organisationRestore = defineOperation({
   run: async (
     context: StepContext,
     input,
-  ): Promise<OperationRun<Restored, Refusal>> => {
+  ): Promise<Attempt<Restored, Refusal>> => {
     const { env, scope, actor, now } = context;
+    const { lifecycle } = await readShop(context);
+    if (
+      lifecycle === "configuring" ||
+      lifecycle === "activating" ||
+      lifecycle === "active"
+    )
+      return { kind: "done", outcome: { state: lifecycle, changed: false } };
     const restored = await restoreOrganisation({
       directory: env.DB,
       execution: scope,
@@ -455,7 +465,7 @@ export const organisationDelete = defineOperation({
   run: async (
     context: StepContext,
     input,
-  ): Promise<OperationRun<Deleted, Refusal>> => {
+  ): Promise<Attempt<Deleted, Refusal>> => {
     const { env, scope, actor, now } = context;
     const shop = await readShop(context);
     if (ended(shop, now))

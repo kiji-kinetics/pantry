@@ -15,14 +15,15 @@ import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import {
   defineOperation,
+  OVERTAKEN,
   refused,
   type OperationCard,
   type OperationCardContext,
   type OperationContext,
   type OperationFact,
   type OperationRefusal,
-  type OperationRun,
   type Words,
+  type Attempt,
 } from "@kiji-kinetics/operations/operation";
 import { orNull } from "@kiji-kinetics/operations/read";
 import { Type } from "typebox";
@@ -268,7 +269,7 @@ async function stopAccount(
   context: OperationContext<Env>,
   account: IntegrationAccount,
   mailbox: "stand_down" | "erase",
-): Promise<"stopped" | "unavailable"> {
+): Promise<"stopped" | "overtaken" | "unavailable"> {
   const { env, scope, actor, now } = context;
   const { integrationAccountId, organisationId } = account;
   const teardown = await connectionParts
@@ -302,6 +303,8 @@ async function stopAccount(
       now,
     });
     if (stopped.ok) return "stopped";
+    if (stopped.error.code === "integration_account_inactive")
+      return "overtaken";
     if (stopped.error.code !== "configuration_version_conflict")
       throw new Error(`The account did not stop: ${stopped.error.code}`);
   }
@@ -352,15 +355,16 @@ export const integrationAccountDisable = defineOperation({
   run: async (
     context: OperationContext<Env>,
     { accountId },
-  ): Promise<OperationRun<AccountChange, "integration_account_not_found">> => {
+  ): Promise<Attempt<AccountChange, "integration_account_not_found">> => {
     const account = await accountOf(context, accountId);
     if (account === null || account.lifecycle.kind === "revoked")
       return refused("integration_account_not_found");
     if (account.lifecycle.kind === "disabled")
       return { kind: "done", outcome: { accountId, changed: false } };
-    return (await stopAccount(context, account, "stand_down")) === "stopped"
+    const end = await stopAccount(context, account, "stand_down");
+    return end === "stopped"
       ? { kind: "done", outcome: { accountId, changed: true } }
-      : { kind: "unavailable" };
+      : { kind: end };
   },
 });
 
@@ -450,15 +454,15 @@ export const integrationAccountRemove = defineOperation({
   run: async (
     context: OperationContext<Env>,
     { accountId },
-  ): Promise<OperationRun<AccountChange, RemovalRefusal>> => {
+  ): Promise<Attempt<AccountChange, RemovalRefusal>> => {
     const account = await accountOf(context, accountId);
     if (account === null) return refused("integration_account_not_found");
     if (account.lifecycle.kind === "revoked")
       return { kind: "done", outcome: { accountId, changed: false } };
     const blocker = await removalBlocker(context, account);
     if (blocker !== null) return refused(blocker);
-    if ((await stopAccount(context, account, "erase")) === "unavailable")
-      return { kind: "unavailable" };
+    const end = await stopAccount(context, account, "erase");
+    if (end !== "stopped") return { kind: end };
     const { env, actor, now } = context;
     const removed = await organisationServices.use().removeIntegrationAccount({
       ...target(context),
@@ -472,8 +476,14 @@ export const integrationAccountRemove = defineOperation({
       ),
       now,
     });
-    if (!removed.ok)
+    if (!removed.ok) {
+      if (
+        removed.error.code === "configuration_version_conflict" ||
+        removed.error.code === "integration_account_not_disabled"
+      )
+        return OVERTAKEN;
       throw new Error(`The account is off and stays: ${removed.error.code}`);
+    }
     return { kind: "done", outcome: { accountId, changed: true } };
   },
 });
@@ -581,7 +591,7 @@ export const integrationAccountDefaultSet = defineOperation({
   run: async (
     context: OperationContext<Env>,
     { accountId },
-  ): Promise<OperationRun<DefaultSet, DefaultRefusal>> => {
+  ): Promise<Attempt<DefaultSet, DefaultRefusal>> => {
     const account = await accountOf(context, accountId);
     if (account === null) return refused("integration_account_not_found");
     const switched = await switchDefaultIntegrationAccount({
@@ -611,7 +621,7 @@ export const integrationAccountDefaultSet = defineOperation({
           outcome: { accountId, changed: false, before: accountId },
         };
       case "configuration_version_conflict":
-        return { kind: "unavailable" };
+        return OVERTAKEN;
       case "integration_account_inactive":
         return refused("default_account_target_inactive");
       case "integration_account_corrupt":
@@ -708,7 +718,7 @@ export const integrationAccountResourcesRefresh = defineOperation({
   run: async (
     context: OperationContext<Env>,
     { accountId },
-  ): Promise<OperationRun<ResourcesRefreshed, ResourcesRefusal>> => {
+  ): Promise<Attempt<ResourcesRefreshed, ResourcesRefusal>> => {
     const account = await accountOf(context, accountId);
     if (account === null) return refused("integration_account_not_found");
     const { env, scope, now } = context;

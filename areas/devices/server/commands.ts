@@ -90,18 +90,40 @@ export async function runDeviceCommand(
       command: DeviceCommand;
     }>,
 ): Promise<DeviceCommandResult> {
-  const { scope, subjectId, command } = input;
-  if (input.idempotencyKey !== null) {
-    const replay = await readEventByIdempotencyKey(
-      scope.database,
-      scope.organisationId,
-      input.idempotencyKey,
-    );
-    if (replay !== null)
-      return replay.subjectId === subjectId
-        ? { ok: true, receiptId: replay.eventId, replayed: true }
-        : { ok: false, code: "device_state_conflict" };
+  const before = await replayedCommand(input);
+  if (before !== null) return before;
+  try {
+    return await applyDeviceCommand(input);
+  } catch (error) {
+    const twin = await replayedCommand(input);
+    if (twin === null) throw error;
+    return twin;
   }
+}
+
+type CommandRun = Parameters<typeof runDeviceCommand>[0];
+
+async function replayedCommand({
+  scope,
+  subjectId,
+  idempotencyKey,
+}: CommandRun): Promise<DeviceCommandResult | null> {
+  if (idempotencyKey === null) return null;
+  const replay = await readEventByIdempotencyKey(
+    scope.database,
+    scope.organisationId,
+    idempotencyKey,
+  );
+  if (replay === null) return null;
+  return replay.subjectId === subjectId
+    ? { ok: true, receiptId: replay.eventId, replayed: true }
+    : conflict();
+}
+
+async function applyDeviceCommand(
+  input: CommandRun,
+): Promise<DeviceCommandResult> {
+  const { scope, subjectId, command } = input;
   const subject = await readDeviceSubject(scope, subjectId);
   if (subject === null) return { ok: false, code: "device_not_found" };
   if (!deviceCommandOpen(subject, command)) return conflict();

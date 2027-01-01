@@ -11,13 +11,14 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import {
   defineOperation,
+  OVERTAKEN,
   refused,
   type OperationCard,
   type OperationContext,
   type OperationFact,
   type OperationRefused,
-  type OperationRun,
   type Words,
+  type Attempt,
 } from "@kiji-kinetics/operations/operation";
 import {
   capabilityWords,
@@ -123,7 +124,7 @@ async function publishLimits(
   { scope, actor, now }: OperationContext<Env>,
   { id, state }: Mailbox,
   limits: MailboxLimits,
-): Promise<EnabledPolicy> {
+): Promise<EnabledPolicy | null> {
   const published = await publishMailboxIngressPolicy({
     db: scope.database,
     organisationId: scope.organisationId,
@@ -133,9 +134,9 @@ async function publishLimits(
     publishedBy: actor.member.userId,
     now,
   });
-  if (!published.ok || published.value.kind !== "enabled")
-    throw new Error("The policy of the mailbox was not saved");
-  return published.value;
+  return published.ok && published.value.kind === "enabled"
+    ? published.value
+    : null;
 }
 
 async function processMail(
@@ -523,16 +524,15 @@ export const agentMailboxTurnOn = defineOperation({
   run: async (
     context: OperationContext<Env>,
     input,
-  ): Promise<OperationRun<TurnOnOutcome, TurnOnRefusal>> => {
+  ): Promise<Attempt<TurnOnOutcome, TurnOnRefusal>> => {
     const { env, scope, actor, now } = context;
     const plan = await planTurnOn(context, input);
     if (plan.kind === "refused") return plan;
     const { id, state, consent, starts } = plan;
     const setup = await putAgentToWork(context, id, plan.setup);
-    if (setup === null || setup.installationId === null)
-      return { kind: "unavailable" };
+    if (setup === null || setup.installationId === null) return OVERTAKEN;
     const binding = await bindingOf(context, id, setup);
-    if (binding === null) return { kind: "unavailable" };
+    if (binding === null) return OVERTAKEN;
     const requests = await missingMailboxAccess(setup, scope, id, binding);
     if (requests.length > 0) {
       const applied = await applyAccessRequests(
@@ -541,7 +541,7 @@ export const agentMailboxTurnOn = defineOperation({
         requests,
         await operationMutation(context, "agent_mailbox.access", requests),
       );
-      if (!applied.ok) return { kind: "unavailable" };
+      if (!applied.ok) return OVERTAKEN;
     }
     if (consent !== null && input.acceptedModel !== null) {
       const accepted = await consentToGmailModel({
@@ -556,7 +556,7 @@ export const agentMailboxTurnOn = defineOperation({
         ),
         now,
       });
-      if (!accepted.ok) return { kind: "unavailable" };
+      if (!accepted.ok) return OVERTAKEN;
     }
     if (starts) {
       const policy =
@@ -571,8 +571,8 @@ export const agentMailboxTurnOn = defineOperation({
                 integrationAccountId: id,
               })) ?? DEFAULT_MAILBOX_LIMITS,
             );
-      if (!(await processMail(context, id, policy)))
-        return { kind: "unavailable" };
+      if (policy === null || !(await processMail(context, id, policy)))
+        return OVERTAKEN;
     }
     return {
       kind: "done",
@@ -682,15 +682,15 @@ export const agentMailboxLimitsSet = defineOperation({
   run: async (
     context: OperationContext<Env>,
     input,
-  ): Promise<OperationRun<LimitsOutcome, LimitsRefusal>> => {
+  ): Promise<Attempt<LimitsOutcome, LimitsRefusal>> => {
     const plan = await planLimits(context, input);
     if (plan.kind === "refused") return plan;
     const { id, limits, outcome } = plan;
     if (!outcome.changed) return { kind: "done", outcome };
     const policy = await publishLimits(context, plan, limits);
-    return (await processMail(context, id, policy))
+    return policy !== null && (await processMail(context, id, policy))
       ? { kind: "done", outcome }
-      : { kind: "unavailable" };
+      : OVERTAKEN;
   },
 });
 

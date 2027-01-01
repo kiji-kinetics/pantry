@@ -11,6 +11,8 @@ import {
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { PersonId } from "@kiji-kinetics/kernel/ids";
 import {
+  OVERTAKEN,
+  type NotDone,
   defineOperation,
   refused,
   type OperationCard,
@@ -36,9 +38,7 @@ import {
   HISTORY_CLOSED,
   LABELS,
   listMembers,
-  lookAgain,
   NONE,
-  OVERTAKEN,
   PERSON_ID,
   PROJECT_ID,
   PROJECT_MISSING,
@@ -49,7 +49,6 @@ import {
   REVISION,
   stepId,
   writtenFact,
-  type NotDone,
   type StepContext,
 } from "./parts";
 
@@ -251,7 +250,7 @@ export const chatShare = defineOperation({
         ? "プロジェクトのメンバーがチャットを読めるようになりました。"
         : "チャットはすでにこのプロジェクトで共有されています。",
   },
-  run: lookAgain(async (context, input) => {
+  run: async (context, input) => {
     const { env, scope, key } = context;
     const { chatId, projectId } = input;
     const { userId } = askerOf(context);
@@ -277,7 +276,7 @@ export const chatShare = defineOperation({
       default:
         return lostRace(shared) ? OVERTAKEN : refused(shared.code);
     }
-  }),
+  },
 });
 
 const PROJECT_SHARE_REFUSALS = {
@@ -500,7 +499,7 @@ export const projectShare = defineOperation({
     en: () => "The project is shared now.",
     ja: () => "プロジェクトを共有しました。",
   },
-  run: lookAgain(async (context, input) => {
+  run: async (context, input) => {
     const opened = await openProjectShare(context, input);
     if (opened.kind === "refused") return opened;
     const { project, given, there } = opened;
@@ -518,7 +517,7 @@ export const projectShare = defineOperation({
         outcome: { projectId: project.id, members: given.length },
       }
     );
-  }),
+  },
 });
 
 type MemberSet = Readonly<{
@@ -602,7 +601,7 @@ export const projectMemberSet = defineOperation({
           ? "この人をプロジェクトから外しました。"
           : `この人をプロジェクトの${PROJECT_ROLE_WORDS[role].ja}にしました。`,
   },
-  run: lookAgain(async (context, input) => {
+  run: async (context, input) => {
     const opened = await openMember(context, input);
     if (opened.kind === "refused") return opened;
     const { project, before, userId } = opened;
@@ -622,7 +621,7 @@ export const projectMemberSet = defineOperation({
               : { kind: "set_project_member", ...step, role: input.role },
           );
     return stop ?? { kind: "done", outcome: { ...input, before } };
-  }),
+  },
 });
 
 async function openMember(

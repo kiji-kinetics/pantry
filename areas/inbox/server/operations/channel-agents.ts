@@ -9,6 +9,7 @@ import {
 } from "@kiji-kinetics/kernel/ids";
 import {
   defineOperation,
+  OVERTAKEN,
   refused,
   type OperationCard,
   type OperationCardContext,
@@ -17,6 +18,7 @@ import {
   type OperationRefused,
   type OperationRun,
   type Words,
+  type Attempt,
 } from "@kiji-kinetics/operations/operation";
 import {
   ISO_TIME,
@@ -268,10 +270,7 @@ export const agentMailboxTurnOff = defineOperation({
     context: OperationContext<Env>,
     { accountId },
   ): Promise<
-    OperationRun<
-      Readonly<{ accountId: string; changed: boolean }>,
-      TurnOffRefusal
-    >
+    Attempt<Readonly<{ accountId: string; changed: boolean }>, TurnOffRefusal>
   > => {
     const { env, scope, now } = context;
     const found = await mailboxOf(context, accountId);
@@ -301,8 +300,7 @@ export const agentMailboxTurnOff = defineOperation({
         publishedBy: context.actor.member.userId,
         now,
       });
-      if (!published.ok)
-        throw new Error("The policy of the mailbox was not saved");
+      if (!published.ok) return OVERTAKEN;
     }
     await withdrawGmailModelConsentsWhenNoMailboxIsOn({
       db: scope.database,
@@ -754,7 +752,7 @@ export const whatsappAccountTurnOff = defineOperation({
     context: OperationContext<Env>,
     { accountId },
   ): Promise<
-    OperationRun<
+    Attempt<
       Readonly<{ accountId: string; changed: boolean }>,
       WhatsAppTurnOffRefusal
     >
@@ -786,8 +784,7 @@ export const whatsappAccountTurnOff = defineOperation({
       publishedBy: context.actor.member.userId,
       now,
     });
-    if (!published.ok)
-      throw new Error("The policy of the WhatsApp number was not saved");
+    if (!published.ok) return OVERTAKEN;
     return { kind: "done", outcome: { accountId, changed: true } };
   },
 });

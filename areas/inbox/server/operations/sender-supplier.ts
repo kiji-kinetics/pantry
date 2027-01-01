@@ -7,11 +7,12 @@ import {
 } from "@kiji-kinetics/kernel/ids";
 import {
   defineOperation,
+  OVERTAKEN,
   refused,
   type OperationCard,
   type OperationContext,
   type OperationRefused,
-  type OperationRun,
+  type Attempt,
 } from "@kiji-kinetics/operations/operation";
 import { orNull } from "@kiji-kinetics/operations/read";
 import { sha256Hex } from "@kiji-kinetics/std";
@@ -258,7 +259,7 @@ export const mailSenderSupplierSet = defineOperation({
   run: async (
     context: OperationContext<Env>,
     input,
-  ): Promise<OperationRun<LinkOutcome, LinkRefusal>> => {
+  ): Promise<Attempt<LinkOutcome, LinkRefusal>> => {
     const { env, scope, actor, key, now } = context;
     const plan = await planLink(context, input);
     if (plan.kind !== "plan") return plan;
@@ -284,7 +285,7 @@ export const mailSenderSupplierSet = defineOperation({
     });
     if (saved.kind === "linked_elsewhere")
       return refused("mail_sender_linked_elsewhere");
-    if (saved.kind === "unavailable") return saved;
+    if (saved.kind === "unavailable") return OVERTAKEN;
     await organisation.invalidateCaseContextCollectionVerification({
       organisationId,
       verificationId: saved.verificationId,

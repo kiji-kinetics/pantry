@@ -155,7 +155,9 @@ export type MenuBoardCommandResults = Readonly<{
   >;
   pair_screen: Result<
     Readonly<{ screenId: string }>,
-    Readonly<{ code: "menu_board_missing" | "menu_screen_limit" }>
+    Readonly<{
+      code: "menu_board_missing" | "menu_screen_limit" | "menu_screen_exists";
+    }>
   >;
   assign_screen: Result<
     Readonly<{ screenId: string }>,
