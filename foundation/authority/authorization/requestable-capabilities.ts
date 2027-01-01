@@ -28,7 +28,7 @@ const REQUESTABLE = {
   },
   [CAPABILITY_KEYS.marketingEmailDraftEdit]: null,
   [CAPABILITY_KEYS.channelAgentControl]: {
-    when: "When the work turns off the agent of a mailbox or a WhatsApp number, resumes a paused mailbox agent, looks for new mail now, or starts a mailbox again after a broken connection",
+    when: "When the work turns the agent of a mailbox or a WhatsApp number on or off, changes its limits or settings, resumes a paused agent, looks for new mail now, starts a mailbox again after a broken connection, or links a sender to a supplier",
     note: "; a person still confirms each step",
   },
   [CAPABILITY_KEYS.inboxConversationHandle]: {

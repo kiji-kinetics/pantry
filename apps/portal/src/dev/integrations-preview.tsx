@@ -42,7 +42,6 @@ import type {
 import type {
   MailboxModelReview,
   MailboxSetupAgent,
-  MailboxSetupAgentChoice,
   MailboxSetupPlan,
 } from "@kiji-kinetics/control-api";
 import type { WhatsAppAccountView } from "@kiji-kinetics/control-api/portal/whatsapp";
@@ -142,11 +141,8 @@ const ACTIONS: IntegrationsPageActions = {
 const WHATSAPP_ACTIONS: WhatsAppPanelActions = {
   connect: settle,
   cancelConnection: nothing,
-  select: settle,
-  bindAgent: settle,
-  publishPolicy: settle,
+  save: settle,
   disable: settle,
-  reconnect: settle,
   revoke: settle,
   resume: settle,
 };
@@ -365,50 +361,27 @@ const ASSIGNED_MAILBOXES: readonly string[] = [
 ];
 
 function previewSetupAgent(
-  choice: MailboxSetupAgentChoice,
   assigned: boolean,
   variant: string | null,
 ): MailboxSetupAgent {
-  const merchantAgent: MailboxSetupAgent = {
-    choice: { kind: "installation", installationId: "inst_urk" },
+  if (!assigned && variant === "new")
+    return { agentId: null, name: "Mail assistant", state: "absent" };
+  if (!assigned && variant === "nuki")
+    return { agentId: "agent_nuki", name: "Nuki", state: "inactive" };
+  return {
+    agentId: "inst_urk",
     name: "Sous Chef (support agent)",
     state: assigned ? "assigned" : "ready",
   };
-  const nuki: MailboxSetupAgent = {
-    choice: { kind: "definition", agentDefinitionId: "agent_nuki" },
-    name: "Nuki",
-    state: "inactive",
-  };
-  const created: MailboxSetupAgent = {
-    choice: { kind: "new" },
-    name: "Mail assistant",
-    state: "absent",
-  };
-  switch (choice.kind) {
-    case "installation":
-      return merchantAgent;
-    case "definition":
-      return nuki;
-    case "new":
-      return created;
-    case "automatic":
-      if (assigned) return merchantAgent;
-      return variant === "new"
-        ? created
-        : variant === "nuki"
-          ? nuki
-          : merchantAgent;
-  }
 }
 
 async function previewMailboxSetup(
   integrationAccountId: string,
 ): Promise<MailboxSetupPlan> {
-  const choice: MailboxSetupAgentChoice = { kind: "automatic" };
   const variant = new URLSearchParams(window.location.search).get("setup");
   if (variant === "failed") throw new Error("Preview only.");
   const assigned = ASSIGNED_MAILBOXES.includes(integrationAccountId);
-  const agent = previewSetupAgent(choice, assigned, variant);
+  const agent = previewSetupAgent(assigned, variant);
   const answers = agent.state === "assigned";
   const approved =
     variant !== "model" && variant !== "own-key" && variant !== "unreviewed";
@@ -421,9 +394,6 @@ async function previewMailboxSetup(
       { id: "review", state: assigned ? "met" : "missing" },
       { id: "model", state: approved ? "met" : "missing" },
     ],
-    next: answers
-      ? null
-      : { kind: "assign_agent", body: { installationId: "inst_urk" } },
     model:
       variant === "unreviewed"
         ? { kind: "not_reviewed", name: "GPT-5.6 Luna" }
@@ -532,6 +502,19 @@ const WHATSAPP_NUMBER: WhatsAppAccountView = {
   selectedAt: NOW - 86_400_000 * 3,
   providerHealth: { kind: "healthy", webhookVerifiedAt: NOW - 3_600_000 },
   policy: { kind: "disabled_by_default" },
+  settings: {
+    maxActiveCases: 5,
+    maxMessagesPerHour: 60,
+    dailyAgentTokenBudget: 200_000,
+    maxMessageBytes: 4_096,
+    maxActiveCaseMessages: 40,
+    maxActiveCaseBytes: 65_536,
+    debounceSeconds: 15,
+    relevantMessageTopics: "Orders, menus and opening hours.",
+    automaticAcknowledgementText: "Thanks for your message.",
+    agentMode: "answer",
+    alwaysWaitTopics: "allergy",
+  },
   binding: null,
   runtime: null,
 };
@@ -1133,10 +1116,6 @@ function buildRouteTransport(
     },
     readEmailReply: unavailable,
     readEmailOperational: unavailable,
-    whatsapp: {
-      connect: settle,
-      accountAction: settle,
-    },
   };
 }
 

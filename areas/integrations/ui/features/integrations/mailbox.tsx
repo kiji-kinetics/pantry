@@ -14,7 +14,7 @@ import { gmailPauseCopy } from "@kiji-kinetics/area-inbox-contract/ui/pages/agen
 import type { AgentMailboxView } from "@kiji-kinetics/control-api/portal/agent-mailbox";
 import { ConsentPoint } from "./connect-consent-dialog";
 import { EmailReviewSurface } from "@kiji-kinetics/area-inbox-contract/ui/features/email-review/review";
-import { mailboxCanTurnOn, turnOnHint } from "@kiji-kinetics/area-inbox-contract/ui/features/mail-setup/model";
+import { mailboxCanTurnOn, mailboxSetupUnfinished, turnOnHint } from "@kiji-kinetics/area-inbox-contract/ui/features/mail-setup/model";
 import {
   MailboxModelConsent,
   useMailboxModelConsent,
@@ -395,7 +395,7 @@ function GmailMailboxSwitch(props: {
       />
     );
   if (mailbox.policy.kind === "enabled") {
-    const unfinished = plan !== null && plan.next !== null;
+    const unfinished = plan !== null && mailboxSetupUnfinished(plan);
     return (
       <div className="mailbox-switch">
         <div className="connection-actions">

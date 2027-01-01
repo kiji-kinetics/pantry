@@ -3,12 +3,7 @@ import { fixtureDatabase } from "./organisation-database";
 import { runInDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
-import {
-  encodeMailboxSetupAgentChoice,
-  mailboxModelConsentRequest,
-  type MailboxModelReview,
-  type MailboxSetupPlan,
-} from "@kiji-kinetics/control-api";
+import type { MailboxSetupPlan } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
 import { compileTurnAuthority } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
@@ -28,7 +23,6 @@ import {
   buildAgentMailboxAuthority,
   buildControlAuthority,
 } from "@kiji-kinetics/authority/request-authority/index";
-import { setUpMailbox } from "@kiji-kinetics/area-inbox/ui/features/mail-setup/turn-on";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { commerceHeaders } from "./commerce-support";
 import { installMemoryFixture, type Member } from "./memory-support";
@@ -40,15 +34,14 @@ import {
   draftReplyTurn,
   evaluateAt,
   mailboxConnector,
-  portalSetupTransport,
   runDueMailWork,
   readPlan,
   reviewOf,
   scheduledAt,
-  sendAs,
   type MailboxConnector,
   checkMailbox,
   turnOffMailbox,
+  turnOnMailbox,
 } from "./gmail-mailbox-support";
 
 const ADDRESS = "orders@example.test";
@@ -98,15 +91,12 @@ async function mailboxTurnOnJourney({
   const base = `/v1/control/organisations/${organisationId}`;
   const mailboxPath = `${base}/agent-mailboxes/${account}`;
   const plan = (person: Member = owner) =>
-    readPlan(
-      person,
-      `${mailboxPath}/setup?agent=${encodeURIComponent(encodeMailboxSetupAgentChoice({ kind: "automatic" }))}`,
-    );
+    readPlan(person, `${mailboxPath}/setup`);
 
   const first = await plan();
   expect(first.status).toBe(200);
   expect(first.plan).toMatchObject({
-    agent: { choice: { kind: "new" }, name: "Mail assistant", state: "absent" },
+    agent: { agentId: null, name: "Mail assistant", state: "absent" },
     model: {
       kind: "consent_needed",
       review: {
@@ -125,27 +115,26 @@ async function mailboxTurnOnJourney({
   expect((await plan(admin)).status).toBe(200);
   expect((await plan(viewer)).status).toBe(404);
   const review = reviewOf(first.plan);
-  expect(
-    await sendAs(owner, `${mailboxPath}/policy`, {
-      policy: { kind: "enabled" },
-    }),
-  ).toEqual({
+  const withoutTerms = await turnOnMailbox(
+    owner,
+    organisationId,
+    account,
+    null,
+  );
+  expect(withoutTerms).toMatchObject({
     status: 409,
-    body: { ok: false, error: "agent_mailbox_unassigned" },
+    body: { error: "mailbox_model_terms_needed" },
   });
-
-  const refused = await press(viewer, organisationId, account, {
-    turnOn: true,
-    accepted: review,
+  const otherTerms = await turnOnMailbox(owner, organisationId, account, {
+    ...review,
+    model: PAID_OTHER,
   });
-  expect(refused).toEqual({ done: false, changes: [] });
-  expect(
-    await sendAs(
-      viewer,
-      `${mailboxPath}/model-consent`,
-      mailboxModelConsentRequest(review),
-    ),
-  ).toEqual({
+  expect(otherTerms).toMatchObject({
+    status: 409,
+    body: { error: "mailbox_model_changed" },
+  });
+  const refused = await turnOnMailbox(viewer, organisationId, account, review);
+  expect(refused).toEqual({
     status: 404,
     body: { ok: false, error: "organisation_role_insufficient" },
   });
@@ -155,30 +144,14 @@ async function mailboxTurnOnJourney({
   });
   expect(await acceptances(organisationId)).toEqual([]);
 
-  const pressed = await press(owner, organisationId, account, {
-    turnOn: true,
-    accepted: review,
-  });
-  expect(pressed).toEqual({
-    done: true,
-    changes: [
-      "agent_operation:create_agent_definition",
-      "agent_operation:create_area",
-      "agent_operation:install_agent",
-      "assign_agent",
-      `enable_action:${CAPABILITY_KEYS.emailReplyPropose}`,
-      "grant_access:platform",
-      `enable_action:${CAPABILITY_KEYS.emailMailboxRead}`,
-      "grant_access:provider_resource",
-      "grant_access:provider_resource",
-      "model_consent",
-      "turn_on",
-    ],
+  const pressed = await turnOnMailbox(owner, organisationId, account, review);
+  expect(pressed, JSON.stringify(pressed.body)).toMatchObject({
+    status: 200,
+    body: { outcome: { accountId: account, changed: true, turnedOn: true } },
   });
   const done = await plan();
   expect(done.plan).toMatchObject({
     agent: { name: "Mail assistant", state: "assigned" },
-    next: null,
     model: { kind: "approved", review: { model: PAID_DEFAULT } },
   });
   expect(Object.values(states(done.plan))).toEqual(
@@ -254,11 +227,16 @@ async function mailboxTurnOnJourney({
   ]);
   expect(agent.readsOn(PAID_OTHER)).toBe(false);
 
-  const continued = await press(owner, organisationId, account, {
-    turnOn: false,
-    accepted: reviewOf(changed.plan),
+  const continued = await turnOnMailbox(
+    owner,
+    organisationId,
+    account,
+    reviewOf(changed.plan),
+  );
+  expect(continued).toMatchObject({
+    status: 200,
+    body: { outcome: { changed: true, turnedOn: false } },
   });
-  expect(continued).toEqual({ done: true, changes: ["model_consent"] });
   expect((await plan()).plan?.model.kind).toBe("approved");
   await agentReads(agent, connector, PAID_OTHER);
   expect(agent.routing()).toEqual([ZERO_RETENTION]);
@@ -277,12 +255,16 @@ async function mailboxTurnOnJourney({
   Object.assign(task.meta, {
     mailboxTurnOn: {
       before: states(first.plan),
-      refusedPress: refused,
-      ownerPress: pressed,
+      refused: {
+        withoutTerms: withoutTerms.body,
+        otherTerms: otherTerms.body,
+        viewer: refused.body,
+      },
+      ownerPress: pressed.body,
       after: states(done.plan),
       policy: on.policy,
       acceptance: accepted,
-      modelChange: { held: "second_message", continued },
+      modelChange: { held: "second_message", continued: continued.body },
       routing: agent.routing(),
     },
   });
@@ -373,30 +355,6 @@ async function acceptances(organisationId: OrganisationId) {
   }));
 }
 
-async function press(
-  person: Member,
-  organisationId: OrganisationId,
-  account: IntegrationAccountId,
-  input: Readonly<{ turnOn: boolean; accepted: MailboxModelReview | null }>,
-): Promise<Readonly<{ done: boolean; changes: readonly string[] }>> {
-  const changes: string[] = [];
-  const transport = portalSetupTransport(person, (path, body) =>
-    changes.push(changeName(path, body)),
-  );
-  const done = await setUpMailbox(
-    transport,
-    { organisationId, integrationAccountId: account },
-    { kind: "automatic" },
-    input.turnOn,
-    input.accepted,
-    "en",
-  ).then(
-    () => true,
-    () => false,
-  );
-  return { done, changes };
-}
-
 async function readMailbox(
   person: Member,
   mailboxPath: string,
@@ -414,21 +372,6 @@ async function readMailbox(
   )
     throw new Error(JSON.stringify(body));
   return { policy: body.mailbox.policy };
-}
-
-function changeName(path: string, body: unknown): string {
-  const record = isRecord(body) ? body : {};
-  if (path.endsWith("/operations"))
-    return `agent_operation:${String(record.kind)}`;
-  if (path.endsWith("/bind")) return "assign_agent";
-  if (path.endsWith("/model-consent")) return "model_consent";
-  if (path.endsWith("/policy")) return "turn_on";
-  if (path.endsWith("/access-control/grants"))
-    return `grant_access:${isRecord(record.target) ? String(record.target.kind) : ""}`;
-  const capability = /\/access-control\/capabilities\/([^/]+)$/u.exec(path);
-  if (capability !== null)
-    return `enable_action:${decodeURIComponent(capability[1] ?? "")}`;
-  throw new Error(`Turn on used a route outside its six: ${path}`);
 }
 
 function states(plan: MailboxSetupPlan | null): Record<string, string> {

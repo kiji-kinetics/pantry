@@ -400,21 +400,6 @@ it(
       "inventory_read",
     );
 
-    const old = await send(
-      `${controlBase(organisationId)}/operations`,
-      admin.session,
-      "POST",
-      {
-        kind: "configure_installation_governance",
-        installationId,
-        maxSessionBudgetTokens: 900_000,
-      },
-    );
-    expect(old).toMatchObject({
-      status: 422,
-      body: { error: "agent_operation_invalid" },
-    });
-
     await writeArtifact("operations/agent-operations.json", {
       newAgent,
       grant,

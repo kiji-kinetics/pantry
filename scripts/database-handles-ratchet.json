@@ -1,6 +1,5 @@
 {
   "areas/devices/server/alerts.ts": 1,
-  "areas/kitchen/server/control/routes/bakery-runs.ts": 2,
   "areas/kitchen/server/data/bakery-agent-run-save.ts": 1,
   "foundation/actor-runtime/actors/actor-placement-admission.ts": 2,
   "foundation/actor-runtime/actors/actor-relocation.ts": 1,

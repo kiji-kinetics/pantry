@@ -178,8 +178,8 @@ Google rather than establishing them.
 | Approval rejection disposes the draft                                   | `email-reply-control`                             |
 | Cleanup failure surfaces as cleanup needed                              | `connector-email-proposal`                        |
 | Revocation fences delivery before teardown                              | `connector-email-revocation`                      |
-| Revocation requires authorization first                                 | `agent-mailbox-control`                           |
-| Reconnect re-establishes from a fresh floor                             | `agent-mailbox-control`                           |
+| Revocation requires authorization first                                 | `channel-agent-setup` (journey)                   |
+| Reconnect re-establishes from a fresh floor                             | `mailbox-check-now` (journey)                     |
 | Transient turn retains no history or checkpoint                         | `transient-email-turn`                            |
 | Transient cleanup failure destroys the container                        | `transient-email-turn`                            |
 | OAuth identity, refresh inside one generation                           | `gmail-oauth`                                     |

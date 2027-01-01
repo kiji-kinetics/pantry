@@ -50,9 +50,7 @@ import {
 } from "./memory-support";
 import { network } from "./network";
 import {
-  acceptMailboxModel,
   connectGmailMailbox,
-  sendAs,
   setUpMailbox,
   draftBody,
   header,
@@ -137,22 +135,7 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
     ],
   });
   model.account = account;
-  await setUpMailbox(owner, organisationId, account);
-  const mailboxPath = `/v1/control/organisations/${organisationId}/agent-mailboxes/${account}`;
-  const on = await sendAs(owner, `${mailboxPath}/policy`, {
-    policy: {
-      kind: "enabled",
-      maxActiveCases: 5,
-      maxMessagesPerHour: 20,
-      dailyTokenBudget: 200_000,
-      maxMessageBytes: 262_144,
-      maxAttachmentBytes: 5_242_880,
-      debounce: { kind: "push_triggered", coalesceSeconds: 30 },
-      overflow: "pause_and_notify",
-    },
-  });
-  expect(on).toMatchObject({ status: 200, body: { ok: true } });
-  await acceptMailboxModel(organisationId, owner);
+  await setUpMailbox(owner, organisationId, account, { activeCases: 5 });
   const connector = await mailboxConnector(organisationId, account);
   await runAlarmHandler(connector);
   const merchantId = await seedOrder(organisationId, owner.userId);

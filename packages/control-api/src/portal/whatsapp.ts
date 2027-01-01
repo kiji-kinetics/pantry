@@ -1,28 +1,14 @@
 import { isNonEmptyString, isRecord, positiveIntegerOrNull } from "@kiji-kinetics/std";
 import type {
-  WhatsAppAgentMode,
   WhatsAppCasePanelEntry,
   WhatsAppProviderHealth,
+  WhatsAppSettings,
 } from "../index.ts";
 
-export type WhatsAppPolicyView =
+type WhatsAppPolicyView =
   | { readonly kind: "disabled_by_default" }
   | { readonly kind: "disabled_by_operator"; readonly policyVersion: number }
-  | {
-      readonly kind: "enabled";
-      readonly policyVersion: number;
-      readonly maxActiveCases: number;
-      readonly maxMessagesPerHour: number;
-      readonly dailyAgentTokenBudget: number;
-      readonly maxMessageBytes: number;
-      readonly maxActiveCaseMessages: number;
-      readonly maxActiveCaseBytes: number;
-      readonly debounceSeconds: number;
-      readonly relevantMessageTopics: string;
-      readonly automaticAcknowledgementText: string;
-      readonly agentMode: WhatsAppAgentMode;
-      readonly alwaysWaitTopics: string;
-    };
+  | { readonly kind: "enabled"; readonly policyVersion: number };
 
 type WhatsAppProcessingView =
   | { readonly kind: "waiting" }
@@ -51,6 +37,7 @@ export type WhatsAppAccountView = {
   readonly selectedAt: number | null;
   readonly providerHealth: WhatsAppProviderHealth;
   readonly policy: WhatsAppPolicyView;
+  readonly settings: WhatsAppSettings;
   readonly binding: {
     readonly supportBindingId: string;
     readonly currentRevision: number;
@@ -106,17 +93,10 @@ export type WhatsAppCaseView = {
   readonly messages: readonly WhatsAppCasePanelEntry[];
 };
 
-export type WhatsAppPolicyDraft = {
-  readonly maxActiveCases: number;
-  readonly maxMessagesPerHour: number;
-  readonly dailyAgentTokenBudget: number;
-  readonly maxMessageBytes: number;
-  readonly maxActiveCaseMessages: number;
-  readonly maxActiveCaseBytes: number;
-  readonly debounceSeconds: number;
-  readonly relevantMessageTopics: string;
-  readonly automaticAcknowledgementText: string;
-};
+export type WhatsAppPolicyDraft = Omit<
+  WhatsAppSettings,
+  "agentMode" | "alwaysWaitTopics"
+>;
 
 export function parseWhatsAppSurface(
   raw: unknown,
@@ -152,6 +132,7 @@ function parseWhatsAppAccount(raw: unknown): WhatsAppAccountView {
     selectedAt: typeof raw.selected_at === "number" ? raw.selected_at : null,
     providerHealth: parseProviderHealth(raw.provider_health),
     policy: parseWhatsAppPolicy(raw.policy),
+    settings: parseWhatsAppSettings(raw.settings),
     binding: parseWhatsAppBinding(raw.binding),
     runtime: parseWhatsAppRuntime(raw.runtime),
   };
@@ -359,44 +340,53 @@ function parseWhatsAppPolicy(raw: unknown): WhatsAppPolicyView {
     return { kind: "disabled_by_default" };
   const policyVersion = positiveIntegerOrNull(raw.policyVersion);
   if (policyVersion === null) return { kind: "disabled_by_default" };
-  if (raw.kind === "disabled_by_operator")
-    return { kind: "disabled_by_operator", policyVersion };
-  if (raw.kind !== "enabled") return { kind: "disabled_by_default" };
-  const limits = [
-    positiveIntegerOrNull(raw.maxActiveCases),
-    positiveIntegerOrNull(raw.maxMessagesPerHour),
-    positiveIntegerOrNull(raw.dailyAgentTokenBudget),
-    positiveIntegerOrNull(raw.maxMessageBytes),
-    positiveIntegerOrNull(raw.maxActiveCaseMessages),
-    positiveIntegerOrNull(raw.maxActiveCaseBytes),
-    positiveIntegerOrNull(raw.debounceSeconds),
-  ];
-  if (limits.some((limit) => limit === null))
-    return { kind: "disabled_by_default" };
+  return raw.kind === "disabled_by_operator" || raw.kind === "enabled"
+    ? { kind: raw.kind, policyVersion }
+    : { kind: "disabled_by_default" };
+}
+
+function parseWhatsAppSettings(raw: unknown): WhatsAppSettings {
+  const settings = isRecord(raw) ? raw : {};
+  const maxActiveCases = positiveIntegerOrNull(settings.maxActiveCases);
+  const maxMessagesPerHour = positiveIntegerOrNull(settings.maxMessagesPerHour);
+  const dailyAgentTokenBudget = positiveIntegerOrNull(
+    settings.dailyAgentTokenBudget,
+  );
+  const maxMessageBytes = positiveIntegerOrNull(settings.maxMessageBytes);
+  const maxActiveCaseMessages = positiveIntegerOrNull(
+    settings.maxActiveCaseMessages,
+  );
+  const maxActiveCaseBytes = positiveIntegerOrNull(settings.maxActiveCaseBytes);
+  const debounceSeconds = positiveIntegerOrNull(settings.debounceSeconds);
+  const { agentMode, alwaysWaitTopics } = settings;
   if (
-    !isNonEmptyString(raw.relevantMessageTopics) ||
-    !isNonEmptyString(raw.automaticAcknowledgementText)
-  ) {
-    return { kind: "disabled_by_default" };
-  }
+    maxActiveCases === null ||
+    maxMessagesPerHour === null ||
+    dailyAgentTokenBudget === null ||
+    maxMessageBytes === null ||
+    maxActiveCaseMessages === null ||
+    maxActiveCaseBytes === null ||
+    debounceSeconds === null ||
+    !isNonEmptyString(settings.relevantMessageTopics) ||
+    !isNonEmptyString(settings.automaticAcknowledgementText) ||
+    (agentMode !== "off" && agentMode !== "draft" && agentMode !== "answer") ||
+    typeof alwaysWaitTopics !== "string"
+  )
+    throw new Error(
+      "The server returned invalid settings of a WhatsApp number.",
+    );
   return {
-    kind: "enabled",
-    policyVersion,
-    maxActiveCases: limits[0] ?? 0,
-    maxMessagesPerHour: limits[1] ?? 0,
-    dailyAgentTokenBudget: limits[2] ?? 0,
-    maxMessageBytes: limits[3] ?? 0,
-    maxActiveCaseMessages: limits[4] ?? 0,
-    maxActiveCaseBytes: limits[5] ?? 0,
-    debounceSeconds: limits[6] ?? 0,
-    agentMode:
-      raw.agentMode === "off" || raw.agentMode === "draft"
-        ? raw.agentMode
-        : "answer",
-    alwaysWaitTopics:
-      typeof raw.alwaysWaitTopics === "string" ? raw.alwaysWaitTopics : "",
-    relevantMessageTopics: raw.relevantMessageTopics.trim(),
-    automaticAcknowledgementText: raw.automaticAcknowledgementText.trim(),
+    maxActiveCases,
+    maxMessagesPerHour,
+    dailyAgentTokenBudget,
+    maxMessageBytes,
+    maxActiveCaseMessages,
+    maxActiveCaseBytes,
+    debounceSeconds,
+    relevantMessageTopics: settings.relevantMessageTopics.trim(),
+    automaticAcknowledgementText: settings.automaticAcknowledgementText.trim(),
+    agentMode,
+    alwaysWaitTopics,
   };
 }
 

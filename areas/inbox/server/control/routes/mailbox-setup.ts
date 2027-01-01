@@ -1,8 +1,6 @@
-import { parseMailboxSetupAgentChoice } from "@kiji-kinetics/control-api";
-
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
-import { readMailboxSetupPlan } from "../../mail-inbox/mailbox-setup";
+import { readMailboxSetup } from "../../mail-inbox/mailbox-setup";
 import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 
@@ -23,25 +21,15 @@ export async function handleAgentMailboxSetup(
   if (!authorized.ok) return authorized.response;
   const accountId = parseIntegrationAccountId(integrationAccountIdRaw);
   if (!accountId.ok) return controlError("agent_mailbox_not_connected", 404);
-  const choice = parseMailboxSetupAgentChoice(
-    new URL(request.url).searchParams.get("agent"),
-  );
-  if (choice === null) return controlError("mailbox_setup_invalid", 422);
-  const plan = await readMailboxSetupPlan({
+  const setup = await readMailboxSetup({
     env,
     scope: authorized.executionScope,
     integrationAccountId: accountId.value,
-    choice,
-    requesterRole: authorized.membership.role,
+    agent: null,
     now: Date.now(),
   });
-  if (plan.ok) return controlJson({ ok: true, setup: plan.value });
-  switch (plan.error.code) {
-    case "agent_mailbox_not_connected":
-      return controlError(plan.error.code, 404);
-    case "mailbox_setup_agent_unavailable":
-      return controlError(plan.error.code, 409);
-    case "mailbox_setup_unavailable":
-      return controlError(plan.error.code, 503);
-  }
+  if (setup.ok) return controlJson({ ok: true, setup: setup.value.plan });
+  return setup.error === "agent_mailbox_not_connected"
+    ? controlError(setup.error, 404)
+    : controlError("mailbox_setup_unavailable", 503);
 }

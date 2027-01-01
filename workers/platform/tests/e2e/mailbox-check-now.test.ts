@@ -16,7 +16,6 @@ import { network } from "./network";
 import {
   checkMailbox,
   connectGmailMailbox,
-  sendAs,
   setUpMailbox,
   evaluateAt,
   mailboxConnector,
@@ -108,20 +107,7 @@ async function mailboxCheckJourney({ task }: TestContext): Promise<void> {
     body: { ok: false, error: "agent_mailbox_not_processing" },
   });
 
-  await setUpMailbox(owner, organisationId, account);
-  const on = await sendAs(owner, `${mailboxPath}/policy`, {
-    policy: {
-      kind: "enabled",
-      maxActiveCases: 1,
-      maxMessagesPerHour: 20,
-      dailyTokenBudget: 200_000,
-      maxMessageBytes: 262_144,
-      maxAttachmentBytes: 5_242_880,
-      debounce: { kind: "push_triggered", coalesceSeconds: 30 },
-      overflow: "pause_and_notify",
-    },
-  });
-  expect(on).toMatchObject({ status: 200, body: { ok: true } });
+  await setUpMailbox(owner, organisationId, account, { activeCases: 1 });
   const connector = await mailboxConnector(organisationId, account);
   await runAlarmHandler(connector);
   await expect

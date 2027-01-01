@@ -3,6 +3,7 @@ import { expect } from "vitest";
 import {
   newConversationId,
   type ConversationId,
+  type PendingOperation,
   type SurfaceObservationV2,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
@@ -20,6 +21,12 @@ import {
   type MemoryFixture,
 } from "./memory-support";
 import { network } from "./network";
+import {
+  agentKnowsTheEnd,
+  decideOperation,
+  waitingOperations,
+} from "./operation-support";
+import { allowWithPasskey } from "./passkey-support";
 import { allowAsPortal } from "./permission-request-support";
 import { approvalFollowUpInput } from "./pi-sdk-effect-support";
 import {
@@ -116,6 +123,32 @@ export async function scriptedChat(
       .toBe("ready");
   }
   return conversationId;
+}
+
+export async function allowAgentStep(
+  fixture: MemoryFixture,
+  person: Member,
+  word: string,
+): Promise<Readonly<{ card: PendingOperation; answer: unknown }>> {
+  const chat = await scriptedChat(fixture, person, word);
+  const [card, ...others] = await waitingOperations(person, person);
+  expect(others).toEqual([]);
+  if (card === undefined) throw new Error(`No card waits for ${word}`);
+  const pressed = await decideOperation(person, person, card, "allow");
+  if (card.level === 4) {
+    expect(pressed).toMatchObject({
+      status: 401,
+      body: { error: "approval_step_up_required" },
+    });
+    expect(await waitingOperations(person, person)).toHaveLength(1);
+  }
+  const allowed =
+    card.level === 4
+      ? await allowWithPasskey(person.organisationId, person, card)
+      : pressed;
+  expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
+  await agentKnowsTheEnd(person, chat);
+  return { card, answer: allowed.body };
 }
 
 function messageWord(

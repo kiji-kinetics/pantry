@@ -1,4 +1,5 @@
 import { env, exports } from "cloudflare:workers";
+import { operateSignedIn } from "./passkey-support";
 import { fixtureDatabase } from "./organisation-database";
 import { runInDurableObject } from "cloudflare:test";
 import { http, HttpResponse } from "msw";
@@ -170,20 +171,34 @@ async function inboxWhatsAppJourney(): Promise<void> {
   expect(sends).toHaveLength(3);
   expect(sends[2]).toContain(PERSON_REPLY);
 
-  const invalid = await control(
-    fixture.owner,
-    "POST",
-    `whatsapp-accounts/${fixture.integrationAccountId}/policy`,
-    { agent: { agentMode: "always", alwaysWaitTopics: "" } },
-  );
-  expect(invalid.status).toBe(422);
-  const saved = await control(
-    fixture.owner,
-    "POST",
-    `whatsapp-accounts/${fixture.integrationAccountId}/policy`,
-    { agent: { agentMode: "draft", alwaysWaitTopics: "allergy" } },
-  );
-  expect(saved.status, await saved.clone().text()).toBe(200);
+  const keep = {
+    relevantTopics: null,
+    acknowledgement: null,
+    activeChats: null,
+    messagesEachHour: null,
+    tokensEachDay: null,
+    messageBytes: null,
+    messagesEachChat: null,
+    bytesEachChat: null,
+    waitSeconds: null,
+  };
+  const change = (agentMode: string, alwaysWaitTopics: string) =>
+    operateSignedIn(
+      ORGANISATION_ID,
+      { session: fixture.owner },
+      "whatsapp_account.settings_set",
+      {
+        accountId: fixture.integrationAccountId,
+        agent: null,
+        settings: { ...keep, agentMode, alwaysWaitTopics },
+      },
+    );
+  expect(await change("always", "")).toMatchObject({ status: 422 });
+  const saved = await change("draft", "allergy");
+  expect(saved, JSON.stringify(saved.body)).toMatchObject({
+    status: 200,
+    body: { outcome: { changed: true, textChanged: true } },
+  });
   const policy = await readWhatsAppIngressPolicy({
     db: fixtureDatabase(),
     organisationId: ORGANISATION_ID,

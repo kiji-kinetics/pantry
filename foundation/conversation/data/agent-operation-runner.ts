@@ -31,22 +31,6 @@ import {
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type { OperatorExecutionOrigin } from "../chat/turn-access";
 
-export function isPublishedResourceBoundaryError(
-  error: AgentOperationsError | PublishedResourceBoundaryError,
-): error is PublishedResourceBoundaryError {
-  switch (error.code) {
-    case "invalid_reference":
-    case "not_published":
-    case "organisation_mismatch":
-    case "merchant_mismatch":
-    case "unavailable":
-    case "revision_conflict":
-      return true;
-    default:
-      return false;
-  }
-}
-
 type AgentOperationActor = Readonly<{
   userId: string;
   personId: string;

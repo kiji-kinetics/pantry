@@ -14,7 +14,10 @@ import { readAccessControlView } from "@kiji-kinetics/authority/access-control/r
 import type { AccessControlView } from "@kiji-kinetics/authority/access-control/view";
 import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import { capabilityWords } from "@kiji-kinetics/authority/authorization/capability-words";
+import {
+  capabilityWords,
+  MODE_NAMES,
+} from "@kiji-kinetics/authority/authorization/capability-words";
 import { readCurrentOrganisationPolicySnapshot } from "@kiji-kinetics/authority/policy-snapshot";
 import { publishOrganisationPolicy } from "@kiji-kinetics/authority/publish-policy";
 import { operationMutation } from "@kiji-kinetics/control/worker/admission/operation-mutation";
@@ -47,12 +50,6 @@ const GRANT = Type.Object(
   { grantId: CODE_WORD, capabilityId: CODE_WORD },
   { additionalProperties: false },
 );
-
-const MODE_NAMES: Readonly<Record<CapabilityMode, Words>> = {
-  enabled: { en: "Allowed", ja: "許可" },
-  approval_required: { en: "Ask first", ja: "事前に確認" },
-  disabled: { en: "Off", ja: "オフ" },
-};
 
 const MODE_EFFECTS: Readonly<Record<CapabilityMode, Words>> = {
   enabled: {

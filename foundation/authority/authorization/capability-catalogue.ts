@@ -1118,9 +1118,9 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.channelAgentControl]: {
-    label: capabilityText("Stop and repair a mailbox or WhatsApp agent"),
+    label: capabilityText("Run the agent of a mailbox or a WhatsApp number"),
     description: capabilityText(
-      "Turn off the agent of a connected mailbox or WhatsApp number, let a paused mailbox agent work again, look for new mail now, and start a mailbox again after its connection broke, as a person does in the Inbox and on the Integrations page. A person confirms each step on a card. It turns no agent on, changes no limit and removes no connection. Only for a person who may do this on the page.",
+      "Turn the agent of a connected mailbox or WhatsApp number on and off, with the access that it needs, choose the agent and its limits, let a stopped agent work again, look for new mail now, start a mailbox again after its connection broke, and link a mail sender to a supplier, as a person does in the Inbox and on the Integrations page. A person confirms each step on a card, and signs in again to turn an agent on or to change its limits. It removes no connection. Only for a person who may do this on the page.",
     ),
     category: "customer_data",
     risk: "external_effect",

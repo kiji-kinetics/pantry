@@ -5,9 +5,15 @@ import gateway from "../../workers/platform/src/integration-gateway";
 import { requireActiveOrganisationActor } from "../../foundation/actor-runtime/actors/actor-router";
 import { CONTEXT_CASE_READ_CAPABILITY } from "../../foundation/authority/authorization/access-grants/turn-authority";
 import { bakeryRunSnapshotPrefix } from "../../areas/kitchen/server/bakery/saved-runs";
+import { applyAccessRequests } from "../../foundation/authority/access-control/access-requests";
 import { createAccessGrant } from "../../foundation/authority/data/access-grants";
+import { operationMutation } from "../../foundation/control/worker/admission/operation-mutation";
 import type { Env } from "../../foundation/kernel/env";
 import { compilePublishAndActivateOrganisationPolicy } from "../../foundation/authority/policy-snapshot";
+import { OrganisationExecutionScope } from "../../foundation/tenancy/organisation-execution-scope";
+import type { OrganisationId } from "../../foundation/kernel/ids";
+import type { UserId } from "../../packages/control-api/src/ids";
+import type { AccessChangeRequest } from "../../packages/control-api/src/portal/access-changes";
 import { fixturePeople } from "../plan-42J/account-authority";
 
 export {
@@ -40,6 +46,8 @@ export default {
       return Response.json(await seed(env));
     if (url.pathname === "/test/setup-menu" && request.method === "POST")
       return Response.json(await seedMenu(env));
+    if (url.pathname === "/test/access" && request.method === "POST")
+      return Response.json(await changeAccess(env, await request.json()));
     if (url.pathname === "/test/session" && request.method === "POST")
       return login(env, names, url.searchParams.get("user"), true);
     if (url.pathname === "/test/model" && request.method === "GET")
@@ -51,6 +59,40 @@ export default {
     return gateway.fetch(request, env, context);
   },
 };
+
+async function changeAccess(
+  env: Env,
+  {
+    organisationId,
+    userId,
+    changes,
+  }: Readonly<{
+    organisationId: OrganisationId;
+    userId: UserId;
+    changes: readonly AccessChangeRequest[];
+  }>,
+) {
+  const scope = await OrganisationExecutionScope.resolve(env, organisationId);
+  if (!scope.ok) throw new Error(scope.error.code);
+  const applied = await applyAccessRequests(
+    env,
+    scope.value,
+    changes,
+    await operationMutation(
+      {
+        env,
+        scope: scope.value,
+        actor: { member: { userId } },
+        key: crypto.randomUUID(),
+        now: Date.now(),
+      },
+      "access.change",
+      { changes },
+    ),
+  );
+  if (!applied.ok) throw new Error(JSON.stringify(applied.error));
+  return applied.value;
+}
 
 async function seedMenu(env: Env) {
   const seeded = await seed(env);

@@ -2,15 +2,11 @@ import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
 import { http } from "msw";
-import {
-  encodeMailboxSetupAgentChoice,
-  mailboxModelConsentRequest,
-} from "@kiji-kinetics/control-api";
 import { parseMailAgentState } from "@kiji-kinetics/control-api/portal/mail-agent";
 import { isRecord } from "@kiji-kinetics/std";
 import { PI_PLATFORM_EMBEDDED_HARNESS_ADAPTERS } from "@kiji-kinetics/agent/actors/pi-embedded-adapter";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
-import { setUpMailbox } from "@kiji-kinetics/area-inbox/ui/features/mail-setup/turn-on";
+import { send } from "./device-fleet-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
 import { installMemoryFixture, type Member } from "./memory-support";
 import { network } from "./network";
@@ -20,19 +16,18 @@ import {
   slackSimulator,
 } from "./slack-journey-support";
 import {
-  acceptMailboxModel,
   arriveAndEvaluate,
   connectGmailMailbox,
   DraftingAgent,
   FakeGmailMailbox,
   finishReplyTurns,
   mailboxConnector,
-  portalSetupTransport,
+  setUpMailbox,
+  turnOnMailbox,
   readPlan,
   readReplyTurns,
   reviewOf,
   runDueMailWork,
-  sendAs,
 } from "./gmail-mailbox-support";
 
 const ADDRESS = "model-change@example.test";
@@ -85,20 +80,8 @@ async function mailboxModelChangeJourney({
     address: ADDRESS,
   });
   const mailboxPath = `/v1/control/organisations/${organisationId}/agent-mailboxes/${account}`;
-  const plan = () =>
-    readPlan(
-      owner,
-      `${mailboxPath}/setup?agent=${encodeURIComponent(encodeMailboxSetupAgentChoice({ kind: "automatic" }))}`,
-    );
-  await acceptMailboxModel(organisationId, owner);
-  await setUpMailbox(
-    portalSetupTransport(owner),
-    { organisationId, integrationAccountId: account },
-    { kind: "automatic" },
-    true,
-    null,
-    "en",
-  );
+  const plan = () => readPlan(owner, `${mailboxPath}/setup`);
+  await setUpMailbox(owner, organisationId, account);
   const connector = await mailboxConnector(organisationId, account);
   await runDueMailWork(connector);
   const arrive = (thread: string) =>
@@ -106,7 +89,10 @@ async function mailboxModelChangeJourney({
       thread,
     ]);
   const agentOf = async (person: Member) =>
-    parseMailAgentState(await portalSetupTransport(person).read(mailboxPath));
+    parseMailAgentState(
+      (await send(`https://localhost${mailboxPath}`, person.session, "GET"))
+        .body,
+    );
   const cards = () =>
     slack.messages.filter((message) => message.text?.includes(ADDRESS));
 
@@ -161,18 +147,13 @@ async function mailboxModelChangeJourney({
 
   const review = reviewOf(changed.plan);
   expect(
-    await sendAs(
-      viewer,
-      `${mailboxPath}/model-consent`,
-      mailboxModelConsentRequest(review),
-    ),
+    await turnOnMailbox(viewer, organisationId, account, review),
   ).toMatchObject({ status: 404 });
-  const accepted = await sendAs(
-    owner,
-    `${mailboxPath}/model-consent`,
-    mailboxModelConsentRequest(review),
-  );
-  expect(accepted, JSON.stringify(accepted)).toMatchObject({ status: 200 });
+  const accepted = await turnOnMailbox(owner, organisationId, account, review);
+  expect(accepted, JSON.stringify(accepted)).toMatchObject({
+    status: 200,
+    body: { outcome: { changed: true, turnedOn: false } },
+  });
   await expect
     .poll(
       async () => {

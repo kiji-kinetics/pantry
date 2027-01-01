@@ -1,33 +1,38 @@
-import type { WhatsAppPolicyDraft } from "@kiji-kinetics/control-api/portal/whatsapp";
+import type { WhatsAppSettings } from "@kiji-kinetics/control-api";
 
-const WHATSAPP_DEFAULT_RELEVANT_MESSAGE_TOPICS =
-  "Kiji Pantry, café automation, café and bakery operations, orders, menus, opening hours, and integrations.";
-
-const WHATSAPP_DEFAULT_AUTOMATIC_ACKNOWLEDGEMENT_TEXT =
-  "Thanks for your message. We’ve received it and will get back to you shortly.";
-
-export const WHATSAPP_DEFAULT_POLICY_DRAFT: WhatsAppPolicyDraft = {
-  maxActiveCases: 5,
-  maxMessagesPerHour: 60,
-  dailyAgentTokenBudget: 200_000,
-  maxMessageBytes: 4_096,
-  maxActiveCaseMessages: 40,
-  maxActiveCaseBytes: 65_536,
-  debounceSeconds: 15,
-  relevantMessageTopics: WHATSAPP_DEFAULT_RELEVANT_MESSAGE_TOPICS,
-  automaticAcknowledgementText: WHATSAPP_DEFAULT_AUTOMATIC_ACKNOWLEDGEMENT_TEXT,
-};
+export function whatsappSettingsInput(
+  accountId: string,
+  agentId: string | null,
+  settings: Partial<WhatsAppSettings>,
+) {
+  return {
+    accountId,
+    agent: agentId,
+    settings: {
+      agentMode: settings.agentMode ?? null,
+      alwaysWaitTopics: settings.alwaysWaitTopics ?? null,
+      relevantTopics: settings.relevantMessageTopics ?? null,
+      acknowledgement: settings.automaticAcknowledgementText ?? null,
+      activeChats: settings.maxActiveCases ?? null,
+      messagesEachHour: settings.maxMessagesPerHour ?? null,
+      tokensEachDay: settings.dailyAgentTokenBudget ?? null,
+      messageBytes: settings.maxMessageBytes ?? null,
+      messagesEachChat: settings.maxActiveCaseMessages ?? null,
+      bytesEachChat: settings.maxActiveCaseBytes ?? null,
+      waitSeconds: settings.debounceSeconds ?? null,
+    },
+  };
+}
 
 export function whatsappAccountsPath(organisationId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/whatsapp-accounts`;
 }
 
-export function whatsappAccountActionPath(
+export function whatsappAccountRevokePath(
   organisationId: string,
   integrationAccountId: string,
-  action: string,
 ): string {
-  return `${whatsappAccountsPath(organisationId)}/${encodeURIComponent(integrationAccountId)}/${action}`;
+  return `${whatsappAccountsPath(organisationId)}/${encodeURIComponent(integrationAccountId)}/revoke`;
 }
 
 function whatsappRepliesPath(organisationId: string): string {

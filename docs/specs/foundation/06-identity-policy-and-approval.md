@@ -416,7 +416,6 @@ The control routes are under `/v1/control`. `…` is `/v1/control/organisations/
 | `POST …/invitations/:id/link`                                                              | Admin                                 | Make a new link of an open invitation               |
 | `POST …/invitations/:id/accept`                                                            | A session, no role                    | Accept with the token                               |
 | `GET …/access-control`, `GET …/access-control/options`, `POST …/access-control/explain`    | Viewer                                | The Access page and the reason of a decision        |
-| `POST …/access-control/grants`, `…/capabilities/:id`                                       | Admin                                 | One grant or one mode, for the mailbox setup        |
 | `GET …/access-control/ai-budget`                                                           | Viewer                                | Read the AI budget                                  |
 | `GET …/access-control/permission-requests`, `GET …/access-control/permission-requests/:id` | Viewer                                | Permission requests and held outputs                |
 | `POST …/access-control/permission-requests/:id/decision`                                   | Admin                                 | Allow or deny a permission request                  |

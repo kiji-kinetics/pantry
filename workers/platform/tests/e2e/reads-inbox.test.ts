@@ -8,7 +8,7 @@ import { isRecord } from "@kiji-kinetics/std";
 
 import { createGrant, enableCapability } from "./access-route-support";
 import { commerceClient } from "./commerce-support";
-import { connectGmailMailbox, sendAs } from "./gmail-mailbox-support";
+import { connectGmailMailbox, linkMailSender } from "./gmail-mailbox-support";
 import { chatFixture, postJson, type Member } from "./memory-support";
 import { fixtureDatabase } from "./organisation-database";
 import { ReadAgent, readOnPage, rowsOf } from "./read-journey-support";
@@ -160,14 +160,12 @@ it(
     const since = conversations.map((one) => String(one.since));
     expect(since).toEqual([...since].sort());
 
-    const linked = await sendAs(
+    const linked = await linkMailSender(
       owner,
-      `${base}/agent-mailboxes/${mail.account}/sender-links`,
-      {
-        address: SUPPLIER_ADDRESS,
-        supplierId: SUPPLIER.id,
-        expectedRevision: 0,
-      },
+      ORGANISATION_ID,
+      mail.account,
+      SUPPLIER_ADDRESS,
+      SUPPLIER.id,
     );
     expect(linked.status, JSON.stringify(linked.body)).toBe(200);
     const sender = await agent.ask(fixture, owner, {

@@ -76,8 +76,9 @@ URL and recipients. Mail on a shop account runs on the default model of its
 chosen source, so a new default needs an entry in the same release. To withdraw
 a route, remove its entry; new mail for it pauses at the next dispatch.
 
-The chat agent cannot accept the terms for a person. Only an owner or admin
-with a Portal session reaches `POST …/agent-mailboxes/{account}/model-consent`.
+The chat agent cannot accept the terms for a person. The acceptance is a part of
+the operation `agent_mailbox.turn_on` (INB-01). Its card names the model, the
+recipients and the terms, and an owner or admin answers it with a strong sign-in.
 
 The release that brought the review list added the column
 `consented_by_user_id`. Adding Claude sign-in (`organisation_oauth` + `anthropic`)
@@ -155,11 +156,12 @@ can be connected until the production project is verified.
 Processing pauses fail closed and never resumes on its own. Every pause names
 its exact limit.
 
-The Portal turns a mailbox on with one press and the server's default limits:
+The first turn on of a mailbox uses the server's default limits:
 3 emails in progress, 20 new emails an hour, 1,000,000 tokens a day, 256 KiB
-for one email and 5 MiB for one attachment. The Portal has no form to change
-them. To raise a limit, an owner or admin posts the full enabled policy to
-`POST /v1/control/organisations/:organisationId/agent-mailboxes/:integrationAccountId/policy`.
+for one email and 5 MiB for one attachment. A later turn on keeps the limits of
+before. The Portal has no form to change them. To raise a limit, an owner or
+admin asks the chat agent, and answers the card of `agent_mailbox.limits_set`
+with a strong sign-in.
 
 | Pause reason                 | Operator action                                         |
 | ---------------------------- | ------------------------------------------------------- |

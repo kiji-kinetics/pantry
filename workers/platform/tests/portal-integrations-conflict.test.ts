@@ -97,7 +97,7 @@ async function unrelatedErrorTest(): Promise<void> {
         },
         execute: async () => {
           attempts.push(1);
-          throw new ControlApiError("nope", "agent_mailbox_unassigned");
+          throw new ControlApiError("nope", "agent_mailbox_missing");
         },
       },
     },

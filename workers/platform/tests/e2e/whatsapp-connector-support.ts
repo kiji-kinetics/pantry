@@ -189,10 +189,6 @@ export async function installFixture(
         automaticAcknowledgementText: "Thank you for contacting the bakery.",
         agentMode: "answer",
         alwaysWaitTopics: "",
-        overflow: "pause_and_notify",
-        notificationDestination: {
-          kind: "organisation_communication_destination",
-        },
       },
       publishedBy: userId,
       now,

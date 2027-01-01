@@ -531,7 +531,7 @@ export const inboxArea: DemoArea = (request) => {
     return ok({ kind: lifecycle(thread) });
   }
   if (/^\/agent-mailboxes\/[^/]+\/sender-links\/read$/u.test(path))
-    return ok({ link: { supplier: null, revision: 0 } });
+    return ok({ link: { supplier: null } });
   const checked = operationInput(request, "agent_mailbox.check");
   if (checked !== null)
     return ok({

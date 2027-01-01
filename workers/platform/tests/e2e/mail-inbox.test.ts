@@ -264,7 +264,13 @@ import {
 } from "@kiji-kinetics/area-inbox/server/mail-inbox/reply-target";
 import type { CaseAssignment } from "@kiji-kinetics/contracts";
 import type { CaseGmailReplyProposal } from "@kiji-kinetics/area-inbox/server/actors/case-inbox/email-proposals";
-import { decodeRaw } from "./gmail-mailbox-support";
+import {
+  decodeRaw,
+  limitMailbox,
+  readPlan,
+  reviewOf,
+  turnOnMailbox,
+} from "./gmail-mailbox-support";
 import { operate } from "./operation-support";
 import { controlFetch, modelToolResults } from "./chat-journey-support";
 import type { OrganisationActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
@@ -12677,35 +12683,6 @@ async function verifyDraftsAcrossMailboxSettings(
     state.followUpInputs.filter((request) =>
       request.includes(`Gmail thread ${thread}.`),
     ).length;
-  const settings = async (action: "policy" | "bind", body: unknown) => {
-    const response = await exports.default.fetch(
-      `https://localhost/v1/control/organisations/${organisationId}/agent-mailboxes/${input.account}/${action}`,
-      {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          origin: "https://localhost",
-          cookie: `pantry_session=${owner.session.token}; pantry_csrf=${owner.session.csrfToken}`,
-          "x-pantry-csrf": owner.session.csrfToken,
-          "idempotency-key": crypto.randomUUID(),
-        },
-        body: JSON.stringify(body),
-      },
-    );
-    const raw: unknown = await response.json();
-    expect(response.status, JSON.stringify(raw)).toBe(200);
-    return raw;
-  };
-  const raisedLimits = {
-    kind: "enabled",
-    maxActiveCases: 10,
-    maxMessagesPerHour: 20,
-    dailyTokenBudget: input.fixture.limits.dailyTokenBudget,
-    maxMessageBytes: 262144,
-    maxAttachmentBytes: 5242880,
-    debounce: { kind: "push_triggered", coalesceSeconds: 30 },
-    overflow: "pause_and_notify",
-  };
   const review = (proposalId: string) =>
     reviewSend(organisationId, owner.session, proposalId, null, {});
   const approve = (proposalId: string, reviewed: ReviewSnapshot) =>
@@ -12766,13 +12743,13 @@ async function verifyDraftsAcrossMailboxSettings(
   await wake();
   await expect.poll(() => running.phase, { timeout: 30_000 }).toBe("reached");
 
-  expect(await settings("policy", { policy: raisedLimits })).toMatchObject({
-    ok: true,
-    policy: {
-      kind: "enabled",
-      policyVersion: admittedUnder + 1,
-      maxActiveCases: 10,
-    },
+  expect(
+    await limitMailbox(owner, organisationId, input.account, {
+      activeCases: 10,
+    }),
+  ).toMatchObject({
+    status: 200,
+    body: { outcome: { changed: true, before: { activeCases: 5 } } },
   });
   const afterLimits = await standing([
     admittedUnder,
@@ -12885,14 +12862,20 @@ async function verifyDraftsAcrossMailboxSettings(
   });
   expect(state.sends).toBe(sendsBeforeStop);
 
-  await acceptMailboxModelTerms({
-    env,
-    scope: await requireMailFixtureScope(organisationId),
-    userId: owner.identity.userId,
-  });
-  expect(await settings("policy", { policy: raisedLimits })).toMatchObject({
-    ok: true,
-    policy: { kind: "enabled", policyVersion: admittedUnder + 3 },
+  const setup = () =>
+    readPlan(
+      owner,
+      `/v1/control/organisations/${organisationId}/agent-mailboxes/${input.account}/setup`,
+    );
+  const restarted = await turnOnMailbox(
+    owner,
+    organisationId,
+    input.account,
+    reviewOf((await setup()).plan),
+  );
+  expect(restarted, JSON.stringify(restarted.body)).toMatchObject({
+    status: 200,
+    body: { outcome: { turnedOn: true } },
   });
   await expect
     .poll(() => runInDurableObject(input.connector, readMailProcessingKind), {
@@ -12953,14 +12936,29 @@ async function verifyDraftsAcrossMailboxSettings(
     sentMessageId: null,
   });
 
+  const evening = "Evening assistant";
   expect(
-    await settings("bind", { installationId: "installation_work" }),
-  ).toMatchObject({
-    ok: true,
-    binding: {
-      mailboxBindingId: input.fixture.mailboxBindingId,
-      revision: input.fixture.bindingRevision + 1,
-    },
+    await operate({ organisationId }, owner, "agent.create", {
+      name: evening,
+      role: "assistant",
+      purpose: "Answer the mail of the evening.",
+      instructions: "Draft short replies to suppliers.",
+    }),
+  ).toMatchObject({ status: 200 });
+  const reassigned = await turnOnMailbox(
+    owner,
+    organisationId,
+    input.account,
+    null,
+    evening,
+  );
+  expect(reassigned, JSON.stringify(reassigned.body)).toMatchObject({
+    status: 200,
+    body: { outcome: { changed: true, turnedOn: false } },
+  });
+  expect((await setup()).plan?.agent).toMatchObject({
+    name: evening,
+    state: "assigned",
   });
   const afterAssignment = await standing([admittedUnder + 3]);
   expect(afterAssignment).toEqual(["source_subject_inactive"]);

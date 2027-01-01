@@ -1,5 +1,4 @@
 import { renderBooksArchive } from "./page-code";
-import type { MailboxSetupPlan } from "@kiji-kinetics/control-api";
 import {
   controlRead,
   controlSignal,
@@ -7,8 +6,7 @@ import {
 } from "@kiji-kinetics/control/portal/control-client";
 import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import type { BrainTransport } from "@kiji-kinetics/area-brain-contract/ui/features/brain/api";
-import { readMailboxSetup } from "@kiji-kinetics/area-inbox/ui/features/mail-setup/run";
-import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { readMailboxSetup } from "@kiji-kinetics/area-inbox/ui/features/mail-setup/api";
 import type {
   OrganisationActions,
   OrganisationListItem,
@@ -16,7 +14,6 @@ import type {
 import type { ProductDescriptionActionTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/description-draft/action";
 import type {
   IntegrationsRouteTransport,
-  WhatsAppRouteTransport,
   WorkspaceSettingsRouteTransport,
 } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import {
@@ -35,13 +32,10 @@ import {
   executeIntegrationsRoute,
   executeWorkspaceSettingsRoute,
   lastIntegrationsOverview,
-  notImplementedWhatsAppConnect,
   readIntegrationDetail,
   readIntegrationsOverview,
   readWorkspaceSettingsRoute,
-  runWhatsAppAccountAction,
 } from "./features/integrations/settings-transport";
-import { MAILBOX_SETUP_TRANSPORT } from "./portal-support";
 import { PAYMENT_ACCOUNT_SETUP_PARTS } from "@kiji-kinetics/area-commerce/ui/features/payment-accounts/setup-parts";
 
 export const AGENT_OPERATIONS_TRANSPORT: AgentOperationsTransport = {
@@ -80,32 +74,14 @@ async function changeOrganisation(
   await requestOperation(organisationId, operation, input, crypto.randomUUID());
 }
 
-const WHATSAPP_ROUTE_TRANSPORT: WhatsAppRouteTransport = {
-  connect: notImplementedWhatsAppConnect,
-  accountAction: runWhatsAppAccountAction,
-};
-
-function readMailboxSetupTransport(
-  organisationId: string,
-  integrationAccountId: string,
-): Promise<MailboxSetupPlan> {
-  return readMailboxSetup(
-    MAILBOX_SETUP_TRANSPORT,
-    { organisationId, integrationAccountId },
-    { kind: "automatic" },
-    portalLanguage(),
-  );
-}
-
 export const INTEGRATIONS_ROUTE_TRANSPORT: IntegrationsRouteTransport = {
   readOverview: readIntegrationsOverview,
-  readMailboxSetup: readMailboxSetupTransport,
+  readMailboxSetup,
   lastOverview: lastIntegrationsOverview,
   readDetail: readIntegrationDetail,
   execute: executeIntegrationsRoute,
   readEmailReply: readEmailReplyPreview,
   readEmailOperational: readEmailOperationalPreview,
-  whatsapp: WHATSAPP_ROUTE_TRANSPORT,
   ...PAYMENT_ACCOUNT_SETUP_PARTS,
 };
 

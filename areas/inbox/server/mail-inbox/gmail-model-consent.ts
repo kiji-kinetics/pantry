@@ -1,9 +1,9 @@
-import type {
-  MailboxModelConsentRequest,
-  MailboxModelReview,
-  MailboxSetupModel,
+import {
+  sameMailboxModel,
+  type MailboxModelConsentRequest,
+  type MailboxModelReview,
+  type MailboxSetupModel,
 } from "@kiji-kinetics/control-api";
-
 import type {
   ControlMutationBoundary,
   ControlMutationIdentity,
@@ -92,7 +92,7 @@ export async function consentToGmailModel(
   const review = findGmailModelReview(route.value, input.now);
   if (review === null)
     return { ok: false, error: { code: "mailbox_model_not_reviewed" } };
-  if (!readMatches(input.request, review))
+  if (!sameMailboxModel(input.request, reviewView(review)))
     return { ok: false, error: { code: "mailbox_model_changed" } };
   const receipt: GmailModelConsentReceipt = {
     ok: true,
@@ -130,18 +130,6 @@ export async function consentToGmailModel(
     return { ok: false, error: { code: "organisation_placement_conflict" } };
   await wakeMailboxesAfterModelAcceptance(input.env, input.scope, input.now);
   return { ok: true, value: receipt };
-}
-
-function readMatches(
-  request: MailboxModelConsentRequest,
-  review: GmailModelReview,
-): boolean {
-  return (
-    request.keySource === review.route.keySource &&
-    request.provider === review.route.provider &&
-    request.model === review.route.model &&
-    request.termsUrl === review.evidenceReference
-  );
 }
 
 function reviewView(review: GmailModelReview): MailboxModelReview {

@@ -6,7 +6,6 @@ import { newConversationId } from "@kiji-kinetics/control-api";
 import { AI_BALANCE_USED_UP } from "@kiji-kinetics/control-api/portal/ai-balance";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
-import { setUpMailbox } from "@kiji-kinetics/area-inbox/ui/features/mail-setup/turn-on";
 import { isRecord } from "@kiji-kinetics/std";
 
 import { grantSupportAdmin } from "./chat-page-support";
@@ -18,14 +17,13 @@ import {
   SHORT_QUESTION,
 } from "./kiji-ai-balance-support";
 import {
-  acceptMailboxModel,
   arriveAndEvaluate,
   connectGmailMailbox,
   DraftingAgent,
   FakeGmailMailbox,
   finishReplyTurns,
   mailboxConnector,
-  portalSetupTransport,
+  setUpMailbox,
   readReplyTurns,
   runDueMailWork,
 } from "./gmail-mailbox-support";
@@ -296,15 +294,7 @@ it(
       label: "wallet",
       address: "orders@example.test",
     });
-    await acceptMailboxModel(organisationId, owner);
-    await setUpMailbox(
-      portalSetupTransport(owner),
-      { organisationId, integrationAccountId: account },
-      { kind: "automatic" },
-      true,
-      null,
-      "en",
-    );
+    await setUpMailbox(owner, organisationId, account);
     const connector = await mailboxConnector(organisationId, account);
     await runDueMailWork(connector);
     await openWallet(admin, organisationId, "JPY");

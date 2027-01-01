@@ -1,12 +1,10 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { sha256Hex } from "@kiji-kinetics/std";
-import type { MemberReader } from "@kiji-kinetics/control/worker/authorization";
 import type { Env } from "@kiji-kinetics/kernel/env";
 
 import {
   listCurrentEndpointVerificationIds,
   publishContactVerification,
-  readContactVerificationStanding,
   readEndpointVerificationStanding,
   readLatestContactVerification,
 } from "../data/contact-verification";
@@ -20,20 +18,24 @@ import type {
   IntegrationAccountId,
   OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
-import type { Result } from "@kiji-kinetics/kernel/result";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-type SenderSupplierLinkState = Readonly<{
-  supplierId: string | null;
-  revision: number;
+type SenderAddress = Readonly<{
+  db: OrganisationDatabase;
+  organisationId: OrganisationId;
+  integrationAccountId: IntegrationAccountId;
+  address: string;
 }>;
 
-type SenderSupplierLinkError = Readonly<{
-  code:
-    | "mailbox_sender_link_changed"
-    | "mailbox_sender_link_conflict"
-    | "mailbox_sender_link_unavailable";
-}>;
+type SenderSupplier =
+  | Readonly<{ kind: "read"; supplierId: string | null }>
+  | Readonly<{ kind: "missing" }>
+  | Readonly<{ kind: "unavailable" }>;
+
+type SenderSupplierChange =
+  | Readonly<{ kind: "saved"; verificationId: string; revision: number }>
+  | Readonly<{ kind: "linked_elsewhere" }>
+  | Readonly<{ kind: "unavailable" }>;
 
 const SENDER_LINK_EVIDENCE = "portal:inbox:link_sender_to_supplier";
 
@@ -67,13 +69,10 @@ async function senderContactTarget(
 
 export async function readSenderSupplier(
   env: Env,
-  reader: MemberReader,
+  reader: Parameters<typeof mailReaderAuthority>[1],
   integrationAccountId: IntegrationAccountId,
   address: string,
-): Promise<
-  | Readonly<{ kind: "read"; link: SenderSupplierLinkState }>
-  | Readonly<{ kind: "missing" | "unavailable" }>
-> {
+): Promise<SenderSupplier> {
   const target = {
     db: reader.executionScope.database,
     organisationId: reader.organisationId,
@@ -84,171 +83,104 @@ export async function readSenderSupplier(
     !(await readEmailMailboxAccount(target)).ok
   )
     return { kind: "missing" };
-  const link = await readSenderSupplierLink({ ...target, address });
-  return link.ok ? { kind: "read", link: link.value } : { kind: "unavailable" };
-}
-
-async function readSenderSupplierLink(
-  input: Readonly<{
-    db: OrganisationDatabase;
-    organisationId: OrganisationId;
-    integrationAccountId: IntegrationAccountId;
-    address: string;
-  }>,
-): Promise<Result<SenderSupplierLinkState, SenderSupplierLinkError>> {
   try {
-    const [standing, own] = await Promise.all([
-      readEndpointVerificationStanding({
-        db: input.db,
-        organisationId: input.organisationId,
-        integrationAccountId: input.integrationAccountId,
-        endpoint: { channel: "gmail", address: input.address },
-      }),
-      readLatestContactVerification({
-        db: input.db,
-        organisationId: input.organisationId,
-        verificationId: await senderLinkVerificationId(
-          input.integrationAccountId,
-          input.address,
-        ),
-      }),
-    ]);
-    if (standing.kind === "unreadable") return unavailable();
-    const target = standing.endpoint?.target;
+    const standing = await readEndpointVerificationStanding({
+      ...target,
+      endpoint: { channel: "gmail", address },
+    });
+    if (standing.kind === "unreadable") return { kind: "unavailable" };
+    const linked = standing.endpoint?.target;
     return {
-      ok: true,
-      value: {
-        supplierId:
-          target?.kind === "supplier_contact" ? target.supplierId : null,
-        revision: own?.revision ?? 0,
-      },
+      kind: "read",
+      supplierId:
+        linked?.kind === "supplier_contact" ? linked.supplierId : null,
     };
   } catch {
-    return unavailable();
+    return { kind: "unavailable" };
   }
 }
 
-export async function linkSenderToSupplier(
-  input: Readonly<{
-    db: OrganisationDatabase;
-    organisationId: OrganisationId;
-    integrationAccountId: IntegrationAccountId;
-    actorId: string;
-    address: string;
-    supplierId: string;
-    expectedRevision: number;
-    commandId: string;
-    now: number;
-  }>,
-): Promise<
-  Result<
-    Readonly<{ verificationId: string; revision: number }>,
-    SenderSupplierLinkError
-  >
-> {
-  const endpoint = { channel: "gmail" as const, address: input.address };
+export async function setSenderSupplier(
+  input: SenderAddress &
+    Readonly<{
+      actorId: string;
+      supplierId: string | null;
+      commandId: string;
+      now: number;
+    }>,
+): Promise<SenderSupplierChange> {
+  const { db, organisationId, integrationAccountId, address, supplierId } =
+    input;
+  const shop = { db, organisationId };
+  const endpoint = { channel: "gmail" as const, address };
   const verificationId = await senderLinkVerificationId(
-    input.integrationAccountId,
-    input.address,
+    integrationAccountId,
+    address,
   );
-  const target = await senderContactTarget(input.supplierId, input.address);
   try {
     const current = await listCurrentEndpointVerificationIds({
-      db: input.db,
-      organisationId: input.organisationId,
-      integrationAccountId: input.integrationAccountId,
+      ...shop,
+      integrationAccountId,
       endpoint,
     });
     if (current.some((id) => id !== verificationId))
-      return failure("mailbox_sender_link_conflict");
+      return { kind: "linked_elsewhere" };
     const latest = await readLatestContactVerification({
-      db: input.db,
-      organisationId: input.organisationId,
+      ...shop,
       verificationId,
     });
-    if (
-      latest !== null &&
-      latest.state === "verified" &&
-      latest.integrationAccountId === input.integrationAccountId &&
-      sameTarget(latest.target, target)
-    ) {
-      const standing = await readContactVerificationStanding({
-        db: input.db,
-        organisationId: input.organisationId,
-        verificationId,
-        expectedRevision: latest.revision,
+    const command = {
+      commandId: input.commandId,
+      verificationId,
+      expectedRevision: latest?.revision ?? 0,
+    };
+    const publish = async (
+      change: Parameters<typeof publishContactVerification>[0]["command"],
+    ): Promise<SenderSupplierChange> => {
+      const published = await publishContactVerification({
+        ...shop,
+        actorId: input.actorId,
+        now: input.now,
+        command: change,
       });
-      if (standing.kind === "verified")
-        return {
-          ok: true,
-          value: { verificationId, revision: latest.revision },
-        };
-    }
+      return published.ok
+        ? {
+            kind: "saved",
+            verificationId,
+            revision: published.value.revision,
+          }
+        : { kind: "unavailable" };
+    };
+    if (supplierId === null)
+      return latest === null || latest.state === "revoked"
+        ? { kind: "saved", verificationId, revision: latest?.revision ?? 0 }
+        : await publish({ kind: "revoke", ...command });
+    const target = await senderContactTarget(supplierId, address);
     const contact = await registerOperationalEmailContact({
-      db: input.db,
-      organisationId: input.organisationId,
+      ...shop,
       target,
-      address: input.address,
+      address,
       displayName: null,
       state: "active",
       relationshipState: "active",
       now: input.now,
     });
     if (!contact.ok)
-      return failure(
-        contact.error.code === "email_operational_directory_write_failed"
-          ? "mailbox_sender_link_unavailable"
-          : "mailbox_sender_link_conflict",
-      );
-    const verified = await publishContactVerification({
-      db: input.db,
-      organisationId: input.organisationId,
-      actorId: input.actorId,
-      now: input.now,
-      command: {
-        kind: "verify",
-        commandId: input.commandId,
-        verificationId,
-        expectedRevision: input.expectedRevision,
-        integrationAccountId: input.integrationAccountId,
-        target,
-        endpoint,
-        evidenceRef: SENDER_LINK_EVIDENCE,
-      },
+      return {
+        kind:
+          contact.error.code === "email_operational_directory_write_failed"
+            ? "unavailable"
+            : "linked_elsewhere",
+      };
+    return await publish({
+      kind: "verify",
+      ...command,
+      integrationAccountId,
+      target,
+      endpoint,
+      evidenceRef: SENDER_LINK_EVIDENCE,
     });
-    if (!verified.ok)
-      return failure(
-        verified.error.code === "contact_verification_conflict"
-          ? "mailbox_sender_link_changed"
-          : "mailbox_sender_link_unavailable",
-      );
-    return {
-      ok: true,
-      value: { verificationId, revision: verified.value.revision },
-    };
   } catch {
-    return failure("mailbox_sender_link_unavailable");
+    return { kind: "unavailable" };
   }
-}
-
-function sameTarget(
-  left: OperationalEmailTarget,
-  right: Variant<OperationalEmailTarget, "supplier_contact">,
-): boolean {
-  return (
-    left.kind === "supplier_contact" &&
-    left.supplierId === right.supplierId &&
-    left.contactId === right.contactId &&
-    left.contactRevision === right.contactRevision
-  );
-}
-
-function unavailable(): Result<never, SenderSupplierLinkError> {
-  return failure("mailbox_sender_link_unavailable");
-}
-
-function failure(
-  code: SenderSupplierLinkError["code"],
-): Result<never, SenderSupplierLinkError> {
-  return { ok: false, error: { code } };
 }

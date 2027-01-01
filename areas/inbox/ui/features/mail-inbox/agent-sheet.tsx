@@ -4,20 +4,15 @@ import type { WhatsAppAgentMode } from "@kiji-kinetics/control-api";
 import { Check } from "lucide-react";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useLanguage } from "@kiji-kinetics/ui/language";
-import {
-  controlMutation,
-  controlRead,
-} from "@kiji-kinetics/control/portal/control-client";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
 import {
   parseWhatsAppSurface,
   type WhatsAppAccountView,
 } from "@kiji-kinetics/control-api/portal/whatsapp";
-import {
-  whatsappAccountActionPath,
-  whatsappAccountsPath,
-} from "@kiji-kinetics/area-inbox-contract/ui/whatsapp";
+import { whatsappAccountsPath } from "@kiji-kinetics/area-inbox-contract/ui/whatsapp";
 import { ConnectionDialog } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/connection-dialog";
-import { disableMailAgent } from "./api";
+import { disableMailAgent, setWhatsAppAgent } from "./api";
 import type { MailAgentState } from "@kiji-kinetics/control-api/portal/mail-agent";
 import { INBOX_TEXT } from "./inbox-messages";
 
@@ -73,6 +68,10 @@ const SHEET_TEXT = defineMessages({
 });
 
 type Channel = "email" | "whatsapp";
+type Run =
+  | Readonly<{ kind: "idle" }>
+  | Readonly<{ kind: "saving" }>
+  | Readonly<{ kind: "failed"; message: string }>;
 type Props = Readonly<{
   open: boolean;
   organisationId: string;
@@ -100,13 +99,13 @@ export function InboxAgentSheet(props: Props): React.ReactNode {
   const [topics, setTopics] = React.useState(
     WHATSAPP_DEFAULT_ALWAYS_WAIT_TOPICS,
   );
-  const [run, setRun] = React.useState<"idle" | "saving" | "failed">("idle");
+  const [run, setRun] = React.useState<Run>({ kind: "idle" });
   const account = accounts[0] ?? null;
   const policy = account?.policy ?? null;
 
   React.useEffect(() => {
     if (!open) return;
-    setRun("idle");
+    setRun({ kind: "idle" });
     setEmailMode(props.agent?.kind === "off" ? "off" : "draft");
     if (!props.hasWhatsApp) return;
     let current = true;
@@ -117,13 +116,13 @@ export function InboxAgentSheet(props: Props): React.ReactNode {
         (candidate) => candidate.selectedAt !== null,
       );
       setAccounts(selected);
-      const enabled = selected[0]?.policy;
-      if (enabled?.kind === "enabled") {
-        setMode(enabled.agentMode);
+      const settings = selected[0]?.settings;
+      if (settings !== undefined) {
+        setMode(settings.agentMode);
         setTopics(
-          enabled.alwaysWaitTopics === ""
+          settings.alwaysWaitTopics === ""
             ? WHATSAPP_DEFAULT_ALWAYS_WAIT_TOPICS
-            : enabled.alwaysWaitTopics,
+            : settings.alwaysWaitTopics,
         );
       }
     });
@@ -133,7 +132,7 @@ export function InboxAgentSheet(props: Props): React.ReactNode {
   }, [open, organisationId, props.agent, props.hasWhatsApp]);
 
   const save = async (): Promise<void> => {
-    setRun("saving");
+    setRun({ kind: "saving" });
     try {
       if (channel === "email" && props.accountId !== null) {
         if (emailMode === "off" && props.agent?.kind !== "off")
@@ -144,19 +143,17 @@ export function InboxAgentSheet(props: Props): React.ReactNode {
         }
       }
       if (channel === "whatsapp" && account !== null)
-        await controlMutation(
-          whatsappAccountActionPath(
-            organisationId,
-            account.integrationAccountId,
-            "policy",
-          ),
-          "POST",
-          { agent: { agentMode: mode, alwaysWaitTopics: topics } },
-        );
-      setRun("idle");
+        await setWhatsAppAgent(organisationId, account.integrationAccountId, {
+          agentMode: mode,
+          alwaysWaitTopics: topics,
+        });
+      setRun({ kind: "idle" });
       props.onSaved();
-    } catch {
-      setRun("failed");
+    } catch (error) {
+      setRun({
+        kind: "failed",
+        message: operationFailure(error, text.saveFailed),
+      });
     }
   };
 
@@ -259,9 +256,9 @@ export function InboxAgentSheet(props: Props): React.ReactNode {
         ) : (
           <p className="notice-text">{text.turnOnFirst}</p>
         )}
-        {run === "failed" ? (
+        {run.kind === "failed" ? (
           <p className="error-text" role="alert">
-            {text.saveFailed}
+            {run.message}
           </p>
         ) : null}
         <div className="connection-actions">
@@ -269,7 +266,8 @@ export function InboxAgentSheet(props: Props): React.ReactNode {
             type="button"
             className="connection-primary-action"
             disabled={
-              run === "saving" || (channel === "whatsapp" && !whatsappEnabled)
+              run.kind === "saving" ||
+              (channel === "whatsapp" && !whatsappEnabled)
             }
             onClick={() => void save()}
           >

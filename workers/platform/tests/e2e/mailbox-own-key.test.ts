@@ -1,12 +1,7 @@
 import { expect, it, type TestContext } from "vitest";
 import { http, HttpResponse } from "msw";
 import { isRecord } from "@kiji-kinetics/std";
-import {
-  encodeMailboxSetupAgentChoice,
-  mailboxModelConsentRequest,
-  type MailboxModelReview,
-} from "@kiji-kinetics/control-api";
-import { setUpMailbox } from "@kiji-kinetics/area-inbox/ui/features/mail-setup/turn-on";
+import type { MailboxModelReview } from "@kiji-kinetics/control-api";
 import { changeAiAccount } from "./ai-account-support";
 import { FakeAnthropicApi } from "./anthropic-support";
 import {
@@ -17,7 +12,7 @@ import {
   type ChatGptAnswer,
 } from "./chatgpt-subscription-support";
 import { FakeGemini } from "./gemini-support";
-import { installMemoryFixture } from "./memory-support";
+import { installMemoryFixture, type Member } from "./memory-support";
 import { network } from "./network";
 import { operate } from "./operation-support";
 import {
@@ -28,7 +23,7 @@ import {
   FakeGmailMailbox,
   finishReplyTurns,
   mailboxConnector,
-  portalSetupTransport,
+  turnOnMailbox,
   readPlan,
   reviewOf,
   runDueMailWork,
@@ -154,21 +149,13 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
   });
   const mailboxPath = `/v1/control/organisations/${organisationId}/agent-mailboxes/${account}`;
   const plan = async () =>
-    (
-      await readPlan(
-        owner,
-        `${mailboxPath}/setup?agent=${encodeURIComponent(encodeMailboxSetupAgentChoice({ kind: "automatic" }))}`,
-      )
-    ).plan;
-  const turnOn = (accepted: MailboxModelReview | null) =>
-    setUpMailbox(
-      portalSetupTransport(owner),
-      { organisationId, integrationAccountId: account },
-      { kind: "automatic" },
-      true,
-      accepted,
-      "en",
-    );
+    (await readPlan(owner, `${mailboxPath}/setup`)).plan;
+  const turnOn = (person: Member, accepted: MailboxModelReview | null) =>
+    turnOnMailbox(person, organisationId, account, accepted);
+  const acceptedNow = {
+    status: 200,
+    body: { outcome: { changed: true, turnedOn: false } },
+  };
   const saveKey = async (source: string, apiKey: string) =>
     expect(
       await changeAiAccount(
@@ -185,8 +172,14 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
 
   const [first] = KEY_ACCOUNTS;
   await saveKey(first.source, first.apiKey);
-  await expect(turnOn(null)).rejects.toThrow();
-  await turnOn(reviewOf(await plan()));
+  expect(await turnOn(owner, null)).toMatchObject({
+    status: 409,
+    body: { error: "mailbox_model_terms_needed" },
+  });
+  expect(await turnOn(owner, reviewOf(await plan()))).toMatchObject({
+    status: 200,
+    body: { outcome: { turnedOn: true } },
+  });
   expect((await plan())?.model).toMatchObject({
     kind: "approved",
     review: first.review,
@@ -218,12 +211,9 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
     expect(drafts(gmail)).toEqual(waiting);
     expect(received()[review.provider]).toEqual([]);
 
-    const consent = mailboxModelConsentRequest(reviewOf(setup));
-    const accept = `${mailboxPath}/model-consent`;
-    expect(await sendAs(viewer, accept, consent)).toMatchObject({
-      status: 404,
-    });
-    expect(await sendAs(owner, accept, consent)).toMatchObject({ status: 200 });
+    const offered = reviewOf(setup);
+    expect(await turnOn(viewer, offered)).toMatchObject({ status: 404 });
+    expect(await turnOn(owner, offered)).toMatchObject(acceptedNow);
     await finishReplyTurns(connector);
     expect(drafts(gmail)).toEqual([...waiting, draftOf(label)]);
   }
@@ -251,13 +241,7 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
   await runDueMailWork(connector);
   expect(drafts(gmail)).toEqual(beforeChatGpt);
   expect(signIn.modelRequests).toEqual([]);
-  expect(
-    await sendAs(
-      owner,
-      `${mailboxPath}/model-consent`,
-      mailboxModelConsentRequest(reviewOf(chatGptSetup)),
-    ),
-  ).toMatchObject({ status: 200 });
+  expect(await turnOn(owner, reviewOf(chatGptSetup))).toMatchObject(acceptedNow);
   await finishReplyTurns(connector);
   expect(drafts(gmail)).toEqual([...beforeChatGpt, draftOf("chatgpt_signin")]);
 
@@ -297,13 +281,7 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
   await arrive("on_claude_oauth");
   await runDueMailWork(connector);
   expect(drafts(gmail)).toEqual(beforeClaude);
-  expect(
-    await sendAs(
-      owner,
-      `${mailboxPath}/model-consent`,
-      mailboxModelConsentRequest(reviewOf(claudeSetup)),
-    ),
-  ).toMatchObject({ status: 200 });
+  expect(await turnOn(owner, reviewOf(claudeSetup))).toMatchObject(acceptedNow);
   await finishReplyTurns(connector);
   expect(drafts(gmail)).toEqual([...beforeClaude, draftOf("claude_oauth")]);
 

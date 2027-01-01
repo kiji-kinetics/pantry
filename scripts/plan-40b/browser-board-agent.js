@@ -25,29 +25,15 @@ async (page) => {
     await target.screenshot({ path: `${artifacts}/${name}.png` });
     captures.push(`${name}.png`);
   }
-  async function csrf() {
-    const cookies = await page.context().cookies(WORKER);
-    return cookies.find((cookie) => cookie.name === "pantry_csrf")?.value;
-  }
-  async function enableCapability(capabilityId) {
-    const base = `${PORTAL}/v1/control/organisations/${fixtures.organisationId}/access-control`;
-    const view = (await (await page.request.get(base)).json()).accessControl;
-    const capability = view.capabilities.find((candidate) => candidate.definition.capabilityId === capabilityId);
-    const response = await page.request.post(`${base}/capabilities/${capabilityId}`, {
-      headers: {
-        origin: PORTAL,
-        "content-type": "application/json",
-        "x-pantry-csrf": await csrf(),
-        "idempotency-key": crypto.randomUUID(),
-      },
+  async function enableCapabilities(userId, capabilityIds) {
+    const response = await page.request.post(`${WORKER}/test/access`, {
       data: {
-        expectedRevision: view.revision,
-        capabilityRevision: capability.revision,
-        capabilityVersion: 1,
-        mode: "enabled",
+        organisationId: fixtures.organisationId,
+        userId,
+        changes: capabilityIds.map((capabilityId) => ({ kind: "mode", capabilityId, mode: "enabled" })),
       },
     });
-    check(`The owner turned on ${capabilityId}`, response.ok(), response.status());
+    check(`The owner turned on ${capabilityIds.join(" and ")}`, response.ok(), response.status());
   }
   async function ask(text) {
     await page.getByRole("button", { name: "Send message", exact: true }).waitFor({ timeout: 60_000 });
@@ -212,8 +198,7 @@ async (page) => {
     if (!session.ok()) throw new Error("Session failed for Owner");
     const owner = await session.json();
     await page.setViewportSize({ width: 1920, height: 1080 });
-    await enableCapability("commerce.menu_draft.read");
-    await enableCapability("commerce.menu_draft.edit");
+    await enableCapabilities(owner.userId, ["commerce.menu_draft.read", "commerce.menu_draft.edit"]);
     await page.addInitScript(recordFrames);
     await page.addInitScript(designToolsOn);
     const url = `${PORTAL}/menu-chat-preview.html?organisation=${fixtures.organisationId}&preferenceUser=${owner.userId}`;

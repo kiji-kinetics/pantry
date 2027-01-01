@@ -37,7 +37,6 @@ import { commerceHeaders, connectCommerceFixture } from "./commerce-support";
 import { readPortalCosts, saveCost } from "./costs-support";
 import {
   FakeGmailMailbox,
-  acceptMailboxModel,
   connectGmailMailbox,
   evaluateAt,
   finishReplyTurns,
@@ -45,7 +44,7 @@ import {
   runDueMailWork,
   scheduledAt,
   type MailboxConnector,
-  sendAs,
+  linkMailSender,
   setUpMailbox,
   checkMailbox,
 } from "./gmail-mailbox-support";
@@ -274,28 +273,18 @@ it(
       address: ADDRESS,
     });
     const mailboxPath = `${fixture.paths.organisation}/agent-mailboxes/${account}`;
-    await setUpMailbox(owner, fixture.organisationId, account);
-    const on = await sendAs(owner, `${mailboxPath}/policy`, {
-      policy: {
-        kind: "enabled",
-        maxActiveCases: 5,
-        maxMessagesPerHour: 20,
-        dailyTokenBudget: 200_000,
-        maxMessageBytes: 262_144,
-        maxAttachmentBytes: 5_242_880,
-        debounce: { kind: "push_triggered", coalesceSeconds: 30 },
-        overflow: "pause_and_notify",
-      },
+    await setUpMailbox(owner, fixture.organisationId, account, {
+      activeCases: 5,
     });
-    expect(on).toMatchObject({ status: 200, body: { ok: true } });
-    await acceptMailboxModel(fixture.organisationId, owner);
     const connector = await mailboxConnector(fixture.organisationId, account);
     await runAlarmHandler(connector);
-    const linked = await sendAs(admin, `${mailboxPath}/sender-links`, {
-      address: SENDER,
-      supplierId: SUPPLIER,
-      expectedRevision: 0,
-    });
+    const linked = await linkMailSender(
+      admin,
+      fixture.organisationId,
+      account,
+      SENDER,
+      SUPPLIER,
+    );
     expect(linked, JSON.stringify(linked)).toMatchObject({ status: 200 });
 
     const files = {

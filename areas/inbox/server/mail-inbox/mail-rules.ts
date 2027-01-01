@@ -59,7 +59,7 @@ export async function readMailRules(
 
 export async function mailReaderAuthority(
   env: Env,
-  reader: MemberReader,
+  reader: Parameters<typeof memberControlAuthority>[0],
   integrationAccountId: IntegrationAccountId,
 ): Promise<Awaited<ReturnType<typeof memberControlAuthority>>> {
   const authority = await memberControlAuthority(reader);

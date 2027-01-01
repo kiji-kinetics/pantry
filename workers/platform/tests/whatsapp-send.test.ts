@@ -616,10 +616,6 @@ async function assignmentTest(): Promise<void> {
         "Thanks for your message. We’ll get back to you shortly.",
       agentMode: "answer",
       alwaysWaitTopics: "",
-      overflow: "pause_and_notify",
-      notificationDestination: {
-        kind: "organisation_communication_destination",
-      },
     },
     publishedBy: republished.world.userId,
     now: NOW + 500,

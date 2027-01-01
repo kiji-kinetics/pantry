@@ -18,17 +18,26 @@ import {
   type ProviderAttemptFailureCopy,
   type ProviderConnectionState,
 } from "../provider-onboarding";
-import { WHATSAPP_DEFAULT_POLICY_DRAFT } from "@kiji-kinetics/area-inbox-contract/ui/whatsapp";
-import type { WhatsAppPanelActions } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+import type {
+  SettingsMutationFeedback,
+  WhatsAppPanelActions,
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+import type { MutationLedger } from "@kiji-kinetics/control/portal/mutation-state";
+import {
+  mutationBlocked,
+  renderMutationFeedback,
+} from "../features/integrations/settings-support";
 import {
   type WhatsAppSurface,
   parseWhatsAppPolicyDraft,
   type WhatsAppAccountView,
-  type WhatsAppPolicyDraft,
-  type WhatsAppPolicyView,
   type WhatsAppRuntimeView,
 } from "@kiji-kinetics/control-api/portal/whatsapp";
-import type { WhatsAppProviderHealth } from "@kiji-kinetics/control-api";
+import {
+  WHATSAPP_LIMIT_BOUNDS,
+  type WhatsAppIngressLimits,
+  type WhatsAppProviderHealth,
+} from "@kiji-kinetics/control-api";
 import type { OrganisationInferenceSelection } from "@kiji-kinetics/control-api/portal/settings";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
@@ -40,7 +49,7 @@ const MESSAGES = defineMessages({
     notAvailable:
       "WhatsApp connections aren’t available on this Kiji Pantry deployment yet. That is a setup step on the Kiji side, not something to fix in your account. Numbers already connected keep working.",
     numbersShared: (count: number) =>
-      `Meta shared ${count === 1 ? "a number" : `${count} numbers`} with Kiji Pantry. Choose which to use. Message handling stays off until you enable it.`,
+      `Meta shared ${count === 1 ? "a number" : `${count} numbers`} with Kiji Pantry. Turn on each number that you want to use. Message handling stays off until then.`,
     noNumberTitle: "No WhatsApp number is connected",
     noNumberDetail:
       "A workspace admin can connect an eligible WhatsApp Business Platform number.",
@@ -54,7 +63,7 @@ const MESSAGES = defineMessages({
     codeDetail: "Meta sends a code to confirm the phone number.",
     offTitle: "Nothing happens until you turn it on",
     offDetail:
-      "After you connect, choose the number and an agent, then turn it on.",
+      "After you connect, choose an agent for the number, then turn it on.",
     testBusinessesOnly:
       "Meta limits this to the test businesses of Kiji for now. It opens to everyone after Meta approves Kiji.",
     addNumber: "Add number",
@@ -109,19 +118,14 @@ const MESSAGES = defineMessages({
     },
     whatsAppNumber: "WhatsApp number",
     selectToContinue:
-      "Meta shared this number with Kiji Pantry. Select it to continue setup. Pantry does not route messages here until you enable message handling.",
-    useThisNumber: "Use this number",
+      "Meta shared this number with Kiji Pantry. Choose an agent and turn on message handling to use it. Pantry routes no messages here until then.",
     discard: "Discard",
     resumeProcessing: "Resume processing",
     disableProcessing: "Disable processing",
     revokeAccess: "Revoke access",
     revokeNotice:
       "Revoking removes Kiji Pantry's access to this WhatsApp Business Account in Meta and revokes every phone number connected through it. Open Cases are closed and their stored text is deleted. Reconnecting afterwards needs a fresh Embedded Signup.",
-    chooseAgent: "Choose an agent",
-    assignAnAgent: "Assign an agent",
     agent: "Agent",
-    assignAgent: "Assign agent",
-    changeAgent: "Change agent",
     addAgentFirst: "Add an agent to this workspace before continuing.",
     messageHandling: "Message handling",
     enableMessageHandling: "Enable message handling",
@@ -138,9 +142,8 @@ const MESSAGES = defineMessages({
     acknowledgement: "Automatic acknowledgement",
     acknowledgementHelp:
       "Sent when a customer message does not match an agent Cue.",
-    savePolicy: "Save policy",
+    saveSettings: "Save settings",
     enableSupport: "Enable WhatsApp support",
-    assignBeforeEnable: "Assign an agent before enabling message handling.",
     confirmRevoke: (wabaId: string) =>
       `Revoke Kiji Pantry's access to WhatsApp Business Account ${wabaId}? Every phone number connected through it stops working and open Cases are deleted.`,
     webhookLive: "Webhook live",
@@ -148,7 +151,7 @@ const MESSAGES = defineMessages({
     notSubscribed: "Not subscribed",
     revoked: "Revoked",
     disabledByDefault:
-      "Processing is disabled. Publish an ingress policy to start receiving messages.",
+      "Processing is disabled. Enable message handling to start receiving messages.",
     disabledByOperator: (version: number) =>
       `Processing is disabled by policy revision ${version}.`,
     enabledPolicy: (
@@ -182,7 +185,7 @@ const MESSAGES = defineMessages({
     notAvailable:
       "この Kiji Pantry の環境では、WhatsApp はまだ接続できません。これは Kiji 側の設定作業で、お客様のアカウントで直すものではありません。接続済みの番号はそのまま使えます。",
     numbersShared: (count) =>
-      `Meta から Kiji Pantry に、番号が${count}件共有されました。使う番号を選んでください。有効にするまで、メッセージの処理はオフのままです。`,
+      `Meta から Kiji Pantry に、番号が${count}件共有されました。使う番号をオンにしてください。それまで、メッセージの処理はオフのままです。`,
     noNumberTitle: "WhatsApp の番号が接続されていません",
     noNumberDetail:
       "ワークスペースの管理者が、対象の WhatsApp Business Platform の番号を接続できます。",
@@ -196,7 +199,7 @@ const MESSAGES = defineMessages({
     codeDetail: "Meta が電話番号の確認コードを送ります。",
     offTitle: "オンにするまで何も動きません",
     offDetail:
-      "接続したら、番号とエージェントを選んでから、オンにしてください。",
+      "接続したら、番号を担当するエージェントを選んでから、オンにしてください。",
     testBusinessesOnly:
       "現在、Meta はこの機能を Kiji のテスト用ビジネスに限っています。Meta が Kiji を承認すると、すべての方が使えるようになります。",
     addNumber: "番号を追加",
@@ -252,19 +255,14 @@ const MESSAGES = defineMessages({
     },
     whatsAppNumber: "WhatsApp の番号",
     selectToContinue:
-      "Meta がこの番号を Kiji Pantry に共有しました。設定を続けるには、この番号を選んでください。メッセージの処理を有効にするまで、Pantry はここにメッセージを振り分けません。",
-    useThisNumber: "この番号を使う",
+      "Meta がこの番号を Kiji Pantry に共有しました。使うには、エージェントを選んで、メッセージの処理を有効にしてください。それまで、Pantry はここにメッセージを振り分けません。",
     discard: "破棄",
     resumeProcessing: "処理を再開",
     disableProcessing: "処理を無効にする",
     revokeAccess: "アクセスを取り消す",
     revokeNotice:
       "取り消すと、Meta 上のこの WhatsApp Business Account への Kiji Pantry のアクセスを削除し、このアカウントで接続したすべての電話番号を取り消します。開いているケースは閉じられ、保存したテキストは削除されます。あとで再接続するには、Embedded Signup をもう一度行う必要があります。",
-    chooseAgent: "エージェントを選択",
-    assignAnAgent: "エージェントの割り当て",
     agent: "エージェント",
-    assignAgent: "エージェントを割り当て",
-    changeAgent: "エージェントを変更",
     addAgentFirst:
       "続ける前に、このワークスペースにエージェントを追加してください。",
     messageHandling: "メッセージの処理",
@@ -282,10 +280,8 @@ const MESSAGES = defineMessages({
     acknowledgement: "自動の受付メッセージ",
     acknowledgementHelp:
       "お客様のメッセージがエージェントのシグナルに合わないときに送ります。",
-    savePolicy: "ポリシーを保存",
+    saveSettings: "設定を保存",
     enableSupport: "WhatsApp サポートを有効にする",
-    assignBeforeEnable:
-      "メッセージの処理を有効にする前に、エージェントを割り当ててください。",
     confirmRevoke: (wabaId) =>
       `WhatsApp Business Account ${wabaId} への Kiji Pantry のアクセスを取り消しますか？このアカウントで接続したすべての電話番号が使えなくなり、開いているケースは削除されます。`,
     webhookLive: "Webhook 稼働中",
@@ -293,7 +289,7 @@ const MESSAGES = defineMessages({
     notSubscribed: "未登録",
     revoked: "取り消し済み",
     disabledByDefault:
-      "処理は無効です。メッセージの受信を始めるには、受信ポリシーを公開してください。",
+      "処理は無効です。メッセージの受信を始めるには、メッセージの処理を有効にしてください。",
     disabledByOperator: (version) =>
       `ポリシーのバージョン ${version} により、処理は無効です。`,
     enabledPolicy: (version, cases, perHour, debounce) =>
@@ -326,14 +322,19 @@ type WhatsAppInferenceSelection = OrganisationInferenceSelection;
 
 export type WhatsAppConnectionActionState = ProviderConnectionState;
 
-type WhatsAppPanelProps = {
+type WhatsAppNumberControls = {
+  readonly canManage: boolean;
+  readonly actions: WhatsAppPanelActions;
+  readonly mutations: MutationLedger;
+  readonly feedback: SettingsMutationFeedback;
+};
+
+type WhatsAppPanelProps = WhatsAppNumberControls & {
   readonly surface: WhatsAppSurface | undefined;
   readonly installations: readonly WhatsAppInstallationOption[] | undefined;
   readonly inferenceSelection: WhatsAppInferenceSelection;
   readonly connectionAction: WhatsAppConnectionActionState;
   readonly lastAttempt: ProviderAttemptDiagnostics | null;
-  readonly canManage: boolean;
-  readonly actions: WhatsAppPanelActions;
 };
 
 const EMPTY_SURFACE: WhatsAppSurface = {
@@ -382,14 +383,17 @@ export function WhatsAppIntegrationPanel(
       ) : (
         [...surface.accounts]
           .sort(compareDiscoveredFirst)
-          .map(
-            renderWhatsAppAccountCard.bind(
-              null,
-              installations,
-              props.canManage,
-              props.actions,
-            ),
-          )
+          .map((account) => (
+            <WhatsAppAccountCard
+              key={account.integrationAccountId}
+              account={account}
+              installations={installations}
+              canManage={props.canManage}
+              actions={props.actions}
+              mutations={props.mutations}
+              feedback={props.feedback}
+            />
+          ))
       )}
       {!hasAccounts ? null : (
         <p className="notice-text">{messages.conversationsInInbox}</p>
@@ -410,23 +414,6 @@ function compareDiscoveredFirst(
   right: WhatsAppAccountView,
 ): number {
   return Number(isDiscoveredNumber(right)) - Number(isDiscoveredNumber(left));
-}
-
-function renderWhatsAppAccountCard(
-  installations: readonly WhatsAppInstallationOption[],
-  canManage: boolean,
-  actions: WhatsAppPanelActions,
-  account: WhatsAppAccountView,
-): React.ReactNode {
-  return (
-    <WhatsAppAccountCard
-      key={account.integrationAccountId}
-      account={account}
-      installations={installations}
-      canManage={canManage}
-      actions={actions}
-    />
-  );
 }
 
 type WhatsAppConnectionSetupFacts = {
@@ -554,15 +541,21 @@ function renderAgentSetting(
   );
 }
 
-function WhatsAppAccountCard(props: {
-  readonly account: WhatsAppAccountView;
-  readonly installations: readonly WhatsAppInstallationOption[];
-  readonly canManage: boolean;
-  readonly actions: WhatsAppPanelActions;
-}): React.ReactNode {
+function WhatsAppAccountCard(
+  props: WhatsAppNumberControls &
+    Readonly<{
+      account: WhatsAppAccountView;
+      installations: readonly WhatsAppInstallationOption[];
+    }>,
+): React.ReactNode {
   const messages = useMessages(MESSAGES);
   const shared = useMessages(INTEGRATIONS_MESSAGES);
   const account = props.account;
+  const mutation = {
+    kind: "integration_account",
+    integrationAccountId: account.integrationAccountId,
+  } as const;
+  const busy = mutationBlocked(props.mutations, mutation);
   const paused = account.runtime?.processing.kind === "paused";
   return (
     <article className="connection-card">
@@ -590,47 +583,28 @@ function WhatsAppAccountCard(props: {
         {account.selectedAt === null ? (
           <p className="notice-text">{messages.selectToContinue}</p>
         ) : (
-          <p className="notice-text">
-            {policySummary(account.policy, messages)}
-          </p>
+          <p className="notice-text">{policySummary(account, messages)}</p>
         )}
         {account.runtime === null ? null : (
           <p className="notice-text">
             {runtimeSummary(account.runtime, messages)}
           </p>
         )}
-        {props.canManage && account.selectedAt === null ? (
-          <div className="connection-actions">
-            <button
-              type="button"
-              className="connection-primary-action"
-              onClick={runAction.bind(
-                null,
-                props.actions.select.bind(null, account.integrationAccountId),
-              )}
-            >
-              {messages.useThisNumber}
-            </button>
-            <button
-              type="button"
-              onClick={confirmRevoke.bind(null, props.actions, account)}
-            >
-              {messages.discard}
-            </button>
-          </div>
-        ) : null}
-        {props.canManage && account.selectedAt !== null ? (
+        {renderMutationFeedback(props.feedback, mutation)}
+        {props.canManage ? (
           <>
-            <WhatsAppAgentAssignment
+            <WhatsAppNumberForm
+              key={`${account.policy.kind}:${account.binding?.installationId ?? ""}`}
               account={account}
               installations={props.installations}
-              actions={props.actions}
+              busy={busy}
+              save={props.actions.save}
             />
-            <WhatsAppPolicyForm account={account} actions={props.actions} />
             <div className="connection-actions">
               {paused ? (
                 <button
                   type="button"
+                  disabled={busy}
                   onClick={runAction.bind(
                     null,
                     props.actions.resume.bind(
@@ -642,38 +616,43 @@ function WhatsAppAccountCard(props: {
                   {messages.resumeProcessing}
                 </button>
               ) : null}
-              <button
-                type="button"
-                onClick={runAction.bind(
-                  null,
-                  props.actions.disable.bind(
+              {account.policy.kind === "enabled" ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={runAction.bind(
                     null,
-                    account.integrationAccountId,
-                  ),
-                )}
-              >
-                {messages.disableProcessing}
-              </button>
+                    props.actions.disable.bind(
+                      null,
+                      account.integrationAccountId,
+                    ),
+                  )}
+                >
+                  {messages.disableProcessing}
+                </button>
+              ) : null}
+              {account.selectedAt === null ? null : (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={runAction.bind(null, props.actions.connect)}
+                >
+                  {shared.reconnect}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={runAction.bind(
-                  null,
-                  props.actions.reconnect.bind(
-                    null,
-                    account.integrationAccountId,
-                  ),
-                )}
-              >
-                {shared.reconnect}
-              </button>
-              <button
-                type="button"
+                disabled={busy}
                 onClick={confirmRevoke.bind(null, props.actions, account)}
               >
-                {messages.revokeAccess}
+                {account.selectedAt === null
+                  ? messages.discard
+                  : messages.revokeAccess}
               </button>
             </div>
-            <p className="notice-text">{messages.revokeNotice}</p>
+            {account.selectedAt === null ? null : (
+              <p className="notice-text">{messages.revokeNotice}</p>
+            )}
           </>
         ) : null}
       </div>
@@ -681,34 +660,51 @@ function WhatsAppAccountCard(props: {
   );
 }
 
-function WhatsAppAgentAssignment(props: {
+const LIMIT_FIELDS = [
+  "maxActiveCases",
+  "maxMessagesPerHour",
+  "dailyAgentTokenBudget",
+  "maxMessageBytes",
+  "maxActiveCaseMessages",
+  "maxActiveCaseBytes",
+  "debounceSeconds",
+] as const satisfies readonly (keyof WhatsAppIngressLimits)[];
+
+type WhatsAppNumberFormProps = {
   readonly account: WhatsAppAccountView;
   readonly installations: readonly WhatsAppInstallationOption[];
-  readonly actions: WhatsAppPanelActions;
-}): React.ReactNode {
+  readonly busy: boolean;
+  readonly save: WhatsAppPanelActions["save"];
+};
+
+function WhatsAppNumberForm(props: WhatsAppNumberFormProps): React.ReactNode {
   const messages = useMessages(MESSAGES);
-  const selectId = `whatsapp-agent-${props.account.integrationAccountId}`;
-  const agents = [
-    { value: "", label: messages.chooseAgent },
-    ...props.installations.map((installation) => ({
-      value: installation.installationId,
-      label: installation.label,
-    })),
-  ];
+  const { account, installations } = props;
+  const { settings } = account;
+  const on = account.policy.kind === "enabled";
+  const prefix = `whatsapp-number-${account.integrationAccountId}`;
+  const agents = installations.map(({ installationId, label }) => ({
+    value: installationId,
+    label,
+  }));
+  const serving = agents.find(
+    ({ value }) => value === account.binding?.installationId,
+  );
+  const chosen = serving ?? agents[0];
   return (
     <form
       className="integration-form whatsapp-setup-form"
-      onSubmit={submitAgentAssignment.bind(null, props)}
+      onSubmit={submitNumber.bind(null, props)}
     >
-      <h5>{messages.assignAnAgent}</h5>
-      <label htmlFor={selectId}>{messages.agent}</label>
+      <h5>{on ? messages.messageHandling : messages.enableMessageHandling}</h5>
+      <label htmlFor={`${prefix}-agent`}>{messages.agent}</label>
       <Select.Root
         name="installationId"
         items={agents}
-        defaultValue={props.account.binding?.installationId ?? ""}
-        disabled={props.installations.length === 0}
+        defaultValue={chosen?.value ?? null}
+        disabled={chosen === undefined}
       >
-        <Select.Trigger id={selectId}>
+        <Select.Trigger id={`${prefix}-agent`}>
           <Select.Value />
         </Select.Trigger>
         <Select.Popup>
@@ -719,92 +715,22 @@ function WhatsAppAgentAssignment(props: {
           ))}
         </Select.Popup>
       </Select.Root>
-      <button type="submit" disabled={props.installations.length === 0}>
-        {props.account.binding === null
-          ? messages.assignAgent
-          : messages.changeAgent}
-      </button>
-      {props.installations.length === 0 ? (
+      {chosen === undefined ? (
         <p className="notice-text">{messages.addAgentFirst}</p>
       ) : null}
-    </form>
-  );
-}
-
-function WhatsAppPolicyForm(props: {
-  readonly account: WhatsAppAccountView;
-  readonly actions: WhatsAppPanelActions;
-}): React.ReactNode {
-  const messages = useMessages(MESSAGES);
-  const policy = props.account.policy;
-  const defaults: WhatsAppPolicyDraft =
-    policy.kind === "enabled"
-      ? {
-          maxActiveCases: policy.maxActiveCases,
-          maxMessagesPerHour: policy.maxMessagesPerHour,
-          dailyAgentTokenBudget: policy.dailyAgentTokenBudget,
-          maxMessageBytes: policy.maxMessageBytes,
-          maxActiveCaseMessages: policy.maxActiveCaseMessages,
-          maxActiveCaseBytes: policy.maxActiveCaseBytes,
-          debounceSeconds: policy.debounceSeconds,
-          relevantMessageTopics: policy.relevantMessageTopics,
-          automaticAcknowledgementText: policy.automaticAcknowledgementText,
-        }
-      : WHATSAPP_DEFAULT_POLICY_DRAFT;
-  const prefix = `whatsapp-policy-${props.account.integrationAccountId}`;
-  const bindingHelpId = `${prefix}-binding-help`;
-  return (
-    <form
-      className="integration-form whatsapp-setup-form"
-      onSubmit={submitPolicy.bind(null, props)}
-    >
-      <h5>
-        {policy.kind === "enabled"
-          ? messages.messageHandling
-          : messages.enableMessageHandling}
-      </h5>
-      {policyField(
-        `${prefix}-cases`,
-        "maxActiveCases",
-        messages.maxActiveCases,
-        defaults.maxActiveCases,
-      )}
-      {policyField(
-        `${prefix}-hour`,
-        "maxMessagesPerHour",
-        messages.maxMessagesPerHour,
-        defaults.maxMessagesPerHour,
-      )}
-      {policyField(
-        `${prefix}-tokens`,
-        "dailyAgentTokenBudget",
-        messages.dailyAgentTokenBudget,
-        defaults.dailyAgentTokenBudget,
-      )}
-      {policyField(
-        `${prefix}-bytes`,
-        "maxMessageBytes",
-        messages.maxMessageBytes,
-        defaults.maxMessageBytes,
-      )}
-      {policyField(
-        `${prefix}-count`,
-        "maxActiveCaseMessages",
-        messages.maxActiveCaseMessages,
-        defaults.maxActiveCaseMessages,
-      )}
-      {policyField(
-        `${prefix}-casebytes`,
-        "maxActiveCaseBytes",
-        messages.maxActiveCaseBytes,
-        defaults.maxActiveCaseBytes,
-      )}
-      {policyField(
-        `${prefix}-debounce`,
-        "debounceSeconds",
-        messages.debounceSeconds,
-        defaults.debounceSeconds,
-      )}
+      {LIMIT_FIELDS.map((field) => (
+        <React.Fragment key={field}>
+          <label htmlFor={`${prefix}-${field}`}>{messages[field]}</label>
+          <input
+            id={`${prefix}-${field}`}
+            name={field}
+            type="number"
+            min={WHATSAPP_LIMIT_BOUNDS[field].minimum}
+            max={WHATSAPP_LIMIT_BOUNDS[field].maximum}
+            defaultValue={settings[field]}
+          />
+        </React.Fragment>
+      ))}
       <label htmlFor={`${prefix}-relevant-topics`}>
         {messages.relevantTopics}
       </label>
@@ -813,7 +739,7 @@ function WhatsAppPolicyForm(props: {
         name="relevantMessageTopics"
         rows={4}
         maxLength={2_000}
-        defaultValue={defaults.relevantMessageTopics}
+        defaultValue={settings.relevantMessageTopics}
         aria-describedby={`${prefix}-relevant-topics-help`}
       />
       <p id={`${prefix}-relevant-topics-help`} className="notice-text">
@@ -827,7 +753,7 @@ function WhatsAppPolicyForm(props: {
         name="automaticAcknowledgementText"
         rows={3}
         maxLength={1_000}
-        defaultValue={defaults.automaticAcknowledgementText}
+        defaultValue={settings.automaticAcknowledgementText}
         aria-describedby={`${prefix}-acknowledgement-help`}
       />
       <p id={`${prefix}-acknowledgement-help`} className="notice-text">
@@ -836,66 +762,24 @@ function WhatsAppPolicyForm(props: {
       <button
         type="submit"
         className="connection-primary-action"
-        disabled={props.account.binding === null}
-        aria-describedby={
-          props.account.binding === null ? bindingHelpId : undefined
-        }
+        disabled={chosen === undefined || props.busy}
       >
-        {policy.kind === "enabled"
-          ? messages.savePolicy
-          : messages.enableSupport}
+        {on ? messages.saveSettings : messages.enableSupport}
       </button>
-      {props.account.binding === null ? (
-        <p id={bindingHelpId} className="notice-text">
-          {messages.assignBeforeEnable}
-        </p>
-      ) : null}
     </form>
   );
 }
 
-function policyField(
-  id: string,
-  name: string,
-  label: string,
-  value: number,
-): React.ReactNode {
-  return (
-    <React.Fragment key={name}>
-      <label htmlFor={id}>{label}</label>
-      <input id={id} name={name} type="number" min={1} defaultValue={value} />
-    </React.Fragment>
-  );
-}
-
-function submitAgentAssignment(
-  props: {
-    readonly account: WhatsAppAccountView;
-    readonly actions: WhatsAppPanelActions;
-  },
+function submitNumber(
+  { account, save }: WhatsAppNumberFormProps,
   event: React.FormEvent<HTMLFormElement>,
 ): void {
   event.preventDefault();
   const formData = new FormData(event.currentTarget);
   const installationId = formData.get("installationId");
-  if (typeof installationId !== "string" || installationId.length === 0) return;
-  void props.actions.bindAgent(
-    props.account.integrationAccountId,
-    installationId,
-  );
-}
-
-function submitPolicy(
-  props: {
-    readonly account: WhatsAppAccountView;
-    readonly actions: WhatsAppPanelActions;
-  },
-  event: React.FormEvent<HTMLFormElement>,
-): void {
-  event.preventDefault();
-  const draft = parseWhatsAppPolicyDraft(new FormData(event.currentTarget));
-  if (draft === null) return;
-  void props.actions.publishPolicy(props.account.integrationAccountId, draft);
+  const draft = parseWhatsAppPolicyDraft(formData);
+  if (typeof installationId !== "string" || draft === null) return;
+  void save(account, installationId, draft);
 }
 
 function confirmRevoke(
@@ -933,7 +817,7 @@ function providerHealthStatus(
 }
 
 function policySummary(
-  policy: WhatsAppPolicyView,
+  { policy, settings }: WhatsAppAccountView,
   messages: WhatsAppMessages,
 ): string {
   switch (policy.kind) {
@@ -944,9 +828,9 @@ function policySummary(
     case "enabled":
       return messages.enabledPolicy(
         policy.policyVersion,
-        policy.maxActiveCases,
-        policy.maxMessagesPerHour,
-        policy.debounceSeconds,
+        settings.maxActiveCases,
+        settings.maxMessagesPerHour,
+        settings.debounceSeconds,
       );
   }
 }

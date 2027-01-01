@@ -1,15 +1,8 @@
-import type {
-  MailboxSetupAgent,
-  MailboxSetupAgentChoice,
-  MailboxSetupChange,
-  MailboxSetupPlan,
-  MailboxSetupRequirement,
-  MailboxSetupRequirementId,
-} from "@kiji-kinetics/control-api";
-import { MAILBOX_SETUP_REQUIREMENTS } from "@kiji-kinetics/control-api";
-import type { CapabilityMode } from "@kiji-kinetics/contracts";
-
-import { readAccessControlView } from "@kiji-kinetics/authority/access-control/read-model";
+import {
+  readAgentOperations,
+  type AgentOperationInput,
+  type AgentOperationsSnapshot,
+} from "@kiji-kinetics/agent/data/agent-operations";
 import { opaqueSubjectReference } from "@kiji-kinetics/authority/access-control/references";
 import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
 import {
@@ -17,23 +10,29 @@ import {
   EMAIL_MAILBOX_RESOURCE_SCOPE,
 } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
+import { readOrganisationCapabilityPolicies } from "@kiji-kinetics/authority/data/capability-policy";
+import type { CapabilityMode } from "@kiji-kinetics/contracts";
 import {
-  readAgentOperations,
-  type AgentDefinition,
-  type AgentInstallation,
-  type AgentOperationInput,
-  type AgentOperationsSnapshot,
-} from "@kiji-kinetics/agent/data/agent-operations";
-import type { ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
+  MAILBOX_SETUP_REQUIREMENTS,
+  type MailboxSetupAgent,
+  type MailboxSetupPlan,
+  type MailboxSetupRequirementId,
+} from "@kiji-kinetics/control-api";
+import type { AccessChangeRequest } from "@kiji-kinetics/control-api/portal/access-changes";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import {
+  channelAgents,
+  chosenChannelAgent,
+  type ChannelAgent,
+} from "../channel-agent";
 import {
   readAgentMailboxBinding,
   readEmailMailboxAccount,
 } from "../data/email-mailbox";
 import { readGmailModelState } from "./gmail-model-consent";
-import type { Env } from "@kiji-kinetics/kernel/env";
-import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
-import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import type { Result } from "@kiji-kinetics/kernel/result";
 
 const MAIL_AGENT = {
   displayName: "Mail assistant",
@@ -53,337 +52,266 @@ const MAIL_AREA = {
 
 const REVIEWER_ROLES = ["owner", "admin"] as const;
 
-type MailboxSetupError = Readonly<{
-  code:
-    | "agent_mailbox_not_connected"
-    | "mailbox_setup_agent_unavailable"
-    | "mailbox_setup_unavailable";
+const MAIL_RIGHTS = [
+  { capabilityId: CAPABILITY_KEYS.emailReplyPropose, serves: "reply_drafts" },
+  { capabilityId: CAPABILITY_KEYS.contextCaseRead, serves: "agent_context" },
+  { capabilityId: CAPABILITY_KEYS.emailMailboxRead, serves: "review" },
+] as const;
+
+type MailRight = (typeof MAIL_RIGHTS)[number];
+
+export type MailboxBindingRef = Readonly<{
+  mailboxBindingId: string;
+  revision: number;
 }>;
 
-export async function readMailboxSetupPlan(
+type MailAgentStep = Readonly<{
+  record: "area" | "agent_definition" | "installation";
+  operation: AgentOperationInput;
+}>;
+
+export type MailboxSetup = Readonly<{
+  plan: MailboxSetupPlan;
+  agentBefore: string | null;
+  agentStep: MailAgentStep | null;
+  installationId: string | null;
+  binding: MailboxBindingRef | null;
+  rightsToAllow: readonly Readonly<{
+    capabilityId: MailRight["capabilityId"];
+    before: CapabilityMode | null;
+  }>[];
+  agentReadsContext: boolean;
+  rolesWithoutMail: readonly (typeof REVIEWER_ROLES)[number][];
+}>;
+
+type MailboxSetupError =
+  | "agent_mailbox_not_connected"
+  | "mailbox_setup_agent_unavailable"
+  | "mailbox_setup_unavailable";
+
+export async function readMailboxSetup(
   input: Readonly<{
     env: Env;
     scope: OrganisationExecutionScope;
     integrationAccountId: IntegrationAccountId;
-    choice: MailboxSetupAgentChoice;
-    requesterRole: ControlRole;
+    agent: string | null;
     now: number;
   }>,
-): Promise<Result<MailboxSetupPlan, MailboxSetupError>> {
+): Promise<Result<MailboxSetup, MailboxSetupError>> {
   const { scope, integrationAccountId } = input;
-  const target = {
-    db: scope.database,
-    organisationId: scope.organisationId,
-    integrationAccountId,
-  };
-  const [mailbox, binding, operations, access, grants, model] =
-    await Promise.all([
-      readEmailMailboxAccount(target),
-      readAgentMailboxBinding(target),
-      readAgentOperations(scope.database, scope.organisationId),
-      readAccessControlView({
-        db: scope.database,
-        organisationId: scope.organisationId,
-        requesterRole: input.requesterRole,
-        grantOffset: 0,
-        sourcePolicyOffset: 0,
-      }),
-      listAccessGrants({
-        db: scope.database,
-        organisationId: scope.organisationId,
-        lifecycle: "active",
-      }),
-      readGmailModelState(input),
-    ]);
-  if (!mailbox.ok) return failure("agent_mailbox_not_connected");
-  if (!access.ok || !grants.ok) return failure("mailbox_setup_unavailable");
+  const { organisationId } = scope;
+  const target = { db: scope.database, organisationId, integrationAccountId };
+  const [mailbox, bound, shop, policies, grants, model] = await Promise.all([
+    readEmailMailboxAccount(target),
+    readAgentMailboxBinding(target),
+    readAgentOperations(scope.database, organisationId),
+    readOrganisationCapabilityPolicies(target),
+    listAccessGrants({ ...target, lifecycle: "active" }),
+    readGmailModelState(input),
+  ]);
+  if (!mailbox.ok) return { ok: false, error: "agent_mailbox_not_connected" };
+  if (!policies.ok || !grants.ok)
+    return { ok: false, error: "mailbox_setup_unavailable" };
 
-  const assigned = binding.ok
-    ? {
-        mailboxBindingId: binding.value.binding.mailboxBindingId,
-        revision: binding.value.binding.currentRevision,
-        installationId: binding.value.currentRevision.installationId,
-      }
+  const agents = channelAgents(shop);
+  const current = bound.ok
+    ? (agents.find(
+        ({ installation }) =>
+          installation?.installationId ===
+          bound.value.currentRevision.installationId,
+      ) ?? null)
     : null;
-  const agent = resolveAgent(
-    operations,
-    input.choice,
-    assigned?.installationId ?? null,
-  );
-  if (agent === null) return failure("mailbox_setup_agent_unavailable");
+  const agent =
+    input.agent === null
+      ? (current ?? agents[0] ?? null)
+      : chosenChannelAgent(agents, input.agent);
+  if (agent === null && input.agent !== null)
+    return { ok: false, error: "mailbox_setup_agent_unavailable" };
+  const assigned = agent !== null && agent === current;
+  const binding =
+    bound.ok && assigned
+      ? {
+          mailboxBindingId: bound.value.binding.mailboxBindingId,
+          revision: bound.value.binding.currentRevision,
+        }
+      : null;
 
-  const met = new Set<MailboxSetupRequirementId>();
-  let next: MailboxSetupChange | null = null;
-  const propose = (change: MailboxSetupChange | null): void => {
-    next ??= change;
-  };
-
-  if (agent.view.state === "assigned") met.add("agent");
-  else propose(agent.change);
-
-  const modes = new Map<
-    string,
-    Readonly<{ mode: CapabilityMode; revision: number }>
-  >();
-  for (const capability of access.value.capabilities)
-    modes.set(capability.definition.capabilityId, {
-      mode: capability.mode,
-      revision: capability.revision,
-    });
-  const enabled = (capabilityId: string): boolean =>
-    modes.get(capabilityId)?.mode === "enabled";
-  const enable = (capabilityId: string): MailboxSetupChange | null => {
-    const current = modes.get(capabilityId);
-    return current === undefined
-      ? null
-      : {
-          kind: "enable_action",
-          capabilityId,
-          body: {
-            expectedRevision: access.value.revision,
-            capabilityRevision: current.revision,
-            capabilityVersion: 1,
-            mode: "enabled",
-          },
-        };
-  };
-
-  if (enabled(CAPABILITY_KEYS.emailReplyPropose)) met.add("reply_drafts");
-  else propose(enable(CAPABILITY_KEYS.emailReplyPropose));
-
-  if (assigned !== null && agent.view.state === "assigned") {
-    const contextEnabled = enabled(CAPABILITY_KEYS.contextCaseRead);
-    const granted = grants.value.some(
-      (grant) =>
-        grant.subject.kind === "agent_mailbox" &&
-        grant.subject.integrationAccountId === integrationAccountId &&
-        grant.subject.mailboxBindingId === assigned.mailboxBindingId &&
-        grant.subject.bindingRevision === assigned.revision &&
-        grant.target.kind === "platform_capability" &&
-        grant.target.capabilityId === CAPABILITY_KEYS.contextCaseRead &&
-        grant.target.capabilityVersion === 1,
+  const rightsToAllow = MAIL_RIGHTS.map(({ capabilityId }) => ({
+    capabilityId,
+    before:
+      policies.value.find((policy) => policy.capabilityId === capabilityId)
+        ?.mode ?? null,
+  })).filter(({ before }) => before !== "enabled");
+  const agentReadsContext =
+    binding !== null &&
+    grants.value.some((grant) =>
+      readsContext(grant, integrationAccountId, binding),
     );
-    if (contextEnabled && granted) met.add("agent_context");
-    else if (!contextEnabled) propose(enable(CAPABILITY_KEYS.contextCaseRead));
-    else
-      propose({
-        kind: "grant_access",
-        body: {
-          expectedRevision: access.value.revision,
-          subjectRef: {
-            subjectRefId: await opaqueSubjectReference(scope.organisationId, {
-              kind: "agent_mailbox",
-              firstId: integrationAccountId,
-              secondId: assigned.mailboxBindingId,
-              revision: assigned.revision,
-            }),
-            revision: assigned.revision,
-          },
-          target: {
-            kind: "platform",
-            capabilityRef: {
-              capabilityId: CAPABILITY_KEYS.contextCaseRead,
-              capabilityVersion: 1,
-            },
-          },
-        },
-      });
-  }
-
-  const readEnabled = enabled(CAPABILITY_KEYS.emailMailboxRead);
-  const withoutRead = REVIEWER_ROLES.filter(
+  const rolesWithoutMail = REVIEWER_ROLES.filter(
     (role) =>
-      !grants.value.some(readsMailbox.bind(null, role, integrationAccountId)),
+      !grants.value.some((grant) =>
+        readsMailbox(grant, integrationAccountId, role),
+      ),
   );
-  if (readEnabled && withoutRead.length === 0) met.add("review");
-  else if (!readEnabled) propose(enable(CAPABILITY_KEYS.emailMailboxRead));
-  else {
-    const role = withoutRead[0];
-    if (role !== undefined)
-      propose({
-        kind: "grant_access",
-        body: {
-          expectedRevision: access.value.revision,
-          subjectRef: {
-            subjectRefId: await opaqueSubjectReference(scope.organisationId, {
-              kind: "organisation_role",
-              firstId: role,
-              secondId: null,
-              revision: 1,
-            }),
-            revision: 1,
-          },
-          target: {
-            kind: "provider_resource",
-            capabilityRef: {
-              capabilityId: CAPABILITY_KEYS.emailMailboxRead,
-              capabilityVersion: 1,
-            },
-            integrationRef: `integration:${integrationAccountId}`,
-            resourceRef: `provider_resource:${EMAIL_MAILBOX_RESOURCE_SCOPE}`,
-          },
-        },
-      });
-  }
 
-  if (model.kind === "approved") met.add("model");
+  const missing = new Set<MailboxSetupRequirementId>(
+    MAIL_RIGHTS.filter(({ capabilityId }) =>
+      rightsToAllow.some((right) => right.capabilityId === capabilityId),
+    ).map(({ serves }) => serves),
+  );
+  if (!assigned) missing.add("agent");
+  if (!agentReadsContext) missing.add("agent_context");
+  if (rolesWithoutMail.length > 0) missing.add("review");
+  if (model.kind !== "approved") missing.add("model");
 
-  const requirements: MailboxSetupRequirement[] =
-    MAILBOX_SETUP_REQUIREMENTS.map((id) => ({
-      id,
-      state: met.has(id) ? "met" : "missing",
-    }));
   return {
     ok: true,
-    value: { agent: agent.view, requirements, next, model },
+    value: {
+      plan: {
+        agent: agentView(agent, assigned),
+        requirements: MAILBOX_SETUP_REQUIREMENTS.map((id) => ({
+          id,
+          state: missing.has(id) ? "missing" : "met",
+        })),
+        model,
+      },
+      agentBefore: current?.definition.displayName ?? null,
+      agentStep: agentStep(shop, agent),
+      installationId: agent?.installation?.installationId ?? null,
+      binding,
+      rightsToAllow,
+      agentReadsContext,
+      rolesWithoutMail,
+    },
   };
 }
 
-function failure(
-  code: MailboxSetupError["code"],
-): Result<never, MailboxSetupError> {
-  return { ok: false, error: { code } };
+export async function missingMailboxAccess(
+  {
+    rightsToAllow,
+    agentReadsContext,
+    rolesWithoutMail,
+  }: Pick<
+    MailboxSetup,
+    "rightsToAllow" | "agentReadsContext" | "rolesWithoutMail"
+  >,
+  { organisationId }: Pick<OrganisationExecutionScope, "organisationId">,
+  integrationAccountId: IntegrationAccountId,
+  { mailboxBindingId, revision }: MailboxBindingRef,
+): Promise<readonly AccessChangeRequest[]> {
+  const requests: AccessChangeRequest[] = rightsToAllow.map(
+    ({ capabilityId }) => ({ kind: "mode", capabilityId, mode: "enabled" }),
+  );
+  if (!agentReadsContext)
+    requests.push({
+      kind: "grant",
+      capabilityId: CAPABILITY_KEYS.contextCaseRead,
+      holder: {
+        subjectRefId: await opaqueSubjectReference(organisationId, {
+          kind: "agent_mailbox",
+          firstId: integrationAccountId,
+          secondId: mailboxBindingId,
+          revision,
+        }),
+        revision,
+      },
+    });
+  for (const role of rolesWithoutMail)
+    requests.push({
+      kind: "grant",
+      capabilityId: CAPABILITY_KEYS.emailMailboxRead,
+      holder: { role },
+      target: {
+        kind: "provider_resource",
+        integrationRef: `integration:${integrationAccountId}`,
+        resourceRef: `provider_resource:${EMAIL_MAILBOX_RESOURCE_SCOPE}`,
+      },
+    });
+  return requests;
+}
+
+function readsContext(
+  { subject, target }: AccessGrant,
+  integrationAccountId: IntegrationAccountId,
+  binding: MailboxBindingRef,
+): boolean {
+  return (
+    subject.kind === "agent_mailbox" &&
+    subject.integrationAccountId === integrationAccountId &&
+    subject.mailboxBindingId === binding.mailboxBindingId &&
+    subject.bindingRevision === binding.revision &&
+    target.kind === "platform_capability" &&
+    target.capabilityId === CAPABILITY_KEYS.contextCaseRead &&
+    target.capabilityVersion === 1
+  );
 }
 
 function readsMailbox(
-  role: string,
+  { subject, target }: AccessGrant,
   integrationAccountId: IntegrationAccountId,
-  grant: AccessGrant,
+  role: string,
 ): boolean {
   return (
-    grant.subject.kind === "organisation_role" &&
-    grant.subject.role === role &&
-    grant.target.kind === "provider_resource" &&
-    grant.target.capabilityId === CAPABILITY_KEYS.emailMailboxRead &&
-    grant.target.capabilityVersion === 1 &&
-    grant.target.integrationAccountId === integrationAccountId &&
-    grant.target.resourceScope === EMAIL_MAILBOX_RESOURCE_SCOPE
+    subject.kind === "organisation_role" &&
+    subject.role === role &&
+    target.kind === "provider_resource" &&
+    target.capabilityId === CAPABILITY_KEYS.emailMailboxRead &&
+    target.capabilityVersion === 1 &&
+    target.integrationAccountId === integrationAccountId &&
+    target.resourceScope === EMAIL_MAILBOX_RESOURCE_SCOPE
   );
 }
 
-type ResolvedAgent = Readonly<{
-  view: MailboxSetupAgent;
-  change: MailboxSetupChange | null;
-}>;
-
-function resolveAgent(
-  operations: AgentOperationsSnapshot,
-  choice: MailboxSetupAgentChoice,
-  assignedInstallationId: string | null,
-): ResolvedAgent | null {
-  const definitions = operations.definitions.filter(isActiveDefinition);
-  const installations = operations.installations.filter(isActiveInstallation);
-  const nameOf = (agentDefinitionId: string): string | null =>
-    operations.definitions.find(
-      (definition) => definition.agentDefinitionId === agentDefinitionId,
-    )?.displayName ?? null;
-
-  const installed = (installation: AgentInstallation): ResolvedAgent | null => {
-    const name = nameOf(installation.agentDefinitionId);
-    if (name === null) return null;
-    const assigned = installation.installationId === assignedInstallationId;
-    return {
-      view: {
-        choice: {
-          kind: "installation",
-          installationId: installation.installationId,
-        },
-        name,
-        state: assigned ? "assigned" : "ready",
-      },
-      change: assigned
-        ? null
-        : {
-            kind: "assign_agent",
-            body: { installationId: installation.installationId },
-          },
-    };
-  };
-  const defined = (definition: AgentDefinition): ResolvedAgent | null => {
-    const installation = installations.find(
-      (candidate) =>
-        candidate.agentDefinitionId === definition.agentDefinitionId,
-    );
-    if (installation !== undefined) return installed(installation);
-    const area = operations.areas.find((entry) => entry.lifecycle === "active");
-    const operation: AgentOperationInput =
-      area === undefined
-        ? { kind: "create_area", ...MAIL_AREA }
-        : {
-            kind: "install_agent",
-            agentDefinitionId: definition.agentDefinitionId,
-            definitionRevision: definition.currentRevision.revision,
-            areaId: area.areaId,
-            responsibility: definition.purpose,
-            scopeIds: [],
-            policyRevision: 1,
-            grantedCapabilities: [],
-          };
-    return {
-      view: {
-        choice: {
-          kind: "definition",
-          agentDefinitionId: definition.agentDefinitionId,
-        },
+function agentView(
+  agent: ChannelAgent | null,
+  assigned: boolean,
+): MailboxSetupAgent {
+  if (agent === null)
+    return { agentId: null, name: MAIL_AGENT.displayName, state: "absent" };
+  const { definition, installation } = agent;
+  return installation === null
+    ? {
+        agentId: definition.agentDefinitionId,
         name: definition.displayName,
         state: "inactive",
-      },
-      change: { kind: "agent_operation", body: operation },
-    };
-  };
-  const created = (): ResolvedAgent | null => {
-    const existing = definitions.find(
-      (definition) => definition.role === MAIL_AGENT.role,
-    );
-    if (existing !== undefined) return defined(existing);
-    const operation: AgentOperationInput = {
-      kind: "create_agent_definition",
-      ...MAIL_AGENT,
-      requestedCapabilities: [],
-      skillRefs: [],
-    };
+      }
+    : {
+        agentId: installation.installationId,
+        name: definition.displayName,
+        state: assigned ? "assigned" : "ready",
+      };
+}
+
+function agentStep(
+  { areas }: AgentOperationsSnapshot,
+  agent: ChannelAgent | null,
+): MailAgentStep | null {
+  if (agent === null)
     return {
-      view: {
-        choice: { kind: "new" },
-        name: MAIL_AGENT.displayName,
-        state: "absent",
+      record: "agent_definition",
+      operation: {
+        kind: "create_agent_definition",
+        ...MAIL_AGENT,
+        requestedCapabilities: [],
+        skillRefs: [],
       },
-      change: { kind: "agent_operation", body: operation },
     };
+  if (agent.installation !== null) return null;
+  const area = areas.find(({ lifecycle }) => lifecycle === "active");
+  if (area === undefined)
+    return { record: "area", operation: { kind: "create_area", ...MAIL_AREA } };
+  const { agentDefinitionId, currentRevision, purpose } = agent.definition;
+  return {
+    record: "installation",
+    operation: {
+      kind: "install_agent",
+      agentDefinitionId,
+      definitionRevision: currentRevision.revision,
+      areaId: area.areaId,
+      responsibility: purpose,
+      scopeIds: [],
+      policyRevision: 1,
+      grantedCapabilities: [],
+    },
   };
-
-  switch (choice.kind) {
-    case "installation": {
-      const installation = installations.find(
-        (candidate) => candidate.installationId === choice.installationId,
-      );
-      return installation === undefined ? null : installed(installation);
-    }
-    case "definition": {
-      const definition = definitions.find(
-        (candidate) => candidate.agentDefinitionId === choice.agentDefinitionId,
-      );
-      return definition === undefined ? null : defined(definition);
-    }
-    case "new":
-      return created();
-    case "automatic": {
-      const current = installations.find(
-        (candidate) => candidate.installationId === assignedInstallationId,
-      );
-      if (current !== undefined) return installed(current);
-      const [installation] = installations;
-      if (installation !== undefined) return installed(installation);
-      const [definition] = definitions;
-      return definition === undefined ? created() : defined(definition);
-    }
-  }
-}
-
-function isActiveDefinition(definition: AgentDefinition): boolean {
-  return definition.lifecycle === "active";
-}
-
-function isActiveInstallation(installation: AgentInstallation): boolean {
-  return installation.lifecycle === "active";
 }

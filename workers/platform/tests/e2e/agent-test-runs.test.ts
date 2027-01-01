@@ -10,7 +10,6 @@ import {
   connectGmailMailbox,
   FakeGmailMailbox,
   mailboxConnector,
-  sendAs,
   setUpMailbox,
 } from "./gmail-mailbox-support";
 import {
@@ -71,23 +70,6 @@ async function agentTestRunJourney({ task }: TestContext): Promise<void> {
     address: ADDRESS,
   });
   await setUpMailbox(owner, organisationId, account);
-  const on = await sendAs(
-    owner,
-    `/v1/control/organisations/${organisationId}/agent-mailboxes/${account}/policy`,
-    {
-      policy: {
-        kind: "enabled",
-        maxActiveCases: 3,
-        maxMessagesPerHour: 20,
-        dailyTokenBudget: 200_000,
-        maxMessageBytes: 262_144,
-        maxAttachmentBytes: 5_242_880,
-        debounce: { kind: "push_triggered", coalesceSeconds: 30 },
-        overflow: "pause_and_notify",
-      },
-    },
-  );
-  expect(on).toMatchObject({ status: 200, body: { ok: true } });
   const connector = await mailboxConnector(organisationId, account);
 
   const content: EvalContent = {

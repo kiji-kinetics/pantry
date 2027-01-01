@@ -9,24 +9,19 @@ import { assertNever } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { handleContactVerification } from "./contact-verification";
 import { handleAgentMailboxSetup } from "./mailbox-setup";
-import { handleAgentMailboxSenderLinks } from "./mailbox-sender-links";
+import { handleAgentMailboxSenderLinkRead } from "./mailbox-sender-links";
 import {
   handleEmailOperational,
   handleEmailOperationalContactSync,
 } from "./agents/email-operational";
 import { handleEmailReply, handleEmailReviewQueue } from "./agents/email-reply";
-import {
-  handleAgentMailbox,
-  isAgentMailboxRouteAction,
-  type AgentMailboxRouteAction,
-} from "./agents/mailbox";
+import { handleAgentMailbox, handleAgentMailboxRevoke } from "./agents/mailbox";
 
 export type InboxAgentControlRoute =
   | Readonly<{
-      kind: "agentMailbox";
+      kind: "agentMailbox" | "agentMailboxRevoke";
       organisationIdRaw: string;
       integrationAccountIdRaw: string;
-      action: AgentMailboxRouteAction | null;
     }>
   | Readonly<{
       kind: "agentMailboxSetup";
@@ -34,10 +29,9 @@ export type InboxAgentControlRoute =
       integrationAccountIdRaw: string;
     }>
   | Readonly<{
-      kind: "agentMailboxSenderLinks";
+      kind: "agentMailboxSenderLinkRead";
       organisationIdRaw: string;
       integrationAccountIdRaw: string;
-      read: boolean;
     }>
   | Readonly<{ kind: "emailReviewQueue"; organisationIdRaw: string }>
   | Readonly<{
@@ -86,38 +80,24 @@ export function matchInboxAgentControlRoute(
   }
   const senderLinks = pathCaptures(
     pathname,
-    /^\/v1\/control\/organisations\/([^/]+)\/agent-mailboxes\/([^/]+)\/sender-links(\/read)?$/u,
+    /^\/v1\/control\/organisations\/([^/]+)\/agent-mailboxes\/([^/]+)\/sender-links\/read$/u,
   );
   if (senderLinks !== null) {
     return {
-      kind: "agentMailboxSenderLinks",
+      kind: "agentMailboxSenderLinkRead",
       organisationIdRaw: decodeCapture(senderLinks[0]),
       integrationAccountIdRaw: decodeCapture(senderLinks[1]),
-      read: senderLinks[2] !== undefined,
-    };
-  }
-  const mailboxAction = pathCaptures(
-    pathname,
-    /^\/v1\/control\/organisations\/([^/]+)\/agent-mailboxes\/([^/]+)\/([a-z-]+)$/u,
-  );
-  if (mailboxAction !== null && isAgentMailboxRouteAction(mailboxAction[2])) {
-    return {
-      kind: "agentMailbox",
-      organisationIdRaw: decodeCapture(mailboxAction[0]),
-      integrationAccountIdRaw: decodeCapture(mailboxAction[1]),
-      action: mailboxAction[2],
     };
   }
   const mailbox = pathCaptures(
     pathname,
-    /^\/v1\/control\/organisations\/([^/]+)\/agent-mailboxes\/([^/]+)$/u,
+    /^\/v1\/control\/organisations\/([^/]+)\/agent-mailboxes\/([^/]+)(\/revoke)?$/u,
   );
   if (mailbox !== null) {
     return {
-      kind: "agentMailbox",
+      kind: mailbox[2] === undefined ? "agentMailbox" : "agentMailboxRevoke",
       organisationIdRaw: decodeCapture(mailbox[0]),
       integrationAccountIdRaw: decodeCapture(mailbox[1]),
-      action: null,
     };
   }
   const emailOperationalContacts = organisationPath(
@@ -243,7 +223,13 @@ export function handleInboxAgentControlRoute(
         env,
         route.organisationIdRaw,
         route.integrationAccountIdRaw,
-        route.action,
+      );
+    case "agentMailboxRevoke":
+      return handleAgentMailboxRevoke(
+        request,
+        env,
+        route.organisationIdRaw,
+        route.integrationAccountIdRaw,
       );
     case "agentMailboxSetup":
       return handleAgentMailboxSetup(
@@ -252,13 +238,12 @@ export function handleInboxAgentControlRoute(
         route.organisationIdRaw,
         route.integrationAccountIdRaw,
       );
-    case "agentMailboxSenderLinks":
-      return handleAgentMailboxSenderLinks(
+    case "agentMailboxSenderLinkRead":
+      return handleAgentMailboxSenderLinkRead(
         request,
         env,
         route.organisationIdRaw,
         route.integrationAccountIdRaw,
-        route.read,
       );
     case "emailReviewQueue":
       return handleEmailReviewQueue(request, env, route.organisationIdRaw);
