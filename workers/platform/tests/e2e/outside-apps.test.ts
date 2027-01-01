@@ -15,14 +15,14 @@ import { PUBLIC_ORIGIN } from "./hibernatable-socket-support";
 import { chatFixture, joinMember, type Member } from "./memory-support";
 import { network } from "./network";
 import { operate } from "./operation-support";
-import { activateOrganisation, lifecycleCommand } from "./organisation-fixture";
+import { activateOrganisation } from "./organisation-fixture";
 import {
   OutsideApp,
   PersonBrowser,
   serveClientDocuments,
   WEEK,
 } from "./outside-app-support";
-import { changeMember } from "./passkey-support";
+import { changeMember, operateSignedIn } from "./passkey-support";
 import { readOnPage, rowsOf } from "./read-journey-support";
 import { CARD } from "./read-shops/commerce";
 import { ADDRESS, CHAT_TEXT, openMailbox, SUBJECT } from "./read-shops/inbox";
@@ -320,8 +320,13 @@ it(
     const third = new OutsideApp("codex", shopAddress(otherId));
     await third.connect(baristaBrowser);
     for (const command of ["archive", "restore"] as const) {
-      const moved = await lifecycleCommand(otherId, barista.session, command);
-      expect(moved.status, await moved.clone().text()).toBe(200);
+      const moved = await operateSignedIn(
+        otherId,
+        barista,
+        `organisation.${command}`,
+        {},
+      );
+      expect(moved.status, JSON.stringify(moved.body)).toBe(200);
       await third.expectEnded();
     }
     expect(await settingsOf(other)).toMatchObject({

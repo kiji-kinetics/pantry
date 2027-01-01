@@ -10,9 +10,9 @@ import {
 export const organisationLogoChange = defineOrganisationTool({
   name: "organisation_logo_change",
   description:
-    "Set or remove the logo of this organisation, or of one of its workspaces, as the owner does with ··· › Change logo on the Organisations page. " +
-    "logo attached_image sets the one image that the person attached to the current message: a PNG, JPEG or WebP image of 1 MB or less. logo remove takes the logo away, so that the colour tile with the initials shows again. " +
-    "subject is organisation (workspaceId null) or workspace (a workspaceId of this organisation). Only when the person asks. Only the owner can change a logo.",
+    "Set the logo of this organisation, or of one of its workspaces, as the owner does with ··· › Change logo on the Organisations page. " +
+    "It takes the one image that the person attached to the current message: a PNG, JPEG or WebP image of 1 MB or less. To take a logo away, use organisation_logo_remove. " +
+    "subject is organisation (workspaceId null) or workspace (a workspaceId of organisation_read). Only when the person asks. Only the owner can change a logo.",
   input: jsonSchema({
     type: "object",
     properties: {
@@ -21,9 +21,8 @@ export const organisationLogoChange = defineOrganisationTool({
         type: ["string", "null"],
         pattern: "^workspace_[A-Za-z0-9_-]{1,96}$",
       },
-      logo: { type: "string", enum: ["attached_image", "remove"] },
     },
-    required: ["subject", "workspaceId", "logo"],
+    required: ["subject", "workspaceId"],
     additionalProperties: false,
   }),
   decodeOnly: true,
@@ -31,8 +30,7 @@ export const organisationLogoChange = defineOrganisationTool({
   effect: "receipt",
   rerun: {
     kind: "any_caller",
-    reason:
-      "The same image again changes nothing, and a removed logo stays removed.",
+    reason: "The same image again changes nothing.",
   },
   selection: {
     kind: "capability",
@@ -48,10 +46,9 @@ export const organisationLogoChange = defineOrganisationTool({
 function parseLogoChangeArgs(input: unknown): LogoChangeRequest {
   if (
     !isRecord(input) ||
-    !hasExactKeys(input, ["subject", "workspaceId", "logo"]) ||
+    !hasExactKeys(input, ["subject", "workspaceId"]) ||
     (input.subject !== "organisation" && input.subject !== "workspace") ||
-    (input.workspaceId !== null && typeof input.workspaceId !== "string") ||
-    (input.logo !== "attached_image" && input.logo !== "remove")
+    (input.workspaceId !== null && typeof input.workspaceId !== "string")
   )
     throw new TypeError("organisation_logo_change arguments are invalid");
   if ((input.subject === "workspace") !== (input.workspaceId !== null))
@@ -61,6 +58,5 @@ function parseLogoChangeArgs(input: unknown): LogoChangeRequest {
   return {
     subject: input.subject,
     workspaceId: input.workspaceId,
-    logo: input.logo,
   };
 }

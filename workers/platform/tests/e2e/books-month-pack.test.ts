@@ -29,8 +29,8 @@ import {
   readZip,
   text,
 } from "./books-pack-support";
-import { controlBase, send } from "./device-fleet-support";
 import { installMemoryFixture, joinMember } from "./memory-support";
+import { operateSignedIn } from "./passkey-support";
 import { archiveAsOwner, deleteAndRunPurge } from "./purge-support";
 import {
   installScriptedModel,
@@ -380,10 +380,10 @@ it(
       ],
     });
 
-    const deleteBefore = await send(
-      controlBase(organisationId),
-      owner.session,
-      "DELETE",
+    const deleteBefore = await operateSignedIn(
+      organisationId,
+      owner,
+      "organisation.delete",
       {},
     );
     expect(deleteBefore).toMatchObject({
@@ -406,10 +406,10 @@ it(
       expect((await books(fixture, person, "GET", "/archive")).status).not.toBe(
         200,
       );
-    const deleteArchived = await send(
-      controlBase(organisationId),
-      owner.session,
-      "DELETE",
+    const deleteArchived = await operateSignedIn(
+      organisationId,
+      owner,
+      "organisation.delete",
       {},
     );
     expect(deleteArchived).toMatchObject({

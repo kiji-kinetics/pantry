@@ -33,5 +33,8 @@ particular to this area.
   `foundation/tenancy`. A table owner gives its statements to a lifecycle batch through the
   lifecycle port; do not write a table of another owner here.
 - The onboarding activation is its own module of `OrganisationDO`.
+- `server/operations/` has the changes of the members and of the Organisation itself:
+  `organisation.ts`, `setup.ts` and `logo.ts` share `organisation-step.ts`. An archive goes
+  through `archiveWithPlan` (`server/data/archive.ts`), which ends the paid plan first.
 - After a change to onboarding or to a lifecycle, run `pnpm --filter @kiji-kinetics/platform
 test:onboarding-closure`.

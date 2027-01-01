@@ -1,25 +1,16 @@
 import React from "react";
-import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
-import { isRecord } from "@kiji-kinetics/std";
+import { controlRefusalCode } from "@kiji-kinetics/control/portal/control-client";
+import type { PaymentPage } from "@kiji-kinetics/control-api/portal/billing";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useLanguage } from "@kiji-kinetics/ui/language";
-import {
-  BillingUnavailableError,
-  openBillingPayment,
-  type StripePage,
-} from "./api";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
+import { BillingUnavailableError, openBillingPayment } from "./api";
 
 const MESSAGES = defineMessages({
   en: {
     managePayment: "Manage payment",
     ownerOnly: "Only the owner can set up or manage payment.",
     unavailable: "Billing is unavailable.",
-    closed: "Your shop cannot buy this yet.",
-    alreadySetUp: "Payment is set up. Use Manage payment to change it.",
-    planActive: "Your shop has a plan. Use Manage payment to change it.",
-    currencyFixed:
-      "Your shop pays in the other currency. Load the page again to see its prices.",
-    accountMissing: "Set up payment first.",
     providerUnavailable: "Pantry could not reach Stripe. Try again.",
     pageFailed: "Pantry could not open the payment page. Try again.",
   },
@@ -27,14 +18,6 @@ const MESSAGES = defineMessages({
     managePayment: "支払いを管理",
     ownerOnly: "支払いを設定・管理できるのはオーナーだけです。",
     unavailable: "請求を表示できません。",
-    closed: "この商品はまだ購入できません。",
-    alreadySetUp:
-      "支払いは設定済みです。変更するには「支払いを管理」を使ってください。",
-    planActive:
-      "すでにプランを契約しています。変更するには「支払いを管理」を使ってください。",
-    currencyFixed:
-      "お支払いの通貨が異なります。ページを再読み込みして価格を確認してください。",
-    accountMissing: "先に支払いを設定してください。",
     providerUnavailable:
       "Pantry は Stripe に接続できませんでした。もう一度お試しください。",
     pageFailed:
@@ -46,7 +29,7 @@ export function useStripePage(organisationId: string) {
   const language = useLanguage();
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const go = async (page: StripePage): Promise<void> => {
+  const go = async (page: PaymentPage): Promise<void> => {
     setBusy(true);
     setError(null);
     try {
@@ -64,7 +47,7 @@ export function useStripePage(organisationId: string) {
   };
   return {
     busy,
-    open: (page: StripePage): void => void go(page),
+    open: (page: PaymentPage): void => void go(page),
     problem:
       error === null ? null : (
         <p className="pantry-settings-problem" role="alert">
@@ -81,30 +64,7 @@ export function billingErrorMessage(
 ): string {
   const messages = MESSAGES[language];
   if (error instanceof BillingUnavailableError) return messages.unavailable;
-  if (error instanceof ControlApiError && error.status === 404)
-    return messages.ownerOnly;
-  const code =
-    error instanceof ControlApiError &&
-    isRecord(error.details) &&
-    typeof error.details.error === "string"
-      ? error.details.error
-      : null;
-  switch (code) {
-    case "billing_closed":
-      return messages.closed;
-    case "billing_payment_already_set_up":
-      return messages.alreadySetUp;
-    case "billing_plan_active":
-      return messages.planActive;
-    case "billing_currency_fixed":
-      return messages.currencyFixed;
-    case "billing_account_missing":
-      return messages.accountMissing;
-    case "billing_provider_refused":
-    case "billing_provider_unavailable":
-    case "billing_unavailable":
-      return messages.providerUnavailable;
-    default:
-      return error instanceof Error ? error.message : messages.pageFailed;
-  }
+  if (controlRefusalCode(error) === "billing_unavailable")
+    return messages.providerUnavailable;
+  return operationFailure(error, messages.pageFailed);
 }

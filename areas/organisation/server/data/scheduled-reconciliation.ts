@@ -1,4 +1,3 @@
-import { planStop } from "@kiji-kinetics/area-billing-contract/server/plan-stop";
 import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
@@ -11,7 +10,6 @@ import {
   hashPortalSubject,
   newControlMutationIdentity,
 } from "@kiji-kinetics/tenancy/data/control-mutation";
-import { archiveOrganisation } from "@kiji-kinetics/tenancy/data/organisation-lifecycle";
 import { publishOrganisationDirectoryRow } from "@kiji-kinetics/tenancy/data/shared-rows/organisation-row";
 import { publishStoppedInitialPlacement } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
 import { hasActiveOrganisationOnboarding } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
@@ -24,10 +22,8 @@ import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { OrganisationActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import { reconcileInterruptedProviderCredentialCutovers } from "@kiji-kinetics/area-integrations-contract/server/credential-cutover";
-import {
-  holdOrganisationPolicyDistribution,
-  reconcileOrganisationPolicyPublication,
-} from "@kiji-kinetics/authority/policy-snapshot";
+import { reconcileOrganisationPolicyPublication } from "@kiji-kinetics/authority/policy-snapshot";
+import { archiveWithPlan } from "./archive";
 import {
   listOnboardingReconciliationOrganisationIds,
   reconcileOrganisationOnboarding,
@@ -214,13 +210,8 @@ async function archiveIdleConfiguringOrganisations(
       const identity = await resolveUser({ db: env.DB, userId: userId.value });
       if (identity === null) continue;
       seen.add(row.organisationId);
-      if (
-        !(await planStop.use().stopPlan({ env, scope: execution.value, now }))
-      )
-        continue;
       const idempotencyKey = `auto-archive:${organisationId.value}:${row.configurationVersion}`;
-      const archived = await archiveOrganisation({
-        identityDatabase: env.DB,
+      await archiveWithPlan(env, {
         execution: execution.value,
         actorUserId: userId.value,
         mutation: {
@@ -247,16 +238,9 @@ async function archiveIdleConfiguringOrganisations(
             now,
           }),
         },
-        authority: { kind: "organisation_owner" },
         reasonCode: "automatic_inactivity",
         now,
       });
-      if (archived.ok) {
-        await holdOrganisationPolicyDistribution({
-          kv: env.POLICY_KV,
-          organisationId: organisationId.value,
-        });
-      }
     }
   }
 }

@@ -1,6 +1,7 @@
 import React from "react";
 import { toast } from "sonner";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
 import {
   MutationLedger,
   type OrganisationMutation,
@@ -50,12 +51,10 @@ import {
   loadWorkspaceSettingsRoute,
 } from "./route-loading";
 import {
-  buildSetupSelection,
   mutationBlocked,
   readAssignableControlRole,
-  readCapabilityProfile,
   readControlRole,
-  readCuePresetId,
+  readSetupChannel,
 } from "./settings-support";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
@@ -647,11 +646,7 @@ async function activateIntegrationsWorkspace(
   if (data?.readiness?.kind !== "ready") return;
   await runIntegrationsCommand(
     context,
-    {
-      kind: "activate",
-      readinessVersion: data.readiness.readinessVersion,
-      readinessHash: data.readiness.readinessHash,
-    },
+    { kind: "activate" },
     { kind: "activation" },
     integrationsRouteMessages().workspaceActivated,
   );
@@ -663,21 +658,9 @@ async function saveIntegrationsSetup(
 ): Promise<void> {
   event.preventDefault();
   const form = new FormData(event.currentTarget);
-  const capabilityProfile = readCapabilityProfile(
-    form.get("capabilityProfile"),
-  );
-  const cuePresetId = readCuePresetId(form.get("cuePresetId"));
-  if (capabilityProfile === null || cuePresetId === null) {
-    context.setSetupFeedback({
-      kind: "error",
-      field: "form",
-      message: integrationsRouteMessages().invalidSetupChoice,
-    });
-    return;
-  }
-  const selection = buildSetupSelection(form, capabilityProfile, cuePresetId);
-  if (!selection.ok) {
-    context.setSetupFeedback({ kind: "error", ...selection.error });
+  const channel = readSetupChannel(form);
+  if (!channel.ok) {
+    context.setSetupFeedback({ kind: "error", ...channel.error });
     return;
   }
   const data = readyIntegrationsData(context.content);
@@ -688,10 +671,11 @@ async function saveIntegrationsSetup(
   )
     return;
   context.setSetupFeedback({ kind: "idle" });
-  const command: IntegrationsCommand =
-    data.setupDefaults.channelId === ""
-      ? { kind: "save_setup", selection: selection.value }
-      : { kind: "add_slack_channel", cueTarget: selection.value.cueTarget };
+  const command: IntegrationsCommand = {
+    kind:
+      data.setupDefaults.channelId === "" ? "save_setup" : "add_slack_channel",
+    cueTarget: channel.value,
+  };
   try {
     await context.props.transport.execute(
       context.props.organisationId,
@@ -899,9 +883,7 @@ function updateCommerceSyncProblem(
 }
 
 function settingsMutationProblem(error: unknown): string {
-  return error instanceof ControlApiError
-    ? error.message
-    : settingsMessages().changeNotSaved;
+  return operationFailure(error, settingsMessages().changeNotSaved);
 }
 
 export function requestSettingsConfirm(

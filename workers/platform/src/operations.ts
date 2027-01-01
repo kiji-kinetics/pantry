@@ -2,6 +2,18 @@ import {
   memberRemove,
   memberRoleSet,
 } from "@kiji-kinetics/area-organisation/server/operations/members";
+import { organisationLogoRemove } from "@kiji-kinetics/area-organisation/server/operations/logo";
+import {
+  organisationArchive,
+  organisationDelete,
+  organisationRename,
+  organisationRestore,
+} from "@kiji-kinetics/area-organisation/server/operations/organisation";
+import {
+  organisationActivate,
+  organisationSetupSave,
+} from "@kiji-kinetics/area-organisation/server/operations/setup";
+import { paymentPageOpen } from "@kiji-kinetics/area-billing/server/operations/payment-page";
 import {
   ledgerEntryCorrect,
   ledgerEntryPost,
@@ -263,6 +275,10 @@ import {
 export const AGENT_OPERATIONS = [
   memberRoleSet,
   memberRemove,
+  organisationRename,
+  organisationArchive,
+  organisationDelete,
+  organisationLogoRemove,
   discountCreate,
   discountTurnOff,
   productPriceChange,
@@ -417,6 +433,10 @@ export const AGENT_OPERATIONS = [
 
 export const OPERATION_REGISTRY = createOperationRegistry<Env>([
   ...AGENT_OPERATIONS,
+  organisationSetupSave,
+  organisationActivate,
+  organisationRestore,
+  paymentPageOpen,
   savePanel,
   pairPanel,
   renamePanel,

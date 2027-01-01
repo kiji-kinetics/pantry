@@ -19,10 +19,7 @@ import type {
   OnboardingEnvironment,
   OrganisationOnboardingLifecycle,
 } from "@kiji-kinetics/contracts";
-import {
-  ControlApiError,
-  controlRefusalCode,
-} from "@kiji-kinetics/control/portal/control-client";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import {
   logoPath,
   signInPath,
@@ -40,6 +37,7 @@ import {
   PageSkeleton,
   RecoverableError,
 } from "@kiji-kinetics/ui/page-components";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
 import type { PageContent } from "@kiji-kinetics/control/portal/page-content";
 import { workspacePagePath } from "@kiji-kinetics/ui/route";
 import { AgentModal } from "./agent-modal";
@@ -108,8 +106,6 @@ const MESSAGES = defineMessages({
       `Enter an organisation name of ${min} to ${max} characters.`,
     renameFailed: "Pantry could not rename this organisation. Try again.",
     deleteFailed: "Pantry could not delete this organisation. Try again.",
-    booksArchiveRequired:
-      "The books of this shop wait for your answer. Download them, answer, then delete. Nothing was deleted.",
     updateFailed: "Pantry could not update this organisation. Try again.",
     noWorkspaces: "No workspaces yet.",
     workspacesOf: (name: string) => `Workspaces of ${name}`,
@@ -165,8 +161,6 @@ const MESSAGES = defineMessages({
       "Pantry はこの組織の名前を変更できませんでした。もう一度お試しください。",
     deleteFailed:
       "Pantry はこの組織を削除できませんでした。もう一度お試しください。",
-    booksArchiveRequired:
-      "この店の帳簿があなたの回答を待っています。ダウンロードして回答してから削除してください。何も削除されていません。",
     updateFailed:
       "Pantry はこの組織を更新できませんでした。もう一度お試しください。",
     noWorkspaces: "ワークスペースはまだありません。",
@@ -1016,12 +1010,12 @@ async function submitOrganisationRename(
     await actions.rename(item, name);
     setState({ kind: "idle" });
     refresh();
-  } catch {
+  } catch (error) {
     setState({
       kind: "renaming",
       request: {
         kind: "failed",
-        message: currentMessages().renameFailed,
+        message: operationFailure(error, currentMessages().renameFailed),
       },
     });
   }
@@ -1046,15 +1040,11 @@ async function runOrganisationDelete(
     await actions.delete(item);
     window.location.reload();
   } catch (error) {
-    const messages = currentMessages();
     setState({
       kind: "confirming_delete",
       request: {
         kind: "failed",
-        message:
-          controlRefusalCode(error) === "books_archive_required"
-            ? messages.booksArchiveRequired
-            : messages.deleteFailed,
+        message: operationFailure(error, currentMessages().deleteFailed),
       },
     });
   }
@@ -1070,10 +1060,10 @@ async function runOrganisationAction(
     await action();
     setState({ kind: "idle" });
     refresh();
-  } catch {
+  } catch (error) {
     setState({
       kind: "failed",
-      message: currentMessages().updateFailed,
+      message: operationFailure(error, currentMessages().updateFailed),
     });
   }
 }

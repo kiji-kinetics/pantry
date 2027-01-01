@@ -55,6 +55,9 @@ below it.
 - For Jev the owner gets one button. "Set up payment" opens Stripe Checkout in subscription mode
   with the one metered price. After payment is set up, "Manage payment" opens the Stripe
   Customer Portal, for the card and the invoices. Stripe returns the owner to the page.
+  Each button that opens a page of Stripe is the operation `payment_page.open` (FND-12). It
+  is level 4, so the person signs in again with a passkey or with Google. It answers the
+  address of the page of Stripe, and the person pays there.
   Pantry shows no card form and keeps no card data.
 - An admin reads "Only the owner can set up or manage payment." When paid Jev use is closed,
   the page says that its payment setup is not open yet.
@@ -200,12 +203,13 @@ below it.
 `billing.account.read`) gives the view of Settings › Billing, for the owner or an admin
 only. The value enters the turn under the source label `billing_account`, which only the
 owner and the admins read. `ai_use_read` gives the use of Kiji AI and `ai_balance_read` what
-is left, with the same rules as the page. The agent has no tool that buys, and none for payment
+is left, with the same rules as the page. `payment_page.open` is for people only
+(`humanOnly: secret`): no chat gets the address. The agent has no tool that buys, and none for payment
 setup, paid use, the spending limit or the wallet.
 
 ## Contracts
 
-- The functions: `startBillingPurchase`, `startBillingPaymentSetup`, `openBillingPaymentPortal`,
+- The functions: `openPaymentPage` and `paymentPageStop` (`server/payments/payment-page.ts`),
   `applyStripeBillingEvent` and `readBillingView`. The port `planStop`
   (`contract/server/plan-stop.ts`) lets the archive end the plan. The view is `BillingView` in
   `packages/control-api/src/portal/billing.ts`.
@@ -229,15 +233,16 @@ setup, paid use, the spending limit or the wallet.
 
 The control routes (`server/control/routes/`):
 
-| Route                                                  | Role                           | Purpose                                                                             |
-| ------------------------------------------------------ | ------------------------------ | ----------------------------------------------------------------------------------- |
-| `GET /v1/control/organisations/:id/billing`            | Admin                          | The billing view                                                                    |
-| `POST /v1/control/organisations/:id/billing/checkout`  | Owner                          | `{ returnPath }`; answers the Stripe Checkout address                               |
-| `POST /v1/control/organisations/:id/billing/portal`    | Owner                          | `{ returnPath }`; answers the Stripe Customer Portal address                        |
-| `POST /v1/control/organisations/:id/billing/purchase`  | Owner, or Admin with the right | `{ returnPath, purchase }`, a plan or credits; answers the Stripe Checkout address  |
-| `PUT /v1/control/operator/organisations/:id/ai-wallet` | `support_admin`                | `{ currency }`, `JPY` or `USD`; opens the wallet of Kiji AI and answers the balance |
+| Route                                                  | Role            | Purpose                                                                             |
+| ------------------------------------------------------ | --------------- | ----------------------------------------------------------------------------------- |
+| `GET /v1/control/organisations/:id/billing`            | Admin           | The billing view                                                                    |
+| `PUT /v1/control/operator/organisations/:id/ai-wallet` | `support_admin` | `{ currency }`, `JPY` or `USD`; opens the wallet of Kiji AI and answers the balance |
 
-A role below the route's role gets 404.
+A role below the route's role gets 404. The operation `payment_page.open` takes the page
+(`setup`, `manage`, a plan or credits) and the `returnPath`. The owner may open each page, and
+an admin with the right only the page of the credits. Another person gets 404
+(`payment_owner_only`). When Stripe does not answer, the answer is 409
+(`billing_provider_unavailable`).
 
 ## Rules and limits
 

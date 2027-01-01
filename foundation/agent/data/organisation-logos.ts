@@ -108,8 +108,8 @@ function logoObjectKey(
     : `${base}/workspace/${input.subject.workspaceId}/${sha256}`;
 }
 
-async function readLogoDigest(
-  input: LogoStore,
+export async function readLogoDigest(
+  input: Omit<LogoStore, "archive">,
 ): Promise<Result<string | null, LogoError>> {
   if (input.subject.kind === "organisation") {
     const digest = await readOrganisationLogoDigest(

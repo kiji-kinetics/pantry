@@ -90,9 +90,11 @@ the environment `development` and the activation receipt id `system-install:<id>
 
 - The catalog has the policy template `commerce_operator` and the cue presets
   `observe_commerce`, `commerce_operator` and `proactive_triage`, each at version 1.
-- `PUT …/setup` sends `policyTemplateId`, `capabilityProfile` (`read_and_propose` or
-  `approved_provider_writes`), `cuePresetId` and `cueTarget` (`workspaceId`,
-  `channelId`). The workspace needs an active Slack account with a Slack surface in the
+- The operation `organisation_setup.save` takes the Slack channel: `workspaceId` and
+  `channelId`. The Integrations page first adds the channel to the shop (INT-01), and the
+  step refuses a channel that is not in the list of the shop. The capability profile
+  (`read_and_propose` or `approved_provider_writes`) and the cue preset stay as they are. A
+  new shop has the preset `commerce_operator`. The workspace needs an active Slack account with a Slack surface in the
   environment. The channel must be `accessible` in a resource snapshot of that account
   (`provider_resource_not_accessible`). The check takes the newest snapshot where the
   channel is `accessible`, so an old snapshot passes when a newer one says otherwise.
@@ -101,9 +103,11 @@ the environment `development` and the activation receipt id `system-install:<id>
   row, the access defaults with a grant for the channel, the receipt, the audit row and
   the events `setup_saved`, `onboarding_stage_completed` and `readiness_invalidated`.
   The policy has `highStakesWrites` `approval_required` for `approved_provider_writes`.
-- A save raises the configuration version. A save in `active` moves the Organisation
-  back to `configuring`, so it must activate again. A save in any other lifecycle
-  answers `organisation_lifecycle_conflict`. A save does not need a commerce system.
+- A save raises the configuration version. A save of the same channel writes nothing. An
+  `active` Organisation that has a channel refuses another one (`setup_finished`): more
+  channels are added in the Slack section. A save in `active` with no channel moves the
+  Organisation back to `configuring`, so it must activate again. Any other lifecycle
+  answers `shop_state`. A save does not need a commerce system.
 
 ### Readiness
 
@@ -138,27 +142,26 @@ and the `configuration_version` that it used. Each new assessment writes one
 
 ### Activation
 
-`POST …/activate` sends `readinessVersion` and `readinessHash`. The route resolves the
-model route first. If no route resolves, it answers 409 with a code such as
-`codex_subscription_required`. The route then refreshes readiness, with the runtime
-admission `available`. Then
+The operation `organisation.activate` has no input. It resolves the model route first. If
+no route resolves, it answers `organisation_model_required`, with a reason such as
+`codex_subscription_required`. It then refreshes readiness, with the runtime admission
+`available`. A blocker refuses the step with `activation_readiness_stale` and the codes of
+the blockers. Then
 `OrganisationActor.activateOnboarding` (`actors/organisation/activation.ts`) runs one
 serialized command of the Organisation.
 
-- The assessment must have the sent version and hash. It must be the newest assessment
+- The assessment must be the one that the operation read. It must be the newest assessment
   of the Organisation, and it must name no blocker. It must have the current
-  configuration version, the version of the request header and the current environment.
+  configuration version and the current environment.
   The lifecycle must be `configuring` or `activating`. If not, the answer is 409
-  `activation_readiness_stale` with a `detail`: `readiness_assessment_missing`,
+  `activation_readiness_stale` with a `reason`: `readiness_assessment_missing`,
   `readiness_assessment_superseded`, `readiness_assessment_blocked`,
   `configuration_changed_since_assessment`, `client_configuration_stale`,
   `assessment_environment_mismatch` or `organisation_lifecycle_incompatible`.
 - An attempt is unique for each Organisation and readiness hash, and it holds a lease of
-  5 minutes. During a live lease, a request gets 409 `activation_attempt_in_progress`,
-  unless its causation id is the lease owner. The causation id is the valid
-  `x-request-id` header of the request. So a second request with the same header and
-  another idempotency key enters the live attempt. A hash that activated before answers
-  its receipt.
+  5 minutes. During a live lease, a press gets 409 `activation_attempt_in_progress`,
+  unless its causation id is the lease owner. The causation id comes from the key of the
+  press. A press on an active Organisation changes nothing.
 
 | Step        | Phase                  | Work                                                                              |
 | ----------- | ---------------------- | --------------------------------------------------------------------------------- |
@@ -182,8 +185,8 @@ adds `charge.failed` and `orders/create`. `proactive_triage` also adds
 - **Failure** marks the attempt `failed`, returns to `configuring`, makes a support
   reference and emits `activation_failed` and `support_reference_created`. The codes
   are `activation_policy_failed`, `activation_cues_failed`, `activation_publish_failed`
-  and, in a fault journey, `activation_interrupted`. The answer is 503
-  `retryable_failure`. The receipt keeps it, so a replay gets the same answer.
+  and, in a fault journey, `activation_interrupted`. The press answers 409
+  `activation_failed` with this code and the support reference.
 
 During activation, the Portal reads the projection with `If-None-Match`, at delays from
 500 ms that grow by 1.5 times up to 3 s. It stops when it has seen `activating` and then
@@ -207,7 +210,8 @@ never look alike.
 - **Change.** The owner opens **··· › Change logo** on the Organisations page. The dialog
   has one row for the organisation and one for each workspace, with **Choose image…** and
   **Remove**. `POST …/logo` and `POST …/workspaces/:workspaceId/logo` take a multipart form
-  with the field `logo`; `DELETE` on the same path removes it. Only the owner changes a
+  with the field `logo`. The operation `organisation_logo.remove` removes a logo: it is
+  level 2, because no step gives the image back. Only the owner changes a
   logo, as only the owner renames the organisation; another role gets 404.
 - **Images.** PNG, JPEG or WebP of 1 MB or less. SVG is refused, because it can carry
   script. The same image again writes nothing.
@@ -220,31 +224,32 @@ never look alike.
   workspace. Each member reads `GET …/logo?v=<sha256>`; with the current digest the answer
   may stay in the browser cache for a year. The answer has `nosniff` and a sandbox policy.
 - **Agent.** `organisation_logo_change` (capability `organisation.logo.change`) sets the
-  one image of the current chat message as a logo, or removes a logo, through the owner's
-  own check. The model sees an image with no file id, so the tool takes the message's only
+  one image of the current chat message as a logo, through the owner's
+  own check. `organisation_logo_remove` asks with a card. The model sees an image with no file id, so the tool takes the message's only
   image and refuses a message with none or with two.
 
 ### Archive, restore, delete and purge
 
-| Transition                                  | Trigger                                               |
-| ------------------------------------------- | ----------------------------------------------------- |
-| none → `configuring`                        | `bootstrapOrganisation`                               |
-| none → `active`                             | The Slack OAuth callback for an unknown workspace     |
-| `configuring`, `active` → `configuring`     | `PUT …/setup`                                         |
-| `configuring`, `activating` → `activating`  | `POST …/activate`, or the resume of a stalled attempt |
-| `activating` → `active`, or → `configuring` | All steps complete, or a step fails                   |
-| `configuring`, `active` → `archived`        | `POST …/archive`, or the automatic archive            |
-| `archived` → `configuring`                  | `POST …/restore`, before `purge_after`                |
-| `archived` → `purging` → `purged`           | The scheduled run, after `purge_after`                |
+| Transition                                  | Trigger                                              |
+| ------------------------------------------- | ---------------------------------------------------- |
+| none → `configuring`                        | `bootstrapOrganisation`                              |
+| none → `active`                             | The Slack OAuth callback for an unknown workspace    |
+| `configuring`, `active` → `configuring`     | `organisation_setup.save`                            |
+| `configuring`, `activating` → `activating`  | `organisation.activate`, or the resume of an attempt |
+| `activating` → `active`, or → `configuring` | All steps complete, or a step fails                  |
+| `configuring`, `active` → `archived`        | `organisation.archive`, or the automatic archive     |
+| `archived` → `configuring`                  | `organisation.restore`, before `purge_after`         |
+| `archived` → `purging` → `purged`           | The scheduled run, after `purge_after`               |
 
 - **Archive** first ends a paid plan at Stripe, through the port `planStop` (BIL-01). When
-  Stripe does not answer, the route answers `billing_provider_unavailable` (503) and nothing
-  changes. The automatic archive then tries again in its next run. The archive sets `archived_at`, `purge_after` (30 days later) and `organisation.status`
+  Stripe does not answer, the step answers `billing_provider_unavailable` and nothing
+  changes. One function does this for the step and for the scheduled run (`data/archive.ts`).
+  The automatic archive then tries again in its next run. The archive sets `archived_at`, `purge_after` (30 days later) and `organisation.status`
   `deleted`. In the same batch, it disables each account, connection and webhook, and it
   ends the outside apps and their permission (MCP-01). A restore does not bring them back. It
   clears `is_default_for_provider` on each account that it disables, and it writes
   `organisation_archive_cleanup` (`pending_provider_cleanup`) and
-  `organisation_archive_tombstone`. The route then deletes the latest policy pointer in
+  `organisation_archive_tombstone`. The function then deletes the latest policy pointer in
   `POLICY_KV`. The archived Organisation stays eligible for reads until its purge
   (FND-06), so that its owner can see it and restore it.
 - **Restore** returns the Organisation to `configuring` with a new configuration
@@ -257,12 +262,11 @@ never look alike.
   `integration_account_id` and its settings, and needs no removal. After `purge_after`, after the cleanup reaches
   `purged`, or after the harness erasure starts, restore answers
   `organisation_purge_started`.
-- **Delete** (`DELETE /v1/control/organisations/:id`, owner) accepts only an `archived`
-  Organisation. It sets `purge_after` to now, renames the Organisation to "Deleted
-  organisation" and deletes each `service_role_grant` and Project member row. The
-  Portal sends an archive first when the Organisation is not archived. When the
-  Organisation has books that are set up (Plan 110), the route refuses with
-  `books_archive_required` until the owner answers after the archive download of the
+- **Delete** (`organisation.delete`, owner) archives an Organisation that is not archived,
+  and then deletes it. It sets `purge_after` to now, renames the Organisation to "Deleted
+  organisation" and deletes each `service_role_grant` and Project member row. When the
+  Organisation has books that are set up (Plan 110), the step refuses with
+  `books_archive_required`, before the archive too, until the owner answers after the archive download of the
   books (`POST …/books/archive/release`: `downloaded` or `kept_elsewhere`). An answer
   counts only in the archive where the owner gave it: a restore and a later archive ask
   again. The delete dialog shows the months of the books, a download of each month's pack
@@ -345,7 +349,9 @@ An agent reads these records for the person who asks (FND-12). Each read is open
 viewer, as its page is, and changes nothing.
 
 - `organisation_read` gives the name, the handle, the plan, the environment and the setup:
-  the stored assessment, its blockers and the next step. It starts no new assessment. No
+  the stored assessment, its blockers, the next step and the Slack channel of the setup. It
+  also gives the workspaces, and says which of them and if the Organisation have a logo. It
+  starts no new assessment. No
   time zone is stored on an Organisation.
 - `members_read` gives the active members with their roles, and the open invitations. It
   gives no invitation token.
@@ -403,51 +409,51 @@ a match answers 304.
 The routes are in `control/routes/onboarding.ts` and `control/routes/operators.ts`.
 `…` is `/v1/control/organisations/:id`. FND-06 has the member and invitation routes.
 
-| Route                                                                  | Role            | Purpose                                                       |
-| ---------------------------------------------------------------------- | --------------- | ------------------------------------------------------------- |
-| `GET /home-regions`, `GET /setup/catalog`                              | A session       | The placement cells; the templates and presets                |
-| `GET`, `POST /organisations`                                           | A session       | The memberships; make an Organisation                         |
-| `GET …`                                                                | Viewer          | The projection, after a readiness refresh                     |
-| `PATCH …`, `DELETE …`                                                  | Owner           | Rename (2 to 120 characters); delete an archived Organisation |
-| `PUT …/setup`                                                          | Admin           | Save the setup                                                |
-| `POST …/onboarding/stage-viewed`                                       | Viewer          | Record `onboarding_stage_viewed`                              |
-| `GET …/readiness`                                                      | Viewer          | The current assessment, after a manifest check                |
-| `POST …/activate`, `…/archive`, `…/restore`                            | Admin           | Activate, archive, restore                                    |
-| `GET …/support/:reference`                                             | Viewer          | Diagnostics of one support reference                          |
-| `GET /operator/onboarding`                                             | `support_agent` | Look up onboarding cases                                      |
-| `POST /operator/organisations/:id/reconcile`, `…/actions`              | `support_admin` | Reconcile now; one support action                             |
-| `GET /operator/organisations/:id/harness-history`, `…/harness-erasure` | `support_admin` | The harness history; the erasure receipts                     |
+| Route                                                                  | Role            | Purpose                                        |
+| ---------------------------------------------------------------------- | --------------- | ---------------------------------------------- |
+| `GET /home-regions`, `GET /setup/catalog`                              | A session       | The placement cells; the templates and presets |
+| `GET`, `POST /organisations`                                           | A session       | The memberships; make an Organisation          |
+| `GET …`                                                                | Viewer          | The projection, after a readiness refresh      |
+| `POST …/onboarding/stage-viewed`                                       | Viewer          | Record `onboarding_stage_viewed`               |
+| `GET …/readiness`                                                      | Viewer          | The current assessment, after a manifest check |
+| `GET …/support/:reference`                                             | Viewer          | Diagnostics of one support reference           |
+| `GET /operator/onboarding`                                             | `support_agent` | Look up onboarding cases                       |
+| `POST /operator/organisations/:id/reconcile`, `…/actions`              | `support_admin` | Reconcile now; one support action              |
+| `GET /operator/organisations/:id/harness-history`, `…/harness-erasure` | `support_admin` | The harness history; the erasure receipts      |
 
-- Rename, delete, setup, activate, archive and restore need the `Origin`, the CSRF
-  header (FND-06), an `idempotency-key` of 8 to 128 characters and
-  `x-pantry-configuration-version`. The same key and body return the stored answer. The
-  same key with another body answers 409 `idempotency_key_conflict`. A stale version
-  answers 409 `configuration_version_conflict` and changes nothing. `stage-viewed` needs
-  the `Origin` and the CSRF header, and no key or version.
-- Of these six, a success answers `{ kind: "success", projection, receipt }`, and delete
-  answers the receipt alone. `POST /organisations` answers `{ ok: true, organisation }`,
-  and `stage-viewed` answers `{ kind: "success" }`. A failed activation answers the
-  `kind` `retryable_failure` with `reason_code`, `correlation_id`, `support_reference`
-  and `projection`. Another refusal answers `{ ok: false, error }`. Invalid input
-  answers 422, a missing membership or a low role 404, and a version, idempotency,
-  lifecycle or placement conflict 409.
+- Rename, delete, setup, activate, archive, restore and the removal of a logo are
+  operations (FND-12), in `operations/organisation.ts`, `operations/setup.ts` and
+  `operations/logo.ts`. Each one reads the configuration version itself, and its receipt
+  and audit row are as before. Archive, restore and delete are level 4: the person signs in
+  again with a passkey or with Google.
+- `stage-viewed` needs the `Origin` and the CSRF header (FND-06), and no key or version.
+  `POST /organisations` answers `{ ok: true, organisation }`, and `stage-viewed` answers
+  `{ kind: "success" }`. Another refusal answers `{ ok: false, error }`. Invalid input
+  answers 422, and a missing membership or a low role 404.
 - Each event is one `onboarding_event` row with a subject, correlation ids and typed
   `attributes` (`OnboardingEventAttributes` in `data/control-mutation.ts`). The subject
   is a hash, and a readiness event has the literal value `system:readiness`. A lifecycle
   event goes in the batch of its state change.
-- Agent tools: none. No tool under `agent-tools/` changes the lifecycle.
+- Agent tools: an agent proposes a rename, an archive, a delete and the removal of a logo,
+  with the capability `organisation.settings.manage`. A person decides on the card. The
+  agents stop with an archive, so the chat that asked gets no answer after it. The setup
+  and the activation are for people only (`humanOnly: before_live`), because no Portal chat
+  runs before the activation. A restore is for people only too.
+- To make an Organisation stays a route: an operation runs in an Organisation, and a new
+  person has none.
 - Other files: `data/organisation-lifecycle.ts`, `data/organisation-purge.ts`,
   `data/onboarding-support.ts`, and `portal.tsx` and `portal-reads.ts` in the Portal.
 
 ## Rules and limits
 
-| Action                                         | Viewer                                             | Operator | Admin | Owner | Support                                | Agent |
-| ---------------------------------------------- | -------------------------------------------------- | -------- | ----- | ----- | -------------------------------------- | ----- |
-| Make an Organisation                           | Each signed-in person with a verified Google email |          |       |       |                                        | No    |
-| Read the projection, readiness and diagnostics | Yes                                                | Yes      | Yes   | Yes   | Lookup with a support role             | No    |
-| Save the setup, activate, archive, restore     | No                                                 | No       | Yes   | Yes   | `resume_activation`, ownerless archive | No    |
-| Rename, delete an archived Organisation        | No                                                 | No       | No    | Yes   | No                                     | No    |
-| Disable, reconnect or rotate an account        | No                                                 | No       | Yes   | Yes   | `disable_account`                      | No    |
+| Action                                         | Viewer                                             | Operator | Admin | Owner | Support                    | Agent |
+| ---------------------------------------------- | -------------------------------------------------- | -------- | ----- | ----- | -------------------------- | ----- |
+| Make an Organisation                           | Each signed-in person with a verified Google email |          |       |       |                            | No    |
+| Read the projection, readiness and diagnostics | Yes                                                | Yes      | Yes   | Yes   | Lookup with a support role | No    |
+| Save the setup, activate, restore              | No                                                 | No       | Yes   | Yes   | `resume_activation`        | No    |
+| Archive                                        | No                                                 | No       | Yes   | Yes   | Ownerless archive          | Asks  |
+| Rename, delete, remove a logo                  | No                                                 | No       | No    | Yes   | No                         | Asks  |
+| Disable, reconnect or rotate an account        | No                                                 | No       | Yes   | Yes   | `disable_account`          | No    |
 
 | Limit                                          | Value               | Constant                                         |
 | ---------------------------------------------- | ------------------- | ------------------------------------------------ |
@@ -506,7 +512,8 @@ The routes are in `control/routes/onboarding.ts` and `control/routes/operators.t
   specs: [FND-01](../../foundation/01-tenancy-and-placement.md),
   [FND-06](../../foundation/06-identity-policy-and-approval.md) and
   [DEV-01](../devices/01-devices.md).
-- E2E journeys in `workers/platform/tests/e2e/`: `organisation-setup.test.ts`,
+- E2E journeys in `workers/platform/tests/e2e/`: `organisation-operations.test.ts`,
+  `organisation-setup.test.ts`,
   `organisation-setup-readiness.test.ts`,
   `regional-onboarding.test.ts`, `new-organisation-first-chat.test.ts`,
   `organisation-archive-access.test.ts`, `organisation-lifecycle-placement.test.ts`,

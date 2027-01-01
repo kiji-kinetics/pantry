@@ -118,7 +118,6 @@ function integrationsOverviewData(
     supportReference: snapshot.supportReference,
     whatsappApplicationConfigured: null,
     setupDefaults: setupFormDefaults(
-      snapshot.organisation.capabilityProfile,
       snapshot.setupSelection,
       snapshot.accounts,
     ),
@@ -421,26 +420,23 @@ export async function executeIntegrationsRoute(
       );
       return { kind: "completed" };
     case "activate":
-      await controlMutation(
-        `/v1/control/organisations/${encodeURIComponent(organisationId)}/activate`,
-        "POST",
-        {
-          readinessVersion: command.readinessVersion,
-          readinessHash: command.readinessHash,
-        },
-        configurationVersion,
+      await requestOperation(
+        organisationId,
+        "organisation.activate",
+        {},
+        crypto.randomUUID(),
       );
       return { kind: "completed" };
     case "add_slack_channel":
       await bindSetupChannel(organisationId, command.cueTarget);
       return { kind: "completed" };
     case "save_setup": {
-      await bindSetupChannel(organisationId, command.selection.cueTarget);
-      await controlMutation(
-        `/v1/control/organisations/${encodeURIComponent(organisationId)}/setup`,
-        "PUT",
-        command.selection,
-        configurationVersion,
+      await bindSetupChannel(organisationId, command.cueTarget);
+      await requestOperation(
+        organisationId,
+        "organisation_setup.save",
+        command.cueTarget,
+        crypto.randomUUID(),
       );
       return { kind: "completed" };
     }
@@ -658,19 +654,19 @@ export async function executeWorkspaceSettingsRoute(
       };
     }
     case "archive_workspace":
-      await controlMutation(
-        `/v1/control/organisations/${encodeURIComponent(organisationId)}/archive`,
-        "POST",
+      await requestOperation(
+        organisationId,
+        "organisation.archive",
         {},
-        configurationVersion,
+        crypto.randomUUID(),
       );
       return { kind: "applied" };
     case "restore_workspace":
-      await controlMutation(
-        `/v1/control/organisations/${encodeURIComponent(organisationId)}/restore`,
-        "POST",
+      await requestOperation(
+        organisationId,
+        "organisation.restore",
         {},
-        configurationVersion,
+        crypto.randomUUID(),
       );
       return { kind: "applied" };
     default:

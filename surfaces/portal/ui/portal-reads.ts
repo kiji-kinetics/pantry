@@ -24,7 +24,6 @@ import type {
   OrganisationChoice,
   WorkspaceChoice,
 } from "./shell";
-import type { OrganisationListItem } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
 import type { SlackRoutingConnection, IntegrationAccount, ProviderResource, ReadinessAssessment, SetupSelection, SupportDiagnostics, OrganisationInvitation, OrganisationMember } from "@kiji-kinetics/control-api/portal/settings";
 import type { SlackWorkspaceCatalog } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import {
@@ -344,79 +343,6 @@ export async function fetchOrganisationInvitations(
     throw new Error(readApiError(raw, portalLanguage()));
   }
   return raw.invitations.map(parseOrganisationInvitation);
-}
-
-export async function renameControlOrganisation(
-  organisation: OrganisationListItem,
-  name: string,
-): Promise<void> {
-  requireOrganisationMutationSuccess(
-    await controlMutation(
-      organisationControlPath(organisation.organisationId),
-      "PATCH",
-      { name },
-      organisation.configurationVersion,
-    ),
-  );
-}
-
-export async function archiveControlOrganisation(
-  organisation: OrganisationListItem,
-): Promise<void> {
-  requireOrganisationMutationSuccess(
-    await controlMutation(
-      `${organisationControlPath(organisation.organisationId)}/archive`,
-      "POST",
-      {},
-      organisation.configurationVersion,
-    ),
-  );
-}
-
-export async function restoreControlOrganisation(
-  organisation: OrganisationListItem,
-): Promise<void> {
-  requireOrganisationMutationSuccess(
-    await controlMutation(
-      `${organisationControlPath(organisation.organisationId)}/restore`,
-      "POST",
-      {},
-      organisation.configurationVersion,
-    ),
-  );
-}
-
-export async function deleteControlOrganisation(
-  organisation: OrganisationListItem,
-): Promise<void> {
-  const configurationVersion =
-    organisation.lifecycle === "archived"
-      ? organisation.configurationVersion
-      : readConfigurationVersionFromMutation(
-          await controlMutation(
-            `${organisationControlPath(organisation.organisationId)}/archive`,
-            "POST",
-            {},
-            organisation.configurationVersion,
-          ),
-        );
-  requireOrganisationMutationSuccess(
-    await controlMutation(
-      organisationControlPath(organisation.organisationId),
-      "DELETE",
-      {},
-      configurationVersion,
-    ),
-  );
-}
-
-function organisationControlPath(organisationId: string): string {
-  return `/v1/control/organisations/${encodeURIComponent(organisationId)}`;
-}
-
-function requireOrganisationMutationSuccess(raw: unknown): void {
-  if (!isRecord(raw) || raw.kind !== "success")
-    throw new Error(readApiError(raw, portalLanguage()));
 }
 
 export function readConfigurationVersionFromMutation(raw: unknown): number {

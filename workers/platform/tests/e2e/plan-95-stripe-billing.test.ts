@@ -22,6 +22,7 @@ import {
 import { installMemoryFixture } from "./memory-support";
 import { fixtureDatabase } from "./organisation-database";
 import { addOrganisationMember } from "./organisation-fixture";
+import { operateSignedIn } from "./passkey-support";
 import {
   installScriptedModel,
   lastScriptedOutput,
@@ -97,18 +98,17 @@ async function paidUseJourney(): Promise<void> {
   const early = await paidUse(organisationId, owner.session, true, 6);
   expect(early.status).toBe(409);
   expect(await early.text()).toContain("jev_payment_setup_required");
-  for (const page of ["checkout", "portal"] as const)
-    expect(
-      (await paymentPage(organisationId, admin.session, page)).status,
-    ).toBe(404);
+  for (const page of ["setup", "manage"] as const)
+    expect(await paymentPage(organisationId, admin, page)).toMatchObject({
+      status: 404,
+      body: { error: "payment_owner_only" },
+    });
   expect(stripe.calls).toEqual([]);
   expect(await billingAccountRows(organisationId)).toEqual([]);
 
-  const checkout = await paymentPage(organisationId, owner.session, "checkout");
-  expect(checkout.status, await checkout.clone().text()).toBe(200);
-  expect(await checkout.json()).toEqual({
-    ok: true,
-    url: "https://checkout.stripe.test/session/1",
+  expect(await paymentPage(organisationId, owner, "setup")).toMatchObject({
+    status: 200,
+    body: { outcome: { url: "https://checkout.stripe.test/session/1" } },
   });
   const customerId = stripe.customers[0];
   if (customerId === undefined) throw new Error("No Stripe customer");
@@ -126,9 +126,7 @@ async function paidUseJourney(): Promise<void> {
     "line_items[0][price]": PRICE_ID,
     success_url: `${PUBLIC_ORIGIN}${RETURN_PATH}`,
   });
-  expect(
-    (await paymentPage(organisationId, owner.session, "checkout")).status,
-  ).toBe(200);
+  expect((await paymentPage(organisationId, owner, "setup")).status).toBe(200);
   expect(stripe.calls.map(pathOf)).toEqual([
     "/v1/customers",
     "/v1/checkout/sessions",
@@ -256,10 +254,9 @@ async function paidUseJourney(): Promise<void> {
   expect(repeated[1]?.idempotencyKey).toBe(repeated[0]?.idempotencyKey);
   expect(repeated[0]?.form.identifier).toMatch(/^jev_[a-f0-9]{64}$/u);
 
-  const portal = await paymentPage(organisationId, owner.session, "portal");
-  expect(await portal.json()).toEqual({
-    ok: true,
-    url: "https://billing.stripe.test/session/1",
+  expect(await paymentPage(organisationId, owner, "manage")).toMatchObject({
+    status: 200,
+    body: { outcome: { url: "https://billing.stripe.test/session/1" } },
   });
   expect(stripe.calls.at(-1)?.form).toEqual({
     configuration: "bpc_pantry",
@@ -332,10 +329,11 @@ function meterEvents(stripe: FakeStripe): readonly StripeCall[] {
 
 function paymentPage(
   organisationId: OrganisationId,
-  session: IssuedControlSession,
-  page: "checkout" | "portal",
-): Promise<Response> {
-  return controlFetch(organisationId, session, `billing/${page}`, {
+  person: Readonly<{ session: IssuedControlSession }>,
+  kind: "setup" | "manage",
+) {
+  return operateSignedIn(organisationId, person, "payment_page.open", {
+    page: { kind },
     returnPath: RETURN_PATH,
   });
 }

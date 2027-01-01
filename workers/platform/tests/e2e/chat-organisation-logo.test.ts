@@ -1,10 +1,7 @@
 import { exports } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import {
-  newConversationId,
-  type ConversationId,
-} from "@kiji-kinetics/control-api";
+import { newConversationId } from "@kiji-kinetics/control-api";
 import { isRecord, sha256Hex } from "@kiji-kinetics/std";
 
 import {
@@ -42,7 +39,7 @@ type Journey = {
 };
 
 it(
-  "sets and removes the logo from the owner's chat image, and refuses an admin",
+  "sets the logo from the owner's chat image, and refuses an admin",
   { timeout: 300_000 },
   async (context: TestContext): Promise<void> => {
     const fixture = await installMemoryFixture();
@@ -75,17 +72,10 @@ it(
     );
     expect(await organisationLogo(owner, organisationId)).toBe(digest);
 
-    const removal = await startChat(fixture, owner, "REMOVELOGO", null);
-    await finished(owner, removal);
-    expect(lastOutput(journey, "REMOVELOGO")).toContain("The logo is gone");
-    expect(await organisationLogo(owner, organisationId)).toBeNull();
-
     context.task.meta.chatOrganisationLogo = {
       ownerSet: lastOutput(journey, "SETLOGO"),
       logoAfterSet: digest,
       adminRefusal: lastOutput(journey, "ADMINLOGO"),
-      ownerRemove: lastOutput(journey, "REMOVELOGO"),
-      logoAfterRemove: null,
     };
   },
 );
@@ -100,12 +90,12 @@ function png(seed: number): Uint8Array {
   return Uint8Array.from([...bytes, seed]);
 }
 
-async function startChat(
+async function chatThrough(
   fixture: MemoryFixture,
   person: Member,
   word: string,
-  image: Uint8Array | null,
-): Promise<ConversationId> {
+  image: Uint8Array,
+): Promise<void> {
   const conversationId = newConversationId();
   await createConversation(person, conversationId, fixture.route);
   const command = {
@@ -117,29 +107,15 @@ async function startChat(
     browserContext: { kind: "unavailable" },
   };
   const headers = commerceHeaders(person.session);
-  let body: BodyInit = JSON.stringify(command);
-  if (image !== null) {
-    const form = new FormData();
-    form.set("command", JSON.stringify(command));
-    form.append("files", new File([image], "logo.png", { type: "image/png" }));
-    headers.delete("content-type");
-    body = form;
-  }
+  headers.delete("content-type");
+  const form = new FormData();
+  form.set("command", JSON.stringify(command));
+  form.append("files", new File([image], "logo.png", { type: "image/png" }));
   const started = await exports.default.fetch(
     `https://localhost${fixture.paths.chat}`,
-    { method: "POST", headers, body },
+    { method: "POST", headers, body: form },
   );
   expect(started.status, await started.clone().text()).toBe(200);
-  return conversationId;
-}
-
-async function chatThrough(
-  fixture: MemoryFixture,
-  person: Member,
-  word: string,
-  image: Uint8Array,
-): Promise<void> {
-  const conversationId = await startChat(fixture, person, word, image);
   const pause = await pausedRequest(person, fixture.paths.chat, conversationId);
   const allowed = await allowAsPortal(
     person.organisationId,
@@ -196,15 +172,11 @@ async function replyToModel(
   const id = `logo_${String(replies)}`;
   const reply = (text: string): Response =>
     openRouterText(JSON.stringify({ kind: "reply", text }), id);
-  const word = messageWord(body, ["SETLOGO", "ADMINLOGO", "REMOVELOGO"]);
+  const word = messageWord(body, ["SETLOGO", "ADMINLOGO"]);
   const callTool = (): Response =>
     openRouterToolCall(
       TOOL,
-      {
-        subject: "organisation",
-        workspaceId: null,
-        logo: word === "REMOVELOGO" ? "remove" : "attached_image",
-      },
+      { subject: "organisation", workspaceId: null },
       `call_${id}`,
     );
   const called = lastCalledTool(body);

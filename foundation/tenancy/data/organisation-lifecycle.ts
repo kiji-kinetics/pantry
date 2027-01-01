@@ -116,6 +116,35 @@ type OrganisationLifecycleRow = {
   readonly purgeAfter: unknown;
 };
 
+type OrganisationState = Readonly<{
+  name: string;
+  lifecycle: OrganisationLifecycleKind;
+  purgeAfter: number | null;
+}>;
+
+export async function readOrganisationState({
+  database,
+  organisationId,
+}: Pick<
+  OrganisationExecutionScope,
+  "database" | "organisationId"
+>): Promise<OrganisationState | null> {
+  const row = await database
+    .prepare(
+      `SELECT organisation.name AS name, onboarding.lifecycle AS lifecycle,
+              onboarding.purge_after AS purgeAfter
+         FROM organisation
+         JOIN organisation_onboarding AS onboarding
+           ON onboarding.organisation_id = organisation.organisation_id
+        WHERE organisation.organisation_id = ?`,
+    )
+    .bind(organisationId)
+    .first<{ name: string; lifecycle: unknown; purgeAfter: number | null }>();
+  return row === null || !isOrganisationLifecycleKind(row.lifecycle)
+    ? null
+    : { ...row, lifecycle: row.lifecycle };
+}
+
 const ACTIVE_PLACEMENT = `EXISTS (SELECT 1 FROM organisation_placement
   WHERE organisation_id = ? AND placement_epoch = ? AND placement_cell_id = ?
     AND fence_token = ? AND status = 'active')`;
@@ -304,7 +333,7 @@ export async function deleteArchivedOrganisation(input: {
     session
       .prepare(
         `UPDATE organisation_onboarding
-       SET configuration_version = ?, projection_revision = ?, purge_after = ?, updated_at = ?
+       SET configuration_version = ?, projection_revision = ?, purge_after = MAX(?, archived_at + 1), updated_at = ?
        WHERE organisation_id = ? AND configuration_version = ? AND lifecycle = 'archived' AND ${ACTIVE_PLACEMENT}`,
       )
       .bind(
@@ -342,7 +371,7 @@ export async function deleteArchivedOrganisation(input: {
     }),
     session
       .prepare(
-        `UPDATE organisation_archive_cleanup SET purge_after = ?, updated_at = ? WHERE organisation_id = ? AND ${ACCEPTED_MUTATION}`,
+        `UPDATE organisation_archive_cleanup SET purge_after = MAX(?, archived_at + 1), updated_at = ? WHERE organisation_id = ? AND ${ACCEPTED_MUTATION}`,
       )
       .bind(
         input.now,
@@ -352,7 +381,7 @@ export async function deleteArchivedOrganisation(input: {
       ),
     session
       .prepare(
-        `UPDATE organisation_archive_tombstone SET purge_after = ? WHERE organisation_id = ? AND ${ACCEPTED_MUTATION}`,
+        `UPDATE organisation_archive_tombstone SET purge_after = MAX(?, archived_at + 1) WHERE organisation_id = ? AND ${ACCEPTED_MUTATION}`,
       )
       .bind(input.now, input.execution.organisationId, ...acceptedMutation),
     parts.projectMembersDeletion(session, {

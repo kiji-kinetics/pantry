@@ -1,4 +1,7 @@
-import { readOrganisationDefaultWorkspacePortalAddress } from "@kiji-kinetics/agent/data/organisation-workspace";
+import {
+  listOrganisationWorkspaces,
+  readOrganisationDefaultWorkspacePortalAddress,
+} from "@kiji-kinetics/agent/data/organisation-workspace";
 import {
   boundedList,
   CODE_WORD,
@@ -7,10 +10,12 @@ import {
   isoTime,
   oneOf,
   orNull,
+  RECORD_ID,
   writtenText,
   type ReadContext,
 } from "@kiji-kinetics/operations/read";
 import { readActiveOrganisationMembership } from "@kiji-kinetics/tenancy/data/control-plane";
+import { readOrganisationLogoDigest } from "@kiji-kinetics/tenancy/data/organisation-logo-row";
 import { readWorkspaceAiBudget } from "@kiji-kinetics/tenancy/data/workspace-ai-budget";
 import { Type } from "typebox";
 import {
@@ -20,15 +25,16 @@ import {
 
 const STEPS = 10;
 const BLOCKERS = 20;
+const WORKSPACES = 20;
 
 export const organisationRead = defineRead({
   id: "organisation.read",
   title: { en: "The organisation", ja: "組織" },
   description:
-    "Read the shop as Pantry knows it: name, handle (the word in its web addresses), plan, environment, and how far the setup is. setup.steps are the steps of the setup page, and nextStep is the one to do now. blockers name what stops the start, as the last check stored it; checkedAt says when that was. state active means that the setup is finished. It holds no address, no opening hours and no time zone: other tools give these.",
+    "Read the shop as Pantry knows it: name, handle (the word in its web addresses), plan, environment, and how far the setup is. setup.steps are the steps of the setup page, and nextStep is the one to do now. blockers name what stops the start, as the last check stored it; checkedAt says when that was. state active means that the setup is finished. slackChannel is the channel that the setup chose: slack_routing_read gives its name. logo says if a logo is set, for the organisation and for each of its workspaces. It holds no address, no opening hours and no time zone: other tools give these.",
   words: {
-    en: "name of our organisation, organisation handle, which plan are we on, is the setup finished, what is left to set up, why can we not start, next setup step, test or production",
-    ja: "組織の名前、ハンドル、どのプランですか、初期設定は終わりましたか、残りの設定、まだ設定が必要な項目、始められない理由、次にすること、本番環境ですか",
+    en: "name of our organisation, do we have a logo, our workspaces, organisation handle, which plan are we on, is the setup finished, what is left to set up, why can we not start, next setup step, test or production",
+    ja: "組織の名前、ロゴはありますか、ワークスペースの一覧、ハンドル、どのプランですか、初期設定は終わりましたか、残りの設定、まだ設定が必要な項目、始められない理由、次にすること、本番環境ですか",
   },
   role: "viewer",
   readers: "page_roles",
@@ -42,10 +48,25 @@ export const organisationRead = defineRead({
     state: oneOf(["configuring", "activating", "active", "archived"]),
     createdAt: ISO_TIME,
     profile: oneOf(["read_and_propose", "approved_provider_writes"]),
+    logo: Type.Boolean(),
+    workspaces: Type.Object(
+      boundedList(
+        "list",
+        Type.Object({
+          workspaceId: RECORD_ID,
+          name: writtenText("member", 120),
+          logo: Type.Boolean(),
+        }),
+        WORKSPACES,
+      ),
+    ),
     setup: Type.Object({
       ready: Type.Boolean(),
       checkedAt: orNull(ISO_TIME),
       nextStep: writtenText("pantry", 200),
+      slackChannel: orNull(
+        Type.Object({ workspaceId: RECORD_ID, channelId: RECORD_ID }),
+      ),
       steps: Type.Array(
         Type.Object({
           step: CODE_WORD,
@@ -82,12 +103,15 @@ export const organisationRead = defineRead({
       member.userId,
     );
     if (membership === null) return { kind: "missing" };
-    const [projection, address] = await Promise.all([
+    const [projection, address, logo, workspaces] = await Promise.all([
       buildOnboardingProjection({ ...organisation, membership, now }),
       readOrganisationDefaultWorkspacePortalAddress(organisation),
+      readOrganisationLogoDigest(scope.database, scope.organisationId),
+      listOrganisationWorkspaces(scope.database, scope.organisationId),
     ]);
     if (projection === null) return { kind: "missing" };
     const { organisation: shop, readiness, steps, next_action } = projection;
+    const chosen = projection.operating_profile;
     const blockers = readiness.kind === "blocked" ? readiness.blockers : [];
     return {
       kind: "found",
@@ -99,6 +123,13 @@ export const organisationRead = defineRead({
         state: shop.lifecycle.kind,
         createdAt: isoTime(shop.created_at),
         profile: shop.capability_profile,
+        logo: typeof logo === "string",
+        workspaces: {
+          list: workspaces
+            .slice(0, WORKSPACES)
+            .map(({ id, ...workspace }) => ({ workspaceId: id, ...workspace })),
+          more: workspaces.length > WORKSPACES,
+        },
         setup: {
           ready: readiness.kind === "ready",
           checkedAt:
@@ -106,6 +137,13 @@ export const organisationRead = defineRead({
               ? null
               : isoTime(readiness.assessed_at),
           nextStep: next_action.label,
+          slackChannel:
+            "cue_target" in chosen && chosen.cue_target.kind === "slack"
+              ? {
+                  workspaceId: chosen.cue_target.workspace_id,
+                  channelId: chosen.cue_target.channel_id,
+                }
+              : null,
           steps: steps.map(stepView),
           blockers: blockers.map((blocker) => ({
             code: blocker.code,

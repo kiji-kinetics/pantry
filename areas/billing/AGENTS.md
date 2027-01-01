@@ -19,7 +19,8 @@ Each part has one job. Keep a change inside one part:
 - `server/account/` has the Stripe customer of an Organisation and the plan that it pays. It
   knows no price.
 - `server/payments/` is the only code that talks to Stripe, with the request in
-  `contract/server/stripe-account.ts`. `purchase.ts` opens a payment page, and `stripe-event.ts`
+  `contract/server/stripe-account.ts`. `payment-page.ts` opens each page of Stripe, with
+  `purchase.ts` for a plan and credits, and `stripe-event.ts`
   sends each event to Jev, to `plan-payment.ts` or to the credits (`purchase-event.ts`).
 - `server/prices/` has what each model costs Kiji and what a shop pays for it. A new model of
   Kiji AI needs a line there first. `products.ts` has the plans and the credits: change a price
@@ -29,6 +30,7 @@ Each part has one job. Keep a change inside one part:
 - `server/wallet/` has the balance, the trial and the notices. It knows no model and no
   Stripe: a caller adds an amount or takes one.
 - `server/reads/` gives the use and the balance to the page and the agent.
+- `server/operations/` has the one change: `payment_page.open`, for people only.
 - `server/views/` only reads. The page and the agent share one view.
 - A product that billing charges for gives a port, as Jev does in
   `server/jev-billing-port.ts`. Do not call the code of a product from here.

@@ -1,8 +1,6 @@
-import {
-  controlUpload,
-  controlWrite,
-} from "@kiji-kinetics/control/portal/control-client";
+import { controlUpload } from "@kiji-kinetics/control/portal/control-client";
 import { logoPath } from "@kiji-kinetics/control/portal/control-paths";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import type { LogoActions } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
 
 export const ORGANISATION_LOGO_ACTIONS: LogoActions = {
@@ -28,7 +26,10 @@ async function removeLogo(
   organisationId: string,
   workspaceId: string | null,
 ): Promise<void> {
-  await controlWrite(logoPath(organisationId, workspaceId), "DELETE", {
-    remove: true,
-  });
+  await requestOperation(
+    organisationId,
+    "organisation_logo.remove",
+    { workspaceId },
+    crypto.randomUUID(),
+  );
 }

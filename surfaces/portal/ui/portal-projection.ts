@@ -1,5 +1,4 @@
-import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
-import type { CapabilityProfile, ControlRole, IntegrationAccount, ReadinessAssessment, SetupSelection } from "@kiji-kinetics/control-api/portal/settings";
+import type { ControlRole, IntegrationAccount, ReadinessAssessment, SetupSelection } from "@kiji-kinetics/control-api/portal/settings";
 import type { SetupFormDefaults } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import type { Membership, OrganisationWorkspace, ReadinessBlocker } from "@kiji-kinetics/control-api/portal/portal-types";
 import { isPortalHandle } from "@kiji-kinetics/control-api/portal/portal-projection";
@@ -12,12 +11,6 @@ import { workspacePagePath } from "@kiji-kinetics/ui/route";
 import { portalMessages } from "./portal-messages";
 
 const LAST_VISIT_STORAGE_PREFIX = "pantry.portal.last-visit:";
-
-export function isConfigurationConflict(error: unknown): boolean {
-  return (
-    error instanceof ControlApiError && error.kind === "configuration_conflict"
-  );
-}
 
 export function selectPreferredWorkspace(
   workspaces: readonly [OrganisationWorkspace, ...OrganisationWorkspace[]],
@@ -128,28 +121,15 @@ function isConnectedSlackAccount(account: IntegrationAccount): boolean {
 }
 
 export function setupFormDefaults(
-  capabilityProfile: CapabilityProfile,
   selection: SetupSelection | null,
   accounts: readonly IntegrationAccount[],
 ): SetupFormDefaults {
-  const slackAccounts = connectedSlackAccounts(accounts);
   const workspaceId =
     selection?.cueTarget?.workspaceId ??
-    slackAccounts[0]?.providerAccountId ??
+    connectedSlackAccounts(accounts)[0]?.providerAccountId ??
     "";
   const channelId = selection?.cueTarget?.channelId ?? "";
-  const selectedCapabilityProfile =
-    selection?.capabilityProfile ?? capabilityProfile;
-  const cuePresetId = selection?.cuePresetId ?? "commerce_operator";
-  return {
-    key: [selectedCapabilityProfile, cuePresetId, workspaceId, channelId].join(
-      ":",
-    ),
-    capabilityProfile: selectedCapabilityProfile,
-    cuePresetId,
-    workspaceId,
-    channelId,
-  };
+  return { key: `${workspaceId}:${channelId}`, workspaceId, channelId };
 }
 
 export function findMembershipByOrganisationHandle(

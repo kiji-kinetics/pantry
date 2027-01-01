@@ -8,6 +8,7 @@ import {
   commerceHeaders,
   commerceWorkspace,
 } from "./commerce-support";
+import { operate } from "./operation-support";
 import { addOrganisationMember } from "./organisation-fixture";
 
 declare module "vitest" {
@@ -83,12 +84,14 @@ async function logoJourney(context: TestContext): Promise<void> {
     "viewer",
   );
   expect(viewerUpload.status).toBe(404);
-  const viewerRemoval = await remove(
-    viewer.session,
-    `${base}/logo`,
-    "viewer-remove",
+  const removal = { workspaceId: null };
+  const adminRemoval = await operate(
+    { organisationId },
+    admin,
+    "organisation_logo.remove",
+    removal,
   );
-  expect(viewerRemoval.status).toBe(404);
+  expect(adminRemoval.status).toBe(404);
   expect((await sessionLogos(owner.session, organisationId)).organisation).toBe(
     firstDigest,
   );
@@ -152,9 +155,16 @@ async function logoJourney(context: TestContext): Promise<void> {
   expect(secondImage.cacheControl).toBe("private, no-cache");
   expect(await sha256Hex(secondImage.bytes)).toBe(secondDigest);
 
-  const removed = await remove(owner.session, `${base}/logo`, "remove");
-  expect(removed.status, removed.text).toBe(200);
-  expect(removed.body).toEqual({ ok: true, logo: null });
+  const removed = await operate(
+    { organisationId },
+    owner,
+    "organisation_logo.remove",
+    removal,
+  );
+  expect(removed).toMatchObject({
+    status: 200,
+    body: { outcome: { changed: true } },
+  });
   const afterRemoval = await sessionLogos(viewer.session, organisationId);
   expect(afterRemoval).toEqual({
     organisation: null,
@@ -173,7 +183,7 @@ async function logoJourney(context: TestContext): Promise<void> {
     viewerReadsImage: image.status,
     adminUpload: adminUpload.status,
     viewerUpload: viewerUpload.status,
-    viewerRemoval: viewerRemoval.status,
+    adminRemoval: adminRemoval.status,
     svgUpload: svgUpload.status,
     largeUpload: largeUpload.status,
     workspaceUpload: workspaceUpload.status,
@@ -217,22 +227,6 @@ async function upload(
       method: "POST",
       headers,
       body: form,
-    }),
-  );
-}
-
-async function remove(
-  session: IssuedControlSession,
-  path: string,
-  key: string,
-): Promise<LogoAnswer> {
-  const headers = commerceHeaders(session);
-  headers.set("idempotency-key", `logo-${key}-${session.token.slice(0, 8)}`);
-  return answer(
-    await exports.default.fetch(`https://localhost${path}`, {
-      method: "DELETE",
-      headers,
-      body: JSON.stringify({ remove: true }),
     }),
   );
 }

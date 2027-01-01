@@ -200,12 +200,13 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/billing
 
-- Folders: 11
+- Folders: 12
   - `areas/billing/server/`
   - `areas/billing/server/account/`
   - `areas/billing/server/agent-tools/billing/`
   - `areas/billing/server/control/routes/`
   - `areas/billing/server/meter/`
+  - `areas/billing/server/operations/`
   - `areas/billing/server/payments/`
   - `areas/billing/server/prices/`
   - `areas/billing/server/reads/`

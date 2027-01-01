@@ -378,6 +378,14 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `google_profile.disconnect`           | `integration.google_profile.change`       | Admin                      |           3 | Final                                 | `value` | Menu Designer: Google Maps (INT-01)                |
 | `member.role_set`                     | `organisation.member.manage`              | Admin                      |           4 | Itself, with the role before          | `value` | Organisations › Members (FND-06)                   |
 | `member.remove`                       | `organisation.member.manage`              | Admin                      |           4 | Final                                 | `value` | Organisations › Members (FND-06)                   |
+| `organisation.rename`                 | `organisation.settings.manage`            | Owner                      |           3 | Final                                 | `value` | Organisations › Rename (ORG-01)                    |
+| `organisation.archive`                | `organisation.settings.manage`            | Admin                      |           4 | `organisation.restore`, on the page   | `value` | Organisations › Archive (ORG-01)                   |
+| `organisation.restore`                | None: `humanOnly`                         | Admin                      |           4 | `organisation.archive`, on the page   | `value` | Organisations › Restore (ORG-01)                   |
+| `organisation.delete`                 | `organisation.settings.manage`            | Owner                      |           4 | Final                                 | `value` | Organisations › Delete (ORG-01)                    |
+| `organisation_setup.save`             | None: `humanOnly`                         | Admin                      |           2 | Final                                 | `value` | Integrations: Slack, in the setup (ORG-01)         |
+| `organisation.activate`               | None: `humanOnly`                         | Admin                      |           3 | Final                                 | `value` | Integrations: the end of the setup (ORG-01)        |
+| `organisation_logo.remove`            | `organisation.settings.manage`            | Owner                      |           2 | Final                                 | `value` | Organisations › Change logo (ORG-01)               |
+| `payment_page.open`                   | None: `humanOnly`                         | Admin                      |           4 | Final                                 | `key`   | Settings › Billing (BIL-01)                        |
 | `outside_apps.allow`                  | None: `humanOnly`                         | Admin                      |           3 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 | `outside_app.disconnect`              | None: `humanOnly`                         | Viewer                     |           2 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 
@@ -395,6 +403,15 @@ again. A take over withdraws a reply draft that waits, after a return the agent 
 answer a customer, and a close deletes the text of the conversation. A correction of a
 result names a person as its source from then on. No operation of them sends a message,
 publishes a rule or reads mail for the agent (INB-01).
+
+The end of the shop is level 4 (ORG-01). An archive stops the agents, the connected apps and
+the paid plan, and a restore brings back the record and not the connections. A deletion is
+final. An archived shop runs no agent, so a restore is for people only (`humanOnly:
+approval`), and the chat that asked for an archive hears nothing after it. The save of the
+setup and the start of the shop come before the first chat, so they are for people only too
+(`humanOnly: before_live`). The removal of a logo is level 2, because Pantry deletes the
+image. `payment_page.open` gives the address of a page of Stripe to the browser of the person
+who pressed, and never to a chat (`humanOnly: secret`): the person pays on that page (BIL-01).
 
 A run of a test of the agents is level 2 (BRN-01): it uses tokens of the mailbox's
 budget, and a cancel gives none back. A decision on a related Case is level 2 too: it

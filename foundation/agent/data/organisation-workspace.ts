@@ -21,6 +21,7 @@ import {
   readEstablishedDefaultWorkspaceReceipt,
   type WorkspaceRevisionStoreError,
 } from "../workspace-revision-store";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 type OrganisationWorkspaceRow = {
@@ -118,6 +119,22 @@ export async function ensureOrganisationDefaultWorkspace(input: {
   if (!(await input.scope.isActive()))
     return { ok: false, error: { code: "organisation_placement_conflict" } };
   return receipt;
+}
+
+export async function listOrganisationWorkspaces(
+  db: OrganisationQuerySource,
+  organisationId: OrganisationId,
+): Promise<readonly Readonly<{ id: string; name: string; logo: boolean }>[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT workspace_id AS id, name, logo_sha256 IS NOT NULL AS logo
+         FROM organisation_workspace
+        WHERE organisation_id = ? AND status = 'active'
+        ORDER BY created_at, workspace_id`,
+    )
+    .bind(organisationId)
+    .all<{ id: string; name: string; logo: number }>();
+  return results.map((row) => ({ ...row, logo: row.logo === 1 }));
 }
 
 export async function readOrganisationDefaultWorkspacePortalAddress(input: {

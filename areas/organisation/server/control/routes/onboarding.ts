@@ -1,5 +1,3 @@
-import { planStop } from "@kiji-kinetics/area-billing-contract/server/plan-stop";
-import { organisationBooksHoldPurge } from "@kiji-kinetics/area-books-contract/server/ledger-access";
 import {
   organisationPath,
   organisationPathPair,
@@ -8,10 +6,7 @@ import { lifecycleFenceOf } from "@kiji-kinetics/tenancy/data/organisation-lifec
 import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { createOwnedOrganisation } from "@kiji-kinetics/tenancy/organisation-access/creation";
-import {
-  readOrganisationCreationRequest,
-  readOrganisationName,
-} from "@kiji-kinetics/control-api";
+import { readOrganisationCreationRequest } from "@kiji-kinetics/control-api";
 import {
   acceptInvitation,
   issueInvitation,
@@ -20,14 +15,11 @@ import {
   type InvitationMutation,
 } from "@kiji-kinetics/tenancy/organisation-access/invitations";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { commerceSystemReadiness } from "@kiji-kinetics/area-commerce-contract/server/system-readiness";
 import {
   ensureCurrentReadiness,
   ensureCurrentReadinessFromSignals,
-  parseSetupSelection,
   recordOnboardingStageViewed,
-  selectSetupTemplates,
   setupCatalog,
 } from "../../data/onboarding";
 import {
@@ -41,31 +33,16 @@ import {
   parseOrganisationInvitationEmail,
   readActiveOrganisationMembership,
 } from "@kiji-kinetics/tenancy/data/control-plane";
-import type { StoredControlMutationReceipt } from "@kiji-kinetics/tenancy/data/control-mutation";
-import {
-  archiveOrganisation,
-  deleteArchivedOrganisation,
-  renameOrganisation,
-  restoreOrganisation,
-} from "@kiji-kinetics/tenancy/data/organisation-lifecycle";
 import {
   parseOrganisationId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
-import {
-  activationModelRouteError,
-  resolveOrganisationModelRoute,
-} from "@kiji-kinetics/agent/models/route";
-import { holdOrganisationPolicyDistribution } from "@kiji-kinetics/authority/policy-snapshot";
 import { providerServices } from "@kiji-kinetics/area-integrations-contract/server/provider-services";
 import {
   admitUserMutation,
   controlMutationIdentity,
-  mutationProjection,
   parseMutationBoundary,
-  projectionReplay,
-  projectionResponse,
   replayControlMutation,
   resolveMutationUser,
 } from "@kiji-kinetics/control/worker/admission/control-mutation";
@@ -86,16 +63,8 @@ import {
   controlHeaders,
   controlJson,
 } from "@kiji-kinetics/control/worker/http";
-import {
-  activationErrorStatus,
-  runtimeAdmissionStatus,
-} from "../onboarding-runtime";
-import {
-  assertNever,
-  hasExactKeys,
-  isPositiveInteger,
-  isRecord,
-} from "@kiji-kinetics/std";
+import { runtimeAdmissionStatus } from "../onboarding-runtime";
+import { assertNever, hasExactKeys } from "@kiji-kinetics/std";
 
 export type OnboardingControlRoute =
   | Readonly<{ kind: "organisations" }>
@@ -114,12 +83,8 @@ export type OnboardingControlRoute =
       invitationIdRaw: string;
     }>
   | Readonly<{ kind: "homeRegions" }>
-  | Readonly<{ kind: "setup"; organisationIdRaw: string }>
   | Readonly<{ kind: "stageViewed"; organisationIdRaw: string }>
-  | Readonly<{ kind: "readiness"; organisationIdRaw: string }>
-  | Readonly<{ kind: "activate"; organisationIdRaw: string }>
-  | Readonly<{ kind: "archive"; organisationIdRaw: string }>
-  | Readonly<{ kind: "restore"; organisationIdRaw: string }>;
+  | Readonly<{ kind: "readiness"; organisationIdRaw: string }>;
 
 export function matchOnboardingControlRoute(
   pathname: string,
@@ -157,18 +122,9 @@ export function matchOnboardingControlRoute(
   const stageViewed = organisationPath(pathname, "onboarding/stage-viewed");
   if (stageViewed !== null)
     return { kind: "stageViewed", organisationIdRaw: stageViewed };
-  const setup = organisationPath(pathname, "setup");
-  if (setup !== null) return { kind: "setup", organisationIdRaw: setup };
   const readiness = organisationPath(pathname, "readiness");
   if (readiness !== null)
     return { kind: "readiness", organisationIdRaw: readiness };
-  const activate = organisationPath(pathname, "activate");
-  if (activate !== null)
-    return { kind: "activate", organisationIdRaw: activate };
-  const archive = organisationPath(pathname, "archive");
-  if (archive !== null) return { kind: "archive", organisationIdRaw: archive };
-  const restore = organisationPath(pathname, "restore");
-  if (restore !== null) return { kind: "restore", organisationIdRaw: restore };
   const root = /^\/v1\/control\/organisations\/([^/]+)$/u.exec(pathname);
   return root?.[1] === undefined
     ? null
@@ -207,18 +163,10 @@ export function handleOnboardingControlRoute(
       );
     case "homeRegions":
       return handleHomeRegions(request, env);
-    case "setup":
-      return handleSetup(request, env, route.organisationIdRaw);
     case "stageViewed":
       return handleStageViewed(request, env, route.organisationIdRaw);
     case "readiness":
       return handleReadiness(request, env, route.organisationIdRaw);
-    case "activate":
-      return handleActivate(request, env, route.organisationIdRaw);
-    case "archive":
-      return handleArchive(request, env, route.organisationIdRaw);
-    case "restore":
-      return handleRestore(request, env, route.organisationIdRaw);
     default:
       return assertNever(route);
   }
@@ -288,10 +236,6 @@ async function handleOrganisation(
   env: Env,
   organisationIdRaw: string,
 ): Promise<Response> {
-  if (request.method === "PATCH")
-    return handleOrganisationRename(request, env, organisationIdRaw);
-  if (request.method === "DELETE")
-    return handleOrganisationDelete(request, env, organisationIdRaw);
   if (request.method !== "GET") return controlError("method_not_allowed", 405);
   const organisationId = parseOrganisationId(organisationIdRaw);
   if (!organisationId.ok) {
@@ -335,129 +279,6 @@ async function readReadinessSignals(
     commerceSystemReadiness(env, organisationId, now),
   ]);
   return { runtimeAdmission, commerceSystemReadiness: commerce };
-}
-
-async function handleOrganisationRename(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    organisationIdRaw,
-    "owner",
-    true,
-  );
-  if (!authorized.ok) return authorized.response;
-  const body = await readJsonRecord(request);
-  const name = body.ok ? readOrganisationName(body.value.name) : null;
-  if (!body.ok || name === null || Object.keys(body.value).length !== 1) {
-    return controlError("organisation_rename_request_invalid", 422);
-  }
-  const admitted = await admitUserMutation({
-    request,
-    env,
-    authorized,
-    body: body.value,
-    boundary: "configuration_versioned",
-    user: "before_replay",
-    route: `/v1/control/organisations/${authorized.organisationId}`,
-    operation: "organisation.rename",
-    replay: projectionReplay(authorized),
-  });
-  if (admitted instanceof Response) return admitted;
-  const { boundary, scope, user: identity } = admitted;
-  const now = Date.now();
-  const renamed = await renameOrganisation({
-    directory: env.DB,
-    execution: authorized.executionScope,
-    actorUserId: identity.userId,
-    name,
-    mutation: {
-      boundary,
-      scope,
-      identity: await controlMutationIdentity(request, identity, now),
-    },
-    now,
-  });
-  if (!renamed.ok) return controlError(renamed.error.code, 409);
-  return projectionResponse(
-    authorized,
-    "renamed organisation projection is missing",
-    {
-      receipt: {
-        receipt_id: renamed.value.receiptId,
-        organisation_id: renamed.value.organisationId,
-      },
-    },
-  );
-}
-
-async function handleOrganisationDelete(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    organisationIdRaw,
-    "owner",
-    true,
-  );
-  if (!authorized.ok) return authorized.response;
-  const body = await readJsonRecord(request);
-  if (!body.ok || Object.keys(body.value).length !== 0)
-    return controlError("organisation_delete_request_invalid", 422);
-  if (
-    await organisationBooksHoldPurge(
-      env,
-      authorized.executionScope.database,
-      authorized.organisationId,
-    )
-  )
-    return controlError("books_archive_required", 409);
-  const admitted = await admitUserMutation({
-    request,
-    env,
-    authorized,
-    body: body.value,
-    boundary: "configuration_versioned",
-    user: "before_replay",
-    route: `/v1/control/organisations/${authorized.organisationId}`,
-    operation: "organisation.delete",
-    replay: receiptReplay,
-  });
-  if (admitted instanceof Response) return admitted;
-  const { boundary, scope, user: identity } = admitted;
-  const now = Date.now();
-  const deleted = await deleteArchivedOrganisation({
-    directory: env.DB,
-    execution: authorized.executionScope,
-    actorUserId: identity.userId,
-    mutation: {
-      boundary,
-      scope,
-      identity: await controlMutationIdentity(request, identity, now),
-    },
-    now,
-  });
-  if (!deleted.ok) return controlError(deleted.error.code, 409);
-  return controlJson({
-    kind: "success",
-    receipt: {
-      receipt_id: deleted.value.receiptId,
-      organisation_id: deleted.value.organisationId,
-    },
-  });
-}
-
-function receiptReplay(receipt: StoredControlMutationReceipt): Response {
-  return controlJson(
-    { kind: "success", receipt: receipt.responseBody },
-    receipt.responseStatus,
-  );
 }
 
 async function handleMembers(
@@ -747,73 +568,6 @@ async function handleHomeRegions(
     : controlError(homeRegions.error.code, 503);
 }
 
-async function handleSetup(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  if (request.method !== "PUT") {
-    return controlError("method_not_allowed", 405);
-  }
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    organisationIdRaw,
-    "admin",
-    true,
-  );
-  if (!authorized.ok) {
-    return authorized.response;
-  }
-  const body = await readJsonRecord(request);
-  if (!body.ok) {
-    return controlError("invalid_setup_selection", 422);
-  }
-  const selection = parseSetupSelection(body.value);
-  if (!selection.ok) {
-    return controlError(selection.error.code, 422);
-  }
-  const admitted = await admitUserMutation({
-    request,
-    env,
-    authorized,
-    body: body.value,
-    boundary: "configuration_versioned",
-    user: "before_replay",
-    route: `/v1/control/organisations/${authorized.organisationId}/setup`,
-    operation: "setup.save",
-    replay: projectionReplay(authorized),
-  });
-  if (admitted instanceof Response) return admitted;
-  const { boundary, scope, user: identity } = admitted;
-  const now = Date.now();
-  const execution = await OrganisationExecutionScope.resolve(
-    env,
-    authorized.organisationId,
-  );
-  if (!execution.ok) return controlError(execution.error.code, 409);
-  const saved = await selectSetupTemplates({
-    scope: execution.value,
-    selectedByUserId: identity.userId,
-    selection: selection.value,
-    mutation: {
-      boundary,
-      scope,
-      identity: await controlMutationIdentity(request, identity, now),
-    },
-    now,
-  });
-  if (!saved.ok) {
-    return controlError(saved.error.code, 409);
-  }
-  return projectionResponse(authorized, "saved setup projection is missing", {
-    receipt: {
-      receipt_id: saved.value.receiptId,
-      organisation_id: authorized.organisationId,
-    },
-  });
-}
-
 async function handleReadiness(
   request: Request,
   env: Env,
@@ -900,166 +654,6 @@ async function handleStageViewed(
     : controlError(recorded.error.code, 404);
 }
 
-async function handleActivate(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  if (request.method !== "POST") {
-    return controlError("method_not_allowed", 405);
-  }
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    organisationIdRaw,
-    "admin",
-    true,
-  );
-  if (!authorized.ok) {
-    return authorized.response;
-  }
-  const body = await readJsonRecord(request);
-  if (
-    !body.ok ||
-    !isPositiveInteger(body.value.readinessVersion) ||
-    typeof body.value.readinessHash !== "string" ||
-    body.value.readinessHash.length === 0
-  ) {
-    return controlError("activation_request_invalid", 422);
-  }
-  const admitted = await admitUserMutation({
-    request,
-    env,
-    authorized,
-    body: body.value,
-    boundary: "configuration_versioned",
-    user: "before_replay",
-    route: `/v1/control/organisations/${authorized.organisationId}/activate`,
-    operation: "organisation.activation.start",
-    replay: (receipt) => activationMutationReplayResponse(authorized, receipt),
-  });
-  if (admitted instanceof Response) return admitted;
-  const now = Date.now();
-  const modelRoute = await resolveOrganisationModelRoute({
-    env,
-    organisationId: authorized.organisationId,
-    now,
-  });
-  if (!modelRoute.ok) {
-    return controlError(activationModelRouteError(modelRoute.error.code), 409);
-  }
-  await ensureCurrentReadiness({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-    fence: lifecycleFenceOf(authorized.executionScope),
-    now,
-    runtimeAdmission: "available",
-    commerceSystemReadiness: await commerceSystemReadiness(
-      env,
-      authorized.organisationId,
-      now,
-    ),
-  });
-  const mutationIdentity = await controlMutationIdentity(
-    request,
-    admitted.user,
-    now,
-  );
-  const organisation = await requireActiveOrganisationActor({
-    env,
-    organisationId: authorized.organisationId,
-    now,
-  });
-  const activated = await organisation.activateOnboarding({
-    organisationId: authorized.organisationId,
-    readinessVersion: body.value.readinessVersion,
-    readinessHash: body.value.readinessHash,
-    mutation: {
-      boundary: admitted.boundary,
-      scope: admitted.scope,
-      identity: mutationIdentity,
-    },
-    now,
-  });
-  if (!activated.ok) {
-    if ("supportReference" in activated.error) {
-      const projection = await mutationProjection(
-        authorized,
-        "failed activation projection is missing",
-      );
-      return controlJson(
-        {
-          kind: "retryable_failure",
-          reason_code: activated.error.code,
-          correlation_id: activated.error.correlationId,
-          support_reference: activated.error.supportReference,
-          projection,
-        },
-        503,
-      );
-    }
-    if (activated.error.code === "activation_readiness_stale") {
-      return controlJson(
-        {
-          ok: false,
-          error: activated.error.code,
-          detail: activated.error.detail,
-        },
-        activationErrorStatus(activated.error.code),
-      );
-    }
-    return controlError(
-      activated.error.code,
-      activationErrorStatus(activated.error.code),
-    );
-  }
-  return projectionResponse(
-    authorized,
-    "activated organisation projection is missing",
-    {
-      receipt: {
-        receipt_id: mutationIdentity.receiptId,
-        organisation_id: authorized.organisationId,
-        activation_receipt_id: activated.value.activationReceiptId,
-        first_task: activated.value.firstTask,
-      },
-    },
-  );
-}
-
-async function activationMutationReplayResponse(
-  authorized: AuthorizedOrganisationRequest,
-  receipt: StoredControlMutationReceipt,
-): Promise<Response> {
-  if (receipt.responseStatus < 400) {
-    return projectionReplay(authorized)(receipt);
-  }
-  if (
-    !isRecord(receipt.responseBody) ||
-    receipt.responseBody.organisation_id !== authorized.organisationId ||
-    receipt.responseBody.kind !== "retryable_failure" ||
-    typeof receipt.responseBody.reason_code !== "string" ||
-    typeof receipt.responseBody.correlation_id !== "string" ||
-    typeof receipt.responseBody.support_reference !== "string"
-  ) {
-    throw new Error("activation failure mutation receipt is invalid");
-  }
-  const projection = await mutationProjection(
-    authorized,
-    "activation failure replay projection is missing",
-  );
-  return controlJson(
-    {
-      kind: receipt.responseBody.kind,
-      reason_code: receipt.responseBody.reason_code,
-      correlation_id: receipt.responseBody.correlation_id,
-      support_reference: receipt.responseBody.support_reference,
-      projection,
-    },
-    receipt.responseStatus,
-  );
-}
-
 function onboardingProjectionResponse(
   request: Request,
   projection: OnboardingProjection,
@@ -1073,142 +667,4 @@ function onboardingProjectionResponse(
   }
   headers.set("content-type", "application/json; charset=utf-8");
   return new Response(JSON.stringify(projection), { status: 200, headers });
-}
-
-async function handleArchive(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  if (request.method !== "POST") {
-    return controlError("method_not_allowed", 405);
-  }
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    organisationIdRaw,
-    "admin",
-    true,
-  );
-  if (!authorized.ok) {
-    return authorized.response;
-  }
-  const body = await readJsonRecord(request);
-  if (!body.ok || Object.keys(body.value).length !== 0) {
-    return controlError("archive_request_invalid", 422);
-  }
-  const admitted = await admitUserMutation({
-    request,
-    env,
-    authorized,
-    body: body.value,
-    boundary: "configuration_versioned",
-    user: "before_replay",
-    route: `/v1/control/organisations/${authorized.organisationId}/archive`,
-    operation: "organisation.archive",
-    replay: projectionReplay(authorized),
-  });
-  if (admitted instanceof Response) return admitted;
-  const { boundary, scope, user: identity } = admitted;
-  const now = Date.now();
-  if (
-    !(await planStop.use().stopPlan({
-      env,
-      scope: authorized.executionScope,
-      now,
-    }))
-  )
-    return controlError("billing_provider_unavailable", 503);
-  const archived = await archiveOrganisation({
-    identityDatabase: env.DB,
-    execution: authorized.executionScope,
-    actorUserId: identity.userId,
-    mutation: {
-      boundary,
-      scope,
-      identity: await controlMutationIdentity(request, identity, now),
-    },
-    authority: { kind: "organisation_owner" },
-    reasonCode: "merchant_archived",
-    now,
-  });
-  if (!archived.ok) {
-    return controlError(archived.error.code, 409);
-  }
-  await holdOrganisationPolicyDistribution({
-    kv: env.POLICY_KV,
-    organisationId: authorized.organisationId,
-  });
-  return projectionResponse(
-    authorized,
-    "archived organisation projection is missing",
-    {
-      receipt: {
-        receipt_id: archived.value.receiptId,
-        organisation_id: archived.value.organisationId,
-      },
-    },
-  );
-}
-
-async function handleRestore(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  if (request.method !== "POST") {
-    return controlError("method_not_allowed", 405);
-  }
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    organisationIdRaw,
-    "admin",
-    true,
-  );
-  if (!authorized.ok) {
-    return authorized.response;
-  }
-  const body = await readJsonRecord(request);
-  if (!body.ok || Object.keys(body.value).length !== 0) {
-    return controlError("restore_request_invalid", 422);
-  }
-  const admitted = await admitUserMutation({
-    request,
-    env,
-    authorized,
-    body: body.value,
-    boundary: "configuration_versioned",
-    user: "before_replay",
-    route: `/v1/control/organisations/${authorized.organisationId}/restore`,
-    operation: "organisation.restore",
-    replay: projectionReplay(authorized),
-  });
-  if (admitted instanceof Response) return admitted;
-  const { boundary, scope, user: identity } = admitted;
-  const now = Date.now();
-  const restored = await restoreOrganisation({
-    directory: env.DB,
-    execution: authorized.executionScope,
-    actorUserId: identity.userId,
-    mutation: {
-      boundary,
-      scope,
-      identity: await controlMutationIdentity(request, identity, now),
-    },
-    now,
-  });
-  if (!restored.ok) {
-    return controlError(restored.error.code, 409);
-  }
-  return projectionResponse(
-    authorized,
-    "restored organisation projection is missing",
-    {
-      receipt: {
-        receipt_id: restored.value.receiptId,
-        organisation_id: restored.value.organisationId,
-      },
-    },
-  );
 }

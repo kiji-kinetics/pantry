@@ -7,7 +7,6 @@ import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capabili
 import { isRecord } from "@kiji-kinetics/std";
 
 import { createGrant, enableCapability } from "./access-route-support";
-import { controlFetch } from "./chat-journey-support";
 import { PUBLIC_ORIGIN } from "./hibernatable-socket-support";
 import { balance, CountingModel } from "./kiji-ai-balance-support";
 import {
@@ -17,7 +16,7 @@ import {
   type Member,
 } from "./memory-support";
 import { network } from "./network";
-import { lifecycleCommand } from "./organisation-fixture";
+import { operateSignedIn } from "./passkey-support";
 import {
   billing,
   installFakeStripe,
@@ -90,7 +89,10 @@ it(
       currency: "usd",
       unit_amount: 9_900,
     });
-    expect((await buy(owner, plan("growth", "USD"))).status).toBe(503);
+    expect(await buy(owner, plan("growth", "USD"))).toMatchObject({
+      status: 409,
+      error: "billing_provider_unavailable",
+    });
     stripe.prices.set("pantry_plan_growth_usd", {
       id: "price_growthusd",
       currency: "usd",
@@ -316,18 +318,22 @@ it(
 
     stripe.down = true;
     expect(
-      (await lifecycleCommand(organisationId, owner.session, "archive")).status,
-    ).toBe(503);
+      await operateSignedIn(organisationId, owner, "organisation.archive", {}),
+    ).toMatchObject({
+      status: 409,
+      body: { error: "billing_provider_unavailable" },
+    });
     expect((await billing(organisationId, owner.session)).plan.id).toBe(
       "starter",
     );
     stripe.down = false;
-    const archived = await lifecycleCommand(
+    const archived = await operateSignedIn(
       organisationId,
-      owner.session,
-      "archive",
+      owner,
+      "organisation.archive",
+      {},
     );
-    expect(archived.status, await archived.clone().text()).toBe(200);
+    expect(archived.status, JSON.stringify(archived.body)).toBe(200);
     expect(stripe.calls.at(-1)).toMatchObject({
       method: "DELETE",
       path: "/v1/subscriptions/sub_starter",
@@ -354,9 +360,13 @@ it(
       path: "/v1/subscriptions/sub_late",
     });
 
-    expect(
-      (await lifecycleCommand(organisationId, owner.session, "restore")).status,
-    ).toBe(200);
+    const restored = await operateSignedIn(
+      organisationId,
+      owner,
+      "organisation.restore",
+      {},
+    );
+    expect(restored.status, JSON.stringify(restored.body)).toBe(200);
     expect(await billing(organisationId, owner.session)).toMatchObject({
       plan: { id: "beta" },
       sales: { subscription: { paymentState: "canceled" } },
@@ -400,17 +410,18 @@ async function buy(
   person: Member,
   purchase: BillingPurchase,
 ): Promise<Readonly<{ status: number; url?: unknown; error?: unknown }>> {
-  const response = await controlFetch(
+  const { status, body } = await operateSignedIn(
     person.organisationId,
-    person.session,
-    "billing/purchase",
-    { returnPath: RETURN_PATH, purchase },
+    person,
+    "payment_page.open",
+    { page: purchase, returnPath: RETURN_PATH },
   );
-  const body: unknown = await response.json();
   if (!isRecord(body)) throw new Error("Invalid purchase answer");
   return {
-    status: response.status,
-    ...(response.ok ? { url: body.url } : { error: body.error }),
+    status,
+    ...(isRecord(body.outcome)
+      ? { url: body.outcome.url }
+      : { error: body.error }),
   };
 }
 

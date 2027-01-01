@@ -1,8 +1,8 @@
 import { isRecord } from "@kiji-kinetics/std";
 import {
   parseBillingView,
-  type BillingPurchase,
   type BillingView,
+  type PaymentPage,
 } from "@kiji-kinetics/control-api/portal/billing";
 import {
   parseAiBalanceView,
@@ -12,10 +12,8 @@ import {
   parseAiUseView,
   type AiUseView,
 } from "@kiji-kinetics/control-api/portal/ai-use";
-import {
-  controlMutation,
-  controlRead,
-} from "@kiji-kinetics/control/portal/control-client";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import { readOnPage } from "@kiji-kinetics/control/portal/page-read";
 
 export class BillingUnavailableError extends Error {
@@ -36,23 +34,19 @@ export async function readBilling(
   return parseBillingView(raw.value);
 }
 
-export type StripePage = "checkout" | "portal" | BillingPurchase;
-
 export async function openBillingPayment(
   organisationId: string,
-  page: StripePage,
+  page: PaymentPage,
   returnPath: string,
 ): Promise<string> {
-  const raw = await controlMutation(
-    `${billingPath(organisationId)}/${typeof page === "string" ? page : "purchase"}`,
-    "POST",
-    typeof page === "string" ? { returnPath } : { returnPath, purchase: page },
-    undefined,
-    { kind: "prepared", idempotencyKey: `portal-${crypto.randomUUID()}` },
+  const { url } = await requestOperation(
+    organisationId,
+    "payment_page.open",
+    { page, returnPath },
+    crypto.randomUUID(),
   );
-  if (!isRecord(raw) || raw.ok !== true || typeof raw.url !== "string")
-    throw new BillingUnavailableError();
-  return raw.url;
+  if (typeof url !== "string") throw new BillingUnavailableError();
+  return url;
 }
 
 export function readAiUse(

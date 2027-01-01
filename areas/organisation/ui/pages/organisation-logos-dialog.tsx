@@ -7,6 +7,8 @@ import { AgentModal } from "./agent-modal";
 import type { LogoActions } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
+import { operationRefusalWords } from "@kiji-kinetics/control/portal/operation-client";
 
 const MESSAGES = defineMessages({
   en: {
@@ -213,7 +215,11 @@ function LogoRow(props: {
 
 function logoErrorMessage(messages: LogoMessages, error: unknown): string {
   const status = error instanceof ControlApiError ? error.status : null;
-  if (status === 403 || status === 404) return messages.ownerOnly;
+  if (
+    operationRefusalWords(error) === null &&
+    (status === 403 || status === 404)
+  )
+    return messages.ownerOnly;
   if (status === 422) return messages.wrongImage;
-  return messages.saveFailed;
+  return operationFailure(error, messages.saveFailed);
 }
