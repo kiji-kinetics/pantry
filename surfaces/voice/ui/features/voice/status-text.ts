@@ -34,6 +34,8 @@ export function blockedReason(
       return messages.otherTab;
     case "microphone":
       return messages.allowMicrophone;
+    case "microphone_silent":
+      return messages.silentMicrophone;
     case "voice_disabled":
       return messages.offForWorkspace;
     case "failed":

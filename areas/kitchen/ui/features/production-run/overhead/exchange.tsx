@@ -74,13 +74,18 @@ const MESSAGES = defineMessages({
     samples: "samples",
     spread: "spread",
     heatMap: "Heat map",
-    heatLabel: "Baked tray · front to rear",
+    heatLabel: "Front to rear · °C",
+    deck: "Deck",
+    rim: "Rim",
+    profile: "Side view · 150× vertical",
+    freeBow: "Heat alone",
+    freeHint: "Bend from uneven cooling if nothing holds the tray flat",
     opening: "Missed grip · Opening jaws",
     aligning: "Aligning with tab",
     regripping: "Closing jaws again",
     recovered: "Grip confirmed on retry",
     unsupportedRetry: "Cannot retry without open jaws and stable rail support.",
-    hotDimensions: "Baked tray at 180 °C · 401.57 × 301.18 mm",
+    hotDimensions: "Baked tray · starts at 180 °C",
     correction: "Wrist correction",
     peak: "Peak support",
     peakHint: "Highest force on the oven rails and rack, sampled at 4 kHz",
@@ -185,14 +190,19 @@ const MESSAGES = defineMessages({
     samples: "回の観測",
     spread: "ばらつき",
     heatMap: "温度分布",
-    heatLabel: "焼成後の天板・手前から奥",
+    heatLabel: "手前から奥・°C",
+    deck: "底面",
+    rim: "縁",
+    profile: "側面・高さ方向150倍",
+    freeBow: "熱による反り",
+    freeHint: "天板を拘束せずに冷却したときの反り",
     opening: "把持失敗・グリッパーを開いています",
     aligning: "タブに位置合わせ中",
     regripping: "グリッパーを再び閉じています",
     recovered: "再把持を確認",
     unsupportedRetry:
       "グリッパーの開きとレールの支持が確保できず、再把持を中止しました。",
-    hotDimensions: "焼成後の天板 180 °C · 401.57 × 301.18 mm",
+    hotDimensions: "焼成後の天板・初期温度 180 °C",
     correction: "手首位置の補正",
     peak: "最大支持力",
     peakHint: "4 kHzで計算した炉内レールとラックの最大支持力",
@@ -398,6 +408,96 @@ function supportForce(arm: Frame[Arm]) {
   return left + right;
 }
 
+type Bend = Frame["unloader"]["bend"];
+
+function bowMm([front, rear]: Bend) {
+  return (95 / 2) * (Math.sin(front) - Math.sin(rear));
+}
+
+function profilePoints([front, rear]: Bend) {
+  const scale = 95 * (210 / 300) * 150;
+  return `0,${32 + scale * Math.sin(front)} 66.5,32 143.5,32 210,${32 - scale * Math.sin(rear)}`;
+}
+
+function TrayProfile({
+  text,
+  thermal,
+  bend,
+  scene,
+}: {
+  text: Text;
+  thermal: NonNullable<Frame["thermal"]>;
+  bend: Bend;
+  scene: OverheadScene;
+}) {
+  const cells = [];
+  for (const i of [0, 1, 2] as const) {
+    const deck = thermal.deckC[i];
+    const rim = thermal.rimC[i];
+    cells.push(
+      <div key={i}>
+        <span>
+          <i style={{ backgroundColor: scene.heatColor(deck) }} />
+          {deck.toFixed(1)}
+        </span>
+        <span>
+          <i style={{ backgroundColor: scene.heatColor(rim) }} />
+          {rim.toFixed(1)}
+        </span>
+      </div>,
+    );
+  }
+  return (
+    <div className="overhead-temperature">
+      <div className="overhead-zones">
+        <div>
+          <strong>{text.deck}</strong>
+          <strong>{text.rim}</strong>
+        </div>
+        {cells}
+      </div>
+      <div className="overhead-profile">
+        <div>
+          <strong>{text.profile}</strong>
+          <span>
+            {text.rack} {thermal.rackC.toFixed(1)} °C
+          </span>
+        </div>
+        <svg viewBox="0 0 210 64" aria-hidden="true">
+          <path d="M0 32H210 M66.5 6V58 M143.5 6V58" stroke="#d8e1df" />
+          <polyline
+            points={profilePoints(bend)}
+            fill="none"
+            stroke="#156b61"
+            strokeWidth="3"
+          />
+          <polyline
+            points={profilePoints(thermal.freeBend)}
+            fill="none"
+            stroke="#bf591a"
+            strokeWidth="2"
+            strokeDasharray="4 3"
+          />
+        </svg>
+        <div>
+          <span title={text.bowHint}>
+            {text.bow}{" "}
+            <b>
+              {Math.abs(bowMm(bend)).toFixed(3)} {text.millimetres}
+            </b>
+          </span>
+          <span title={text.freeHint}>
+            {text.freeBow}{" "}
+            <b>
+              {Math.abs(bowMm(thermal.freeBend)).toFixed(3)} {text.millimetres}
+            </b>
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ArmReadings({
   frame,
   side,
@@ -413,8 +513,7 @@ function ArmReadings({
   const [left, right] = arm.compression;
   const gap = 76 - 1000 * (arm.jaws[0] + arm.jaws[1] - left - right);
   const flex = (-1000 * (arm.shear[0] + arm.shear[1])) / 2;
-  const [front, rear] = arm.bend;
-  const bow = (95 / 2) * Math.abs(Math.sin(front) - Math.sin(rear));
+  const bow = Math.abs(bowMm(arm.bend));
   const source = side === "loader" ? text.prep : text.shelf;
   const destination = side === "loader" ? text.shelf : text.rack;
   return (
@@ -690,12 +789,6 @@ class Viewer extends React.Component<Props, State> {
     this.setState({ heatMap });
   };
 
-  private zoneLabel = (zone: OverheadScene["heatZones"][number]) => (
-    <span key={zone.celsius}>
-      <i style={{ backgroundColor: zone.color }} />
-      {zone.celsius} °C
-    </span>
-  );
   private seek = (event: React.ChangeEvent<HTMLInputElement>) => {
     this.pause();
     this.display(event.currentTarget.valueAsNumber);
@@ -788,7 +881,7 @@ class Viewer extends React.Component<Props, State> {
             onPointerDownCapture={this.freeCamera}
             onWheelCapture={this.freeCamera}
           />
-          {scenario === "uneven-heat" && frame && (
+          {frame?.thermal && (
             <div className="overhead-heat">
               <button
                 type="button"
@@ -798,10 +891,15 @@ class Viewer extends React.Component<Props, State> {
                 {text.heatMap}
               </button>
               {this.state.heatMap && this.scene && (
-                <div className="overhead-zones">
+                <>
                   <strong>{text.heatLabel}</strong>
-                  {this.scene.heatZones.map(this.zoneLabel)}
-                </div>
+                  <TrayProfile
+                    text={text}
+                    thermal={frame.thermal}
+                    bend={frame.unloader.bend}
+                    scene={this.scene}
+                  />
+                </>
               )}
             </div>
           )}

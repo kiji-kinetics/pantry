@@ -133,7 +133,22 @@ def verify():
             for frame in run["frames"]:
                 if frame["recovery"]["kind"] in ("opening", "aligning"):
                     assert frame["unloader"]["sourceForceN"] > 18
-        oven_runs[payload] = {"report": unloader, "recovery": recovery}
+        thermal = run["frames"][-1]["thermal"]
+        if payload == "retry-pickup":
+            assert thermal is None
+        else:
+            carrying = run["frames"][20 * run["hz"]]["thermal"]
+            assert thermal["rackC"] > carrying["rackC"]
+            assert max(thermal["deckC"]) < max(carrying["deckC"])
+            front, rear = carrying["freeBend"]
+            assert front < rear
+            front, rear = thermal["freeBend"]
+            assert front > rear
+        oven_runs[payload] = {
+            "report": unloader,
+            "recovery": recovery,
+            "thermal": thermal,
+        }
     output = OUTPUT.with_name("overhead-journey.json")
     output.parent.mkdir(exist_ok=True, parents=True)
     output.write_text(

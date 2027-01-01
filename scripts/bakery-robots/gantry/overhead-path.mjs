@@ -1,5 +1,6 @@
 import {
   cell,
+  cooling,
   duration,
   exchange,
   hotTray,
@@ -52,6 +53,7 @@ console.log(
     rack_gain: depthGain(22),
     hot: hotTray,
     uneven: unevenTray,
+    cooling,
     loader,
     unloader,
     rail: cell.rail,

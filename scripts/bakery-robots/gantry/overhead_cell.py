@@ -476,10 +476,11 @@ def export():
             "targets",
             "depth_gain",
             "rack_gain",
+            "hot",
+            "uneven",
+            "cooling",
         )
     }
-    setup["hot_offset"] = path["hot"]["offset"]
-    setup["uneven_offset"] = path["uneven"]["offset"]
     setup["velocity"] = VELOCITY.tolist()
     setup["empty_tin"] = empty_tin()
     files[1].write_text(json.dumps(setup, separators=(",", ":"), allow_nan=False))

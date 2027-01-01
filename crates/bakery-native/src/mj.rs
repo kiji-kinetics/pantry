@@ -147,6 +147,7 @@ macro_rules! model_arrays {
 
 model_arrays! {
     qpos0: f64 = |m| size(m.nq);
+    qpos_spring, qpos_spring_mut: f64 = |m| size(m.nq);
     body_jntnum: i32 = |m| size(m.nbody);
     body_jntadr: i32 = |m| size(m.nbody);
     body_mocapid: i32 = |m| size(m.nbody);

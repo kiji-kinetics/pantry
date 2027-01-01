@@ -25,6 +25,7 @@ import {
   connectVoiceMicrophone,
   newVoiceAudio,
   newVoiceWorker,
+  microphoneIsAllowed,
   openVoiceMicrophone,
   playVoiceTone,
   startVoiceWorker,
@@ -54,6 +55,7 @@ import type { VoiceWorkerEvent } from "./worker-protocol";
 const LOCK_NAME = "pantry-voice-control";
 const DEVICE_KEY = "pantry.voice.device";
 const MICROPHONE_KEY = "pantry.voice.microphone";
+const MICROPHONE_WAIT_MS = 8000;
 const RESUME_WAIT_MS = 1000;
 const SPEAKER_RESUME_WAIT_MS = 300;
 const HOLD_MINIMUM_MS = 180;
@@ -69,7 +71,10 @@ export type VoiceStatus =
     }>
   | Readonly<{ kind: "transcribing"; path: ChatTranscriptionPath }>
   | Readonly<{ kind: "needs_tap" }>
-  | Readonly<{ kind: "blocked"; reason: "other_tab" | "microphone" | "failed" }>
+  | Readonly<{
+      kind: "blocked";
+      reason: "other_tab" | "microphone" | "microphone_silent" | "failed";
+    }>
   | Readonly<{
       kind: "blocked";
       reason: "voice_disabled";
@@ -489,6 +494,9 @@ export class VoiceSession {
       return;
     }
     let stream: MediaStream;
+    const silent = setTimeout(() => {
+      void this.giveUpMicrophone(attempt);
+    }, MICROPHONE_WAIT_MS);
     try {
       stream = await openVoiceMicrophone(chosenMicrophone());
     } catch {
@@ -496,6 +504,8 @@ export class VoiceSession {
       this.shutDown();
       this.set({ kind: "blocked", reason: "microphone" });
       return;
+    } finally {
+      clearTimeout(silent);
     }
     if (!attempt.open(stopVoiceMicrophone.bind(null, stream))) return;
     this.stream = stream;
@@ -506,6 +516,13 @@ export class VoiceSession {
       this.shutDown();
       this.set({ kind: "blocked", reason: "failed" });
     }
+  }
+
+  private async giveUpMicrophone(attempt: StartAttempt): Promise<void> {
+    const allowed = await microphoneIsAllowed();
+    if (!allowed || attempt.cancelled || this.stream !== null) return;
+    this.shutDown();
+    this.set({ kind: "blocked", reason: "microphone_silent" });
   }
 
   private async connect(

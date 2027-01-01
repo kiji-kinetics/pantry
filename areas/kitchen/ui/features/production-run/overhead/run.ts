@@ -58,7 +58,15 @@ const recovery = Type.Union([
     { additionalProperties: false },
   ),
 ]);
+const temperatures = Type.Tuple([number, number, number]);
+const thermal = Type.Object({
+  deckC: temperatures,
+  rimC: temperatures,
+  rackC: number,
+  freeBend: pair,
+});
 const frame = Type.Object({
+  thermal: Type.Union([Type.Null(), thermal]),
   recovery,
   oven: Type.Tuple([number, number, number]),
   loader: arm,

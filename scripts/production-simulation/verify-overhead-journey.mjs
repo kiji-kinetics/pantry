@@ -146,7 +146,49 @@ function checkRetry(run) {
   return secured.recovery.shiftMm;
 }
 
+function bowMm([front, rear]) {
+  return 47.5 * (Math.sin(front) - Math.sin(rear));
+}
+
+function checkCooling(run) {
+  const { frames, hz } = run;
+  const oven = frames[14 * hz].thermal;
+  const carry = frames[20 * hz].thermal;
+  const seated = frames[25 * hz];
+  const end = frames.at(-1);
+  assert.deepEqual(oven.deckC, oven.rimC);
+  assert.deepEqual(oven.freeBend, [0, 0]);
+  assert.equal(carry.rackC, oven.rackC);
+  assert.ok(
+    carry.rimC[0] < carry.deckC[0],
+    "Front rim did not cool in transit",
+  );
+  assert.ok(bowMm(carry.freeBend) < 0, "No upwards curl while carrying");
+  const warming = frames.findIndex((frame) => frame.thermal.rackC > oven.rackC);
+  const contact = frames.findIndex((frame) => supportForce(frame.unloader) > 0);
+  assert.ok(contact > 20 * hz && Math.abs(warming - contact) <= 1);
+  assert.ok(end.thermal.rackC > seated.thermal.rackC + 1);
+  for (const [i, temperature] of end.thermal.deckC.entries()) {
+    assert.ok(
+      temperature > end.thermal.rackC && temperature < seated.thermal.deckC[i],
+    );
+  }
+  const free = bowMm(end.thermal.freeBend);
+  const supported = bowMm(end.unloader.bend);
+  assert.ok(
+    free > 0 && supported > 0 && supported < free,
+    "Rack did not restrain the cooling sheet",
+  );
+  return {
+    deckC: end.thermal.deckC,
+    rackC: end.thermal.rackC,
+    free,
+    supported,
+  };
+}
+
 async function checkOvenPickups(host, name, steps, standard) {
+  assert.equal(standard.frames.at(-1).thermal, null);
   const retry = await run(host, "retry-pickup", steps);
   assert.equal(retry.kind, "completed", retry.reason);
   const correction = checkRetry(retry);
@@ -154,6 +196,7 @@ async function checkOvenPickups(host, name, steps, standard) {
   const hot = await run(host, "hot-tray", steps);
   assert.equal(hot.kind, "completed", hot.reason);
   assert.equal(hot.frames.at(-1).recovery.kind, "none");
+  checkCooling(hot);
   assert.ok(hot.report.unloader.placementErrorMm < 0.5);
   const coldGrip = standard.frames[18 * standard.hz].unloader;
   const hotGrip = hot.frames[18 * hot.hz].unloader;
@@ -175,6 +218,8 @@ async function checkOvenPickups(host, name, steps, standard) {
   const uneven = await run(host, "uneven-heat", steps);
   assert.equal(uneven.kind, "completed", uneven.reason);
   checkRetry(uneven);
+  const cooling = checkCooling(uneven);
+  checkTransfer(uneven, "unloader", 2.255, 15.2, 23.36);
   const coolerGrip = uneven.frames[18 * uneven.hz].unloader;
   const frontExpansion = gapMm(coolerGrip) - gapMm(coldGrip);
   assert.ok(frontExpansion > 0.08 && frontExpansion < expansion - 0.03);
@@ -184,6 +229,7 @@ async function checkOvenPickups(host, name, steps, standard) {
   writeFileSync(join(output, name + "-uneven.json"), JSON.stringify(uneven));
   return {
     uneven: uneven.report,
+    cooling,
     frontExpansion,
     hot: hot.report,
     retry: retry.report,
@@ -408,6 +454,8 @@ const browser = await check(
 );
 assert.equal(native.modelHash, browser.modelHash);
 assert.deepEqual(native.stops, browser.stops);
+for (const [i, temperature] of native.oven.cooling.deckC.entries())
+  assert.ok(Math.abs(temperature - browser.oven.cooling.deckC[i]) < 0.5);
 function compareReports(run, localReport, webReport) {
   for (const arm of ["loader", "unloader"]) {
     const local = localReport[arm];

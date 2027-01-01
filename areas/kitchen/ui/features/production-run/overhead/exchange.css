@@ -89,7 +89,8 @@
   position: absolute;
   top: 10px;
   left: 10px;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto;
   align-items: center;
   gap: 6px;
   padding: 3px;
@@ -99,16 +100,24 @@
   box-shadow: 0 2px 10px #10242124;
   font-size: 12px;
 }
-.overhead-zones {
-  display: grid;
-  grid-template-columns: repeat(3, auto);
-  column-gap: 9px;
-  padding-right: 5px;
+.overhead-temperature {
+  grid-column: 1 / -1;
+  width: 234px;
+  padding: 0 9px 7px;
   font-size: 11px;
 }
-.overhead-zones strong {
-  grid-column: 1 / -1;
-  font-weight: 600;
+.overhead-heat > strong {
+  padding-right: 6px;
+}
+.overhead-zones,
+.overhead-profile > div {
+  display: flex;
+  justify-content: space-between;
+  line-height: 1.65;
+}
+.overhead-zones > div {
+  display: grid;
+  justify-items: start;
 }
 .overhead-zones i {
   display: inline-block;
@@ -116,6 +125,23 @@
   height: 8px;
   margin-right: 3px;
   border-radius: 50%;
+}
+.overhead-profile {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #d8e1df;
+}
+.overhead-profile svg {
+  display: block;
+  width: 100%;
+}
+.overhead-profile b {
+  display: block;
+  font-size: 13px;
+  color: #156b61;
+}
+.overhead-profile span:last-child b {
+  color: #a44b13;
 }
 .overhead-playback {
   margin: 10px 0 8px;
@@ -356,5 +382,62 @@
   .overhead-view[open] {
     overflow-y: auto;
     grid-template-rows: auto minmax(160px, 1fr) auto;
+  }
+}
+@media (max-width: 720px), (max-height: 740px) {
+  .overhead-view[open]:has(.overhead-temperature) {
+    grid-template-rows: auto minmax(160px, 1fr) auto auto;
+    overflow-y: auto;
+  }
+  .overhead-stage:has(.overhead-temperature),
+  .overhead-temperature {
+    display: contents;
+  }
+  .overhead-view:has(.overhead-temperature) nav {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+  .overhead-canvas {
+    overflow: hidden;
+  }
+  .overhead-heat:has(.overhead-temperature) {
+    position: static;
+    grid-template-columns: auto 1fr minmax(132px, 43%);
+    gap: 2px 6px;
+    padding: 5px 8px;
+    border-radius: 0;
+    box-shadow: none;
+    background: #f2f6f5;
+    font-size: 11px;
+  }
+  .overhead-heat > button {
+    padding: 5px;
+  }
+  .overhead-zones {
+    grid-column: 1 / 3;
+    min-width: 0;
+    gap: 3px;
+    max-width: 270px;
+  }
+  .overhead-zones i {
+    width: 6px;
+    height: 6px;
+  }
+  .overhead-profile {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+  .overhead-profile > div {
+    flex-wrap: wrap;
+    line-height: 1.25;
+  }
+  .overhead-profile b {
+    font-size: 11px;
+  }
+  .overhead-profile svg {
+    height: 42px;
   }
 }

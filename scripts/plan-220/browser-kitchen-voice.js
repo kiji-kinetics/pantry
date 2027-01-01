@@ -73,7 +73,10 @@ async (page) => {
       const text = utterance.text.trim();
       if (text !== "") globalThis.journeySaid.push(text);
     };
+    navigator.permissions.query = async () => ({ state: "granted" });
+    globalThis.journeySilent = true;
     navigator.mediaDevices.getUserMedia = async () => {
+      if (globalThis.journeySilent) return new Promise(() => undefined);
       const audio = new AudioContext();
       const microphone = audio.createMediaStreamDestination();
       const bytes = Uint8Array.from(atob(speech), (each) => each.charCodeAt(0));
@@ -147,6 +150,17 @@ async (page) => {
   await shot("voice-1-off");
   await wall.locator(".kitchen-mode-talk").click();
   await page.getByRole("button", { name: "Turn on", exact: true }).click();
+  await bar("starting");
+  await bar("blocked");
+  check(
+    (await wall.innerText()).includes("The microphone gives no answer."),
+    "a microphone that gives no answer does not hold the bar: it says so after 8 seconds",
+  );
+  await page.evaluate(() => {
+    globalThis.journeySilent = false;
+  });
+  await wall.locator(".kitchen-mode-talk").click();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   await bar("listening");
   check(
     (await wall.innerText()).includes(
