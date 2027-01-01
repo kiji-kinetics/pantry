@@ -1,21 +1,20 @@
 import {
   DECISION_SOCKET_SUFFIX,
   isDecisionSignal,
-  type PendingOperation,
 } from "@kiji-kinetics/control-api";
 import { gathered } from "@kiji-kinetics/collaboration/portal/signal-gap";
 import { SignalSocket } from "@kiji-kinetics/collaboration/portal/signal-socket";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { useLatestRead } from "@kiji-kinetics/ui/index";
 import React from "react";
-import { readWaitingOperations } from "./requests";
+import { readWaitingOperations, type WaitingCards } from "./requests";
 
 const CALM_READ_MS = 60_000;
 const POLL_MS = 15_000;
 const SIGNAL_GAP_MS = 500;
 
 type WaitingOperations = Readonly<{
-  read: ReturnType<typeof useLatestRead<readonly PendingOperation[]>>["read"];
+  read: ReturnType<typeof useLatestRead<WaitingCards>>["read"];
   reload: () => Promise<void>;
 }>;
 

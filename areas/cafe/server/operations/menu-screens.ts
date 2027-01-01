@@ -1,10 +1,10 @@
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
-  isMenuScreenCode,
   parseScreenLanguages,
   type MenuBoardSummary,
   type MenuScreenSummary,
 } from "@kiji-kinetics/cafe-control-api";
+import { isScreenCode } from "@kiji-kinetics/control-api/portal/screen-pairing";
 import { textLimit } from "@kiji-kinetics/contract-schema";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { isMenuBoardText } from "@kiji-kinetics/menu-board-crdt";
@@ -425,7 +425,7 @@ export const menuScreenPair = defineOperation({
     { additionalProperties: false },
   ),
   check: ({ code, name }) =>
-    !isMenuScreenCode(code.trim().toUpperCase()) ||
+    !isScreenCode(code.trim().toUpperCase()) ||
     name.trim().length === 0 ||
     !isMenuBoardText(name)
       ? "menu_screen_invalid"

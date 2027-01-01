@@ -402,6 +402,7 @@
         "operation-decisions",
         "operation-slack-card",
         "kitchen-mode",
+        "kitchen-screen",
         "case-*",
         "catalogue",
         "change-requests-shop",

@@ -16,6 +16,7 @@
     "./ui/features/bakery-surface-effect-bridge": "./ui/features/bakery-surface-effect-bridge.tsx",
     "./ui/features/bakes/route": "./ui/features/bakes/route.tsx",
     "./ui/features/bakes/register-close-day": "./ui/features/bakes/register-close-day.tsx",
+    "./ui/features/kitchen-screens/section": "./ui/features/kitchen-screens/section.tsx",
     "./ui/features/bakes/today-bake-facts": "./ui/features/bakes/today-bake-facts.tsx",
     "./ui/features/bakes/today-bakes": "./ui/features/bakes/today-bakes.tsx",
     "./ui/features/costs/route": "./ui/features/costs/route.tsx",

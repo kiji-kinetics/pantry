@@ -7,6 +7,7 @@ import {
   authorizeOrganisationRequest,
   memberHasCapability,
   type AuthorizedOrganisationRequest,
+  type AuthorizedSharedScreen,
   type MemberReader,
 } from "@kiji-kinetics/control/worker/authorization";
 import {
@@ -19,12 +20,12 @@ import type {
   PendingDecisionProof,
 } from "@kiji-kinetics/control/worker/decide-pending-decision";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import { roleReaches } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { personReaderKey } from "./activity";
 import { answerOperation, mayDecide, operationDecider } from "./answer";
 import { listOperationDecisions, type OperationDecision } from "./decisions";
 import {
-  roleReaches,
   runOperation,
   type AllowAnswer,
   type AllowRefusal,
@@ -39,6 +40,7 @@ import {
   type Words,
 } from "./operation";
 import type { OperationRegistry } from "./registry";
+import { answersOnSharedScreen } from "./shared-screen";
 import { matchSpokenOperation, spokenQuestion } from "./spoken";
 import { findUndo, undoAllowedOperation } from "./undo";
 
@@ -235,13 +237,12 @@ export async function decideOperation(
     case "denied":
       return controlJson({ ok: true, state: "denied" });
     case "answered": {
-      const { operation, answer } = answered;
+      const { operation, member, answer } = answered;
       if (answer.kind !== "done") return operationResponse(operation, answer);
-      const undo = await findUndo(
-        authorized.executionScope,
-        memberOf(authorized),
-        { ...answer, operation },
-      );
+      const undo = await findUndo(authorized.executionScope, member, {
+        ...answer,
+        operation,
+      });
       return doneResponse(operation, answer, { undo: undo !== null });
     }
     default:
@@ -360,18 +361,60 @@ async function decidableIds(
 export async function pendingOperations(
   reader: MemberReader,
 ): Promise<readonly PendingOperation[]> {
+  const waiting = await waitingDecisions(reader);
+  return pendingCards(waiting, await decidableIds(reader, waiting));
+}
+
+export async function sharedScreenOperations(
+  reader: MemberReader,
+  { pairedRole }: AuthorizedSharedScreen,
+): Promise<
+  Readonly<{ decisions: readonly PendingOperation[]; elsewhere: number }>
+> {
   const { registry } = operationDecider.use();
-  const waiting = await listOperationDecisions({
+  const waiting = await waitingDecisions(reader);
+  const [asScreen, asPairer] = await Promise.all([
+    decidableIds(reader, waiting),
+    decidableIds(
+      { ...reader, membership: { ...reader.membership, role: pairedRole } },
+      waiting,
+    ),
+  ]);
+  const shown = new Set<string>();
+  for (const decision of waiting) {
+    const operation = registry.find(decision.operation);
+    if (operation === null || !answersOnSharedScreen(operation, decision))
+      continue;
+    const decidable =
+      operation.authority.sharedScreen === "may_decide" ? asPairer : asScreen;
+    if (decidable.has(decision.decisionId)) shown.add(decision.decisionId);
+  }
+  return {
+    decisions: pendingCards(waiting, shown),
+    elsewhere: [...asPairer].filter((id) => !shown.has(id)).length,
+  };
+}
+
+function waitingDecisions(
+  reader: MemberReader,
+): Promise<readonly OperationDecision[]> {
+  return listOperationDecisions({
     db: reader.executionScope.database,
     organisationId: reader.organisationId,
     caseId: null,
     now: Date.now(),
     limit: DECISION_READ_LIMIT,
   });
-  const decidable = await decidableIds(reader, waiting);
+}
+
+function pendingCards(
+  waiting: readonly OperationDecision[],
+  ids: ReadonlySet<string>,
+): readonly PendingOperation[] {
+  const { registry } = operationDecider.use();
   return waiting.flatMap((decision) => {
     const operation = registry.find(decision.operation);
-    return operation === null || !decidable.has(decision.decisionId)
+    return operation === null || !ids.has(decision.decisionId)
       ? []
       : [pendingOperation(operation, decision)];
   });
@@ -477,6 +520,9 @@ function memberOf(authorized: AuthorizedOrganisationRequest): OperationMember {
     personId: authorized.membership.personId,
     userId: authorized.authenticated.session.userId,
     role: authorized.membership.role,
+    ...(authorized.sharedScreen === null
+      ? {}
+      : { screen: authorized.sharedScreen }),
   };
 }
 

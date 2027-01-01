@@ -6,6 +6,7 @@ import {
 } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   listOrganisationMembers,
+  roleReaches,
   type ControlRole,
 } from "@kiji-kinetics/tenancy/data/control-plane";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
@@ -118,17 +119,6 @@ type RunAnswer = Variant<
   "done" | "refused" | "unavailable" | "unknown"
 >;
 
-const ROLE_RANK: Readonly<Record<ControlRole, number>> = {
-  viewer: 0,
-  operator: 1,
-  admin: 2,
-  owner: 3,
-};
-
-export function roleReaches(role: ControlRole, lowest: ControlRole): boolean {
-  return ROLE_RANK[role] >= ROLE_RANK[lowest];
-}
-
 export async function hasOperationGrant(
   operation: Pick<Operation, "authority">,
   scope: OrganisationExecutionScope,
@@ -219,6 +209,8 @@ async function passGate<Bindings>(
     key: lineKey(operation, context.key),
     caller: callerOf(actor),
     personId: actor.kind === "person" ? actor.member.personId : null,
+    screenName:
+      actor.kind === "person" ? (actor.member.screen?.name ?? null) : null,
     readerKey: call.readerKey,
     what: {
       kind: "operation",
@@ -330,7 +322,12 @@ export async function allowOperation<Bindings>(
   const { scope, actor, now } = context;
   if (decision.state !== "waiting") return { kind: "not_waiting" };
   if (digest !== decision.digest) return { kind: "values_changed", decision };
-  const answer = { userId: actor.member.userId, factor, now };
+  const answer = {
+    userId: actor.member.userId,
+    screenId: actor.member.screen?.screenId ?? null,
+    factor,
+    now,
+  };
   const because = await whyStop(operation, decision, allow);
   if (because !== null) {
     const stopped = await answerOperationDecision(
@@ -538,7 +535,9 @@ async function stage<Bindings>(
   const { level: baseLevel } = levelOf(operation);
   const level = reason === "policy" && baseLevel < 3 ? 3 : baseLevel;
   const askerPersonId =
-    actor.kind === "person" && (reason === "flow" || level <= 2)
+    actor.kind === "person" &&
+    actor.member.screen === undefined &&
+    (reason === "flow" || level <= 2)
       ? actor.member.personId
       : null;
   const role = decideRoleOf(operation);

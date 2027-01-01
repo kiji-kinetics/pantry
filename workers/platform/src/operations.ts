@@ -223,6 +223,10 @@ import {
   kitchenProductWorkflowBind,
   kitchenProductWorkflowUnbind,
 } from "@kiji-kinetics/area-kitchen/server/operations/product-workflows";
+import {
+  kitchenScreenPair,
+  kitchenScreenRemove,
+} from "@kiji-kinetics/area-kitchen/server/operations/kitchen-screens";
 import { recipeSave } from "@kiji-kinetics/area-kitchen/server/operations/recipes";
 import {
   productionRequestAdvance,
@@ -422,6 +426,8 @@ export const OPERATION_REGISTRY = createOperationRegistry<Env>([
   outsideAppsAllow,
   outsideAppDisconnect,
   menuScreenPair,
+  kitchenScreenPair,
+  kitchenScreenRemove,
   counterTerminalPair,
   checkoutProfilePublish,
   checkoutProfileActivate,

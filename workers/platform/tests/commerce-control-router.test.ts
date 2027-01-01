@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const controlMocks = vi.hoisted(() => ({
   authorizeOrganisationControl: vi.fn(),
-  resolveControlSession: vi.fn(),
+  resolvePersonOrScreenSession: vi.fn(),
   validateControlCsrf: vi.fn(),
   resolveUser: vi.fn(),
   readActiveOrganisationMembershipRevision: vi.fn(),
@@ -54,7 +54,7 @@ const slackRoutingMocks = vi.hoisted(() => ({
 vi.mock("@kiji-kinetics/tenancy/data/control-plane", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@kiji-kinetics/tenancy/data/control-plane")>()),
   authorizeOrganisationControl: controlMocks.authorizeOrganisationControl,
-  resolveControlSession: controlMocks.resolveControlSession,
+  resolvePersonOrScreenSession: controlMocks.resolvePersonOrScreenSession,
   validateControlCsrf: controlMocks.validateControlCsrf,
   resolveUser: controlMocks.resolveUser,
   readActiveOrganisationMembershipRevision:
@@ -168,7 +168,7 @@ describe("commerce action approval route", () => {
     const now = Date.now();
     const organisationId = parseOrganisationId(ORGANISATION_ID);
     if (!organisationId.ok) throw new Error("organisation fixture is invalid");
-    controlMocks.resolveControlSession.mockResolvedValue({
+    controlMocks.resolvePersonOrScreenSession.mockResolvedValue({
       ok: true,
       value: {
         kind: "active",
@@ -178,6 +178,7 @@ describe("commerce action approval route", () => {
         createdAt: now - 11 * 60 * 1000,
         rotatedAt: now - 11 * 60 * 1000,
         expiresAt: now + 60_000,
+        screen: null,
       },
     });
     controlMocks.validateControlCsrf.mockResolvedValue({
@@ -541,7 +542,7 @@ describe("commerce control query routes", () => {
       async (_message: unknown, _options?: unknown) => undefined,
     );
     const receiptBatch = vi.fn(async () => [{ meta: { changes: 1 } }]);
-    controlMocks.resolveControlSession.mockResolvedValue({
+    controlMocks.resolvePersonOrScreenSession.mockResolvedValue({
       ok: true,
       value: {
         kind: "active",
@@ -551,6 +552,7 @@ describe("commerce control query routes", () => {
         createdAt: Date.now() - 60_000,
         rotatedAt: Date.now() - 60_000,
         expiresAt: Date.now() + 60_000,
+        screen: null,
       },
     });
     controlMocks.validateControlCsrf.mockResolvedValue({
@@ -650,11 +652,12 @@ describe("commerce control query routes", () => {
     };
     actorMocks.requireActiveOrganisationActor.mockResolvedValue(actor);
     accountMocks.listIntegrationAccounts.mockResolvedValue([]);
-    controlMocks.resolveControlSession.mockResolvedValue({
+    controlMocks.resolvePersonOrScreenSession.mockResolvedValue({
       ok: true,
       value: {
         userId: "user_c5956029-c75e-5016-8043-b331c19fe29d",
         expiresAt: Date.now() + 60_000,
+        screen: null,
       },
     });
     controlMocks.authorizeOrganisationControl.mockImplementation(
@@ -718,7 +721,7 @@ function configureCommerceControlSession(): { readonly env: UnitTestEnv } {
   if (!organisationId.ok) throw new Error("organisation fixture is invalid");
   const now = Date.now();
 
-  controlMocks.resolveControlSession.mockResolvedValue({
+  controlMocks.resolvePersonOrScreenSession.mockResolvedValue({
     ok: true,
     value: {
       kind: "active",
@@ -728,6 +731,7 @@ function configureCommerceControlSession(): { readonly env: UnitTestEnv } {
       createdAt: now - 60_000,
       rotatedAt: now - 60_000,
       expiresAt: now + 60_000,
+      screen: null,
     },
   });
   controlMocks.validateControlCsrf.mockResolvedValue({ ok: true, value: true });

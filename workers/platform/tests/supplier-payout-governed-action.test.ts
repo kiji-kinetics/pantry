@@ -65,8 +65,10 @@ function authorized() {
         createdAt: 1,
         rotatedAt: 1,
         expiresAt: Date.now() + 60_000,
+        screen: null,
       },
     },
+    sharedScreen: null,
     membership: {
       kind: "active" as const,
       organisationId: organisationId.value,

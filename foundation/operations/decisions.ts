@@ -67,6 +67,7 @@ type DecisionFacts = Readonly<{
 type DecidedBy = Readonly<{
   decidedAt: number;
   decidedByUserId: string;
+  decidedScreenId: string | null;
 }>;
 
 export type DecisionIn<State extends DecisionState> =
@@ -322,7 +323,8 @@ const COLUMNS = `decision_id AS decisionId, operation, input_json AS inputJson,
   json_extract(flow_json, '$.askerAllowed') AS askerAllowed,
   activity_id AS activityId, state, refusal_code AS refusalCode,
   created_at AS createdAt, expires_at AS expiresAt, decided_at AS decidedAt,
-  decided_by_user_id AS decidedByUserId`;
+  decided_by_user_id AS decidedByUserId,
+  decided_screen_id AS decidedScreenId`;
 
 export async function readOperationDecision(
   db: OrganisationDatabase,
@@ -364,6 +366,7 @@ export async function listOperationDecisions(
 
 type DecisionAnswer = Readonly<{
   userId: string;
+  screenId: string | null;
   factor: "card" | "phrase";
   now: number;
 }>;
@@ -374,13 +377,13 @@ export async function answerOperationDecision<
   scope: OrganisationExecutionScope,
   decision: DecisionIn<"waiting">,
   state: Answer,
-  { userId, factor, now }: DecisionAnswer,
+  { userId, screenId, factor, now }: DecisionAnswer,
 ): Promise<(DecisionStep & DecidedBy & Readonly<{ state: Answer }>) | null> {
   const written = await scope.database
     .prepare(
       `UPDATE operation_decision
           SET state = ?1, decided_by_user_id = ?2, decided_factor = ?3,
-              decided_at = ?4
+              decided_at = ?4, decided_screen_id = ?8
         WHERE organisation_id = ?5 AND decision_id = ?6 AND digest = ?7
           AND state = 'waiting' AND expires_at > ?4`,
     )
@@ -392,11 +395,18 @@ export async function answerOperationDecision<
       scope.organisationId,
       decision.decisionId,
       decision.digest,
+      screenId,
     )
     .run();
   if (written.meta.changes !== 1) return null;
   signalDecisions(scope);
-  return { ...decision, state, decidedAt: now, decidedByUserId: userId };
+  return {
+    ...decision,
+    state,
+    decidedAt: now,
+    decidedByUserId: userId,
+    decidedScreenId: screenId,
+  };
 }
 
 export type DecisionEnd =
@@ -543,10 +553,16 @@ function parseStep(row: Record<string, unknown>): DecisionStep {
 function parseDecidedBy({
   decidedAt,
   decidedByUserId,
+  decidedScreenId,
 }: Record<string, unknown>): DecidedBy {
   if (typeof decidedAt !== "number" || typeof decidedByUserId !== "string")
     throw invalidRow();
-  return { decidedAt, decidedByUserId };
+  return {
+    decidedAt,
+    decidedByUserId,
+    decidedScreenId:
+      typeof decidedScreenId === "string" ? decidedScreenId : null,
+  };
 }
 
 function invalidRow(): Error {

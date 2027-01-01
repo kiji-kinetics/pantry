@@ -48,6 +48,7 @@ const PLAN_AUTHORITY = {
   capability: CAPABILITY_KEYS.bakePropose,
   role: "admin",
   readRole: "viewer",
+  sharedScreen: "may_decide",
 } as const;
 
 type PlanRefusal = BakePlanWriteError["code"];

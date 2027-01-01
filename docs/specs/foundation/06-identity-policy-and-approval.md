@@ -33,6 +33,35 @@ records each answer.
 - `GET /v1/control/session` gives the identity, the support role and the memberships
   that pass a new access check. If a check has no answer, the list is `incomplete`.
 
+### A shared kitchen screen
+
+A tablet on the kitchen wall has a control session that is no person
+(`control_session.screen_id` and `screen_name`). Each employee in the kitchen can touch it.
+
+- **The pairing.** The tablet opens a pairing and keeps its secret
+  (`POST /shared-screen/pairings`, `control/screen-pairing.ts`, the store that the menu
+  screens use). An admin types the code (`kitchen_screen.pair`, FND-12). The tablet trades
+  the secret one time for its session cookies
+  (`POST /shared-screen/pairings/:id/session`). Both calls need the `Origin` of Pantry. A
+  session of a person on that tablet ends at the same time.
+- **The session** names one Organisation and the member who paired it. It ends 30 days
+  after its last extension, and it has no last day. `GET /session` extends it at most one
+  time in an hour. It gives the name of the screen, no email, no support role and one
+  membership with the role operator.
+- **What it may call** is a list of addresses (`sharedScreenMay`,
+  `control/shared-screen.ts`). Each other address answers `shared_screen_refused` (403),
+  also a new one. It reads the decisions, the bakes, the stock and the order queue. It
+  answers a decision, moves an order, marks an item as sold out, records a bake and sends
+  a short spoken command. It reads no sales, no customer, no chat, no member and no book.
+- **Its role** is operator at most, also when an owner paired it. `resolveControlSession`,
+  which each route for a person uses, refuses it. Only the decisions that FND-12 marks use
+  the role of the member who paired it.
+- **Its end.** An admin removes it (`kitchen_screen.remove`). It also ends when the member
+  who paired it leaves the Organisation: the next call answers
+  `control_session_revoked` (401). A member with a lower role gives the screen that role.
+- An Organisation has at most 20 kitchen screens. A screen that nobody paired writes one
+  pairing row, and an idle Organisation writes none.
+
 ### Organisations, members and invitations
 
 - **Creation.** A signed-in person with a verified Google email sends
@@ -349,6 +378,7 @@ The control routes are under `/v1/control`. `…` is `/v1/control/organisations/
 | ----------------------------------------------------------------------------------------------- | ------------------------------------- | --------------------------------------------------- |
 | `GET /auth/google/start`, `GET /auth/google/callback`                                           | None. Admin for `purpose=approval`    | Sign-in and step-up sign-in                         |
 | `GET /session`, `POST /session/rotate`, `POST /logout`                                          | A session                             | Read, rotate and end the session                    |
+| `POST /shared-screen/pairings`, `POST /shared-screen/pairings/:id/session`                      | None; the secret of the pairing       | Open a pairing, collect the session of a screen     |
 | `GET`, `POST /organisations`                                                                    | A session                             | The memberships of the person; make an Organisation |
 | `GET …/members`                                                                                 | Viewer                                | The members                                         |
 | `PATCH`, `DELETE …/members/:userId`                                                             | Admin                                 | Change a role, remove a member                      |
@@ -411,6 +441,7 @@ prompts), `features/integrations/workspace.tsx` (members and invitations),
 | Limit                                                                      | Value                                                                               | Constant                                                                                  |
 | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Session: from its last extension, from its sign-in, renewal step           | 7 days, 30 days, 1 hour                                                             | `CONTROL_SESSION_TTL_MS`, `CONTROL_SESSION_MAX_AGE_MS`, `CONTROL_SESSION_RENEWAL_STEP_MS` |
+| Session of a kitchen screen: from its last extension; its pairing          | 30 days; 10 minutes                                                                 | `SHARED_SCREEN_SESSION_TTL_MS`, `PAIRING_MS`                                               |
 | OIDC state; clock difference of an ID token                                | 10 minutes; 60 s                                                                    | `OIDC_STATE_TTL_MS`, `CLOCK_SKEW_SECONDS`                                                 |
 | Row kept after its end: session, OIDC state                                | 30 days, 1 day                                                                      | `ENDED_SESSION_RETENTION_MS`, `ENDED_OIDC_STATE_RETENTION_MS`                             |
 | Step-up sign-in and its challenge; Slack approval                          | 10 minutes; 60 s                                                                    | `APPROVAL_STEP_UP_MAX_AGE_MS`, `SLACK_APPROVAL_WINDOW_MS`                                 |

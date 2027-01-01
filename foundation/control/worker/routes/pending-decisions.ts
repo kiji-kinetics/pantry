@@ -53,10 +53,12 @@ export async function handlePendingDecisionsRoute(
     false,
   );
   if (!authorized.ok) return authorized.response;
-  const decisions = await listPendingDecisions(
-    sources,
-    memberReader(authorized),
-  );
+  const reader = memberReader(authorized);
+  if (authorized.sharedScreen !== null)
+    return controlJson(
+      await sources.sharedScreen(reader, authorized.sharedScreen),
+    );
+  const decisions = await listPendingDecisions(sources, reader);
   return decisions === null
     ? controlError("pending_decisions_unavailable", 503)
     : controlJson(decisions);

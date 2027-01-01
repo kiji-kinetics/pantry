@@ -114,4 +114,5 @@ export type OperationDecisionView = PendingOperation &
 
 export type PendingDecisionList = Readonly<{
   decisions: readonly PendingDecision[];
+  elsewhere?: number;
 }>;

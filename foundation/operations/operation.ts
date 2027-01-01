@@ -9,6 +9,7 @@ import type {
   ControlRole,
   OrganisationMember,
 } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { AuthorizedSharedScreen } from "@kiji-kinetics/control/worker/authorization";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { isRecord } from "@kiji-kinetics/std";
@@ -26,7 +27,8 @@ type CapabilityKey = (typeof CAPABILITY_KEYS)[keyof typeof CAPABILITY_KEYS];
 export type OperationMember = Pick<
   OrganisationMember,
   "personId" | "userId" | "role"
->;
+> &
+  Readonly<{ screen?: AuthorizedSharedScreen }>;
 
 export type OperationActor =
   | Readonly<{
@@ -172,6 +174,7 @@ type OperationSpec<
     role: "viewer" | "operator" | "admin";
     decideRole?: "admin";
     readRole: ControlRole;
+    sharedScreen?: "may_decide";
   }>;
   content: OperationContent;
   destination?: (input: Static<Input>) => OperationDestination;

@@ -1,5 +1,6 @@
 import { bakePlanRead } from "./bake-plan";
 import { costsRead } from "./costs";
+import { kitchenScreensRead } from "./kitchen-screens";
 import { physicsJobsRead, physicsRecordingRead } from "./physics";
 import { productionRequestsRead } from "./production-requests";
 import { recipeProposalRead, recipeStepsRead } from "./recipe-steps";
@@ -24,4 +25,5 @@ export const KITCHEN_READS = [
   bakePlanRead,
   shopDayRead,
   productionRequestsRead,
+  kitchenScreensRead,
 ] as const;

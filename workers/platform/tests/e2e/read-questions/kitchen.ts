@@ -131,6 +131,18 @@ export const KITCHEN_QUESTIONS = {
       "今日、返金はありましたか？",
     ],
   },
+  "kitchen_screens.read": {
+    en: [
+      "Which tablets are signed in on the kitchen wall?",
+      "Who paired the kitchen screen?",
+      "When does the kitchen tablet sign out?",
+    ],
+    ja: [
+      "キッチンの壁で使えるタブレットはどれですか？",
+      "キッチンの画面をペアリングしたのはだれですか？",
+      "キッチンのタブレットはいつサインアウトしますか？",
+    ],
+  },
   "production_requests.read": {
     en: [
       "What is the kitchen asked to make this week?",

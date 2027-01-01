@@ -83,6 +83,7 @@ export type PortalState =
 
 export type SessionSnapshot = {
   readonly identity: User;
+  readonly sharedScreen: boolean;
   readonly supportRole: SupportRole | null;
   readonly memberships: readonly Membership[];
   readonly membershipAvailability: ControlMembershipAvailability;

@@ -1,0 +1,51 @@
+.kitchen-screen {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 2.6vh, 24px);
+  min-block-size: 100dvh;
+  padding: clamp(16px, 5vh, 48px) clamp(16px, 6vw, 72px);
+  background: var(--pantry-ground);
+  color: var(--pantry-ink);
+  font-family: var(--pantry-font-sans);
+  font-size: clamp(17px, 1.9vw, 22px);
+  line-height: 1.45;
+  text-align: center;
+}
+
+.kitchen-screen h1,
+.kitchen-screen p {
+  margin: 0;
+  max-inline-size: 32em;
+  text-wrap: balance;
+}
+
+.kitchen-screen h1 {
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.kitchen-screen-code {
+  font-size: clamp(44px, 9vw, 88px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  letter-spacing: 0.14em;
+  padding-inline-start: 0.14em;
+}
+
+.kitchen-screen-note {
+  color: var(--pantry-ink-muted);
+  font-size: 0.9em;
+}
+
+.kitchen-screen a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 48px;
+  color: inherit;
+}

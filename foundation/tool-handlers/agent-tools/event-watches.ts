@@ -17,8 +17,10 @@ import {
   WATCH_EVENTS,
   watchExpiresAt,
 } from "@kiji-kinetics/operations/event-watch";
-import { roleReaches } from "@kiji-kinetics/operations/gate";
-import type { OrganisationMember } from "@kiji-kinetics/tenancy/data/control-plane";
+import {
+  roleReaches,
+  type OrganisationMember,
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { keepSlackTurnCommand } from "../actors/harness-follow-up";
 import { readLiveTurnChat } from "../actors/turn-chat";

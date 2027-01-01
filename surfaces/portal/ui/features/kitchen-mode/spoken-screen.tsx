@@ -11,7 +11,7 @@ export function SpokenScreen(
   props: Readonly<{
     turn: VoiceTurn;
     busy: boolean;
-    close: () => void;
+    close: (() => void) | null;
     done: () => void;
   }>,
 ): React.ReactNode {

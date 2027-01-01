@@ -80,7 +80,13 @@ export async function fetchControlSession(): Promise<SessionSnapshot | null> {
   const membershipAvailability = parseControlMembershipAvailability(
     raw.membershipAvailability,
   );
-  return { identity, supportRole, memberships, membershipAvailability };
+  return {
+    identity,
+    sharedScreen: raw.sharedScreen === true,
+    supportRole,
+    memberships,
+    membershipAvailability,
+  };
 }
 
 export async function loadPortalOrganisations(

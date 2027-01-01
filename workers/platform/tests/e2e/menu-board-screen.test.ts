@@ -4,12 +4,14 @@ import { expect, it, type TestContext } from "vitest";
 import {
   parseMenuBoardSummaries,
   parseMenuScreenFeed,
-  parseMenuScreenPairing,
   parseMenuScreenPairingState,
   parseMenuScreenSummaries,
   type MenuScreenFeed,
   type MenuScreenSummary,
 } from "@kiji-kinetics/cafe-control-api";
+import {
+  parseScreenPairing,
+} from "@kiji-kinetics/control-api/portal/screen-pairing";
 import { parseInventoryReceiptContext } from "@kiji-kinetics/kitchen-control-api";
 import { MenuBoardDoc, type MenuBoardUpdate } from "@kiji-kinetics/menu-board-crdt";
 import {
@@ -306,7 +308,7 @@ async function menuBoardScreenJourney({ task }: TestContext): Promise<void> {
     { method: "POST" },
   );
   expect(started.status).toBe(201);
-  const pairing = parseMenuScreenPairing(await started.json());
+  const pairing = parseScreenPairing(await started.json());
   if (pairing === null) throw new Error("No pairing");
   expect(await pairingState(pairing.pairingId, pairing.secret)).toMatchObject({
     state: "waiting",

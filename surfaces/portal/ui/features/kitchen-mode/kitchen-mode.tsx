@@ -39,6 +39,7 @@ import { ProductPhoto } from "./product-photo";
 import { SpokenScreen } from "./spoken-screen";
 import { useKitchenVoice } from "./use-kitchen-voice";
 import { useSettled } from "./use-settled";
+import { closeOf, type KitchenViewer } from "./viewer";
 import { VoiceBar } from "./voice-bar";
 import "./kitchen-mode.css";
 
@@ -55,14 +56,13 @@ export type KitchenModeBlocks = Readonly<{
 export function KitchenMode(
   props: Readonly<{
     organisationId: string;
-    memberName: string;
+    viewer: KitchenViewer;
     day: string;
     blocks: KitchenModeBlocks;
-    elsewhere: number | null;
-    close: () => void;
   }>,
 ): React.ReactNode {
-  const { organisationId } = props;
+  const { organisationId, viewer } = props;
+  const close = closeOf(viewer);
   const dialog = React.useRef<HTMLDialogElement>(null);
   const screen = React.useRef<HTMLDivElement>(null);
   const device = useWallScreen();
@@ -78,7 +78,10 @@ export function KitchenMode(
   }> | null>(null);
 
   const photos = usePagePhotos();
-  const voice = useKitchenVoice(organisationId);
+  const voice = useKitchenVoice(
+    organisationId,
+    viewer.kind === "person" ? "questions" : "short_commands",
+  );
   const [voiceDialog, setVoiceDialog] = React.useState<
     "unused" | "open" | "closed"
   >("unused");
@@ -97,7 +100,7 @@ export function KitchenMode(
   const { start, chime } = device;
   React.useEffect(() => start(screen.current), [start]);
 
-  const operations = read.kind === "ready" ? read.value : null;
+  const operations = read.kind === "ready" ? read.value.operations : null;
   const seen = React.useRef<ReadonlySet<string> | null>(null);
   React.useEffect(() => {
     if (operations === null) return;
@@ -159,6 +162,20 @@ export function KitchenMode(
       : read.kind === "ready" && read.oldSince !== null
         ? text.lastUpdate(formatSince(read.oldSince))
         : null;
+  const elsewhere =
+    viewer.kind === "person"
+      ? (viewer.elsewhere ?? 0)
+      : read.kind === "ready"
+        ? read.value.elsewhere
+        : 0;
+  const watch = viewer.kind === "shared_screen" ? viewer.watch : null;
+  const resting = view === "quiet" && voice.status.kind !== "capturing";
+  const refused =
+    read.kind === "failed" || (read.kind === "ready" && read.stale);
+  React.useEffect(
+    () => watch?.({ resting, refused }),
+    [watch, resting, refused],
+  );
 
   return (
     <VoiceApprovalContext.Provider value={cardScope}>
@@ -166,7 +183,7 @@ export function KitchenMode(
         ref={dialog}
         className="wall-dialog"
         aria-label={text.name}
-        onCancel={cancelDialog.bind(null, props.close)}
+        onCancel={cancelDialog.bind(null, close ?? stay)}
         onPointerDown={device.touched}
       >
         <div ref={screen} className="kitchen-mode" data-view={view}>
@@ -174,10 +191,9 @@ export function KitchenMode(
             <OutcomeScreen
               organisationId={organisationId}
               outcome={outcome}
-              memberName={props.memberName}
+              viewer={viewer}
               more={current !== null}
               status={waitingWords(queue, text)}
-              close={props.close}
               next={closeOutcome}
               undone={setOutcome}
             />
@@ -191,7 +207,7 @@ export function KitchenMode(
               phrase={phrase}
               status={waitingWords(queue, text)}
               problem={problem?.id === current.id ? problem.text : null}
-              close={props.close}
+              close={close}
               answered={answered}
               later={(id) => {
                 setProblem(null);
@@ -203,7 +219,7 @@ export function KitchenMode(
               key={voice.asked.id}
               turn={voice.asked}
               busy={voice.working || voice.status.kind === "capturing"}
-              close={props.close}
+              close={close}
               done={voice.close}
             />
           ) : (
@@ -212,9 +228,15 @@ export function KitchenMode(
               blocks={props.blocks}
               reading={read.kind === "loading"}
               later={queue.later}
-              elsewhere={props.elsewhere}
+              elsewhere={
+                elsewhere === 0
+                  ? null
+                  : viewer.kind === "person"
+                    ? text.elsewhere(elsewhere)
+                    : text.onOwnDevice(elsewhere)
+              }
               problem={problem?.text ?? state}
-              close={props.close}
+              close={close}
               showLater={() => setLater(new Set())}
             />
           )}
@@ -233,7 +255,9 @@ export function KitchenMode(
                 </Button>
               ) : view === "quiet" ? (
                 <span className="kitchen-mode-member">
-                  {text.signedIn(props.memberName)}
+                  {viewer.kind === "person"
+                    ? text.signedIn(viewer.name)
+                    : text.sharedScreen(viewer.name)}
                 </span>
               ) : null}
             </VoiceBar>
@@ -252,6 +276,8 @@ export function KitchenMode(
     </VoiceApprovalContext.Provider>
   );
 }
+
+function stay(): void {}
 
 function productOf(
   { subject }: PendingOperation,
@@ -279,9 +305,9 @@ function QuietScreen(
     blocks: KitchenModeBlocks;
     reading: boolean;
     later: number;
-    elsewhere: number | null;
+    elsewhere: string | null;
     problem: string | null;
-    close: () => void;
+    close: (() => void) | null;
     showLater: () => void;
   }>,
 ): React.ReactNode {
@@ -308,10 +334,8 @@ function QuietScreen(
           {props.problem}
         </p>
       )}
-      {props.elsewhere === null || props.elsewhere === 0 ? null : (
-        <p className="kitchen-mode-elsewhere">
-          {text.elsewhere(props.elsewhere)}
-        </p>
+      {props.elsewhere === null ? null : (
+        <p className="kitchen-mode-elsewhere">{props.elsewhere}</p>
       )}
       <GlanceStrip label={text.shopNow} links={false}>
         {props.blocks.tiles}
@@ -330,7 +354,7 @@ function DecisionScreen(
     phrase: HTMLElement | null;
     status: string;
     problem: string | null;
-    close: () => void;
+    close: (() => void) | null;
     answered: (
       card: PendingOperation,
       end: OperationAnswerEnd,

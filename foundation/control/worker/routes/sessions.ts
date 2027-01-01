@@ -35,6 +35,7 @@ import {
   authorizeOrganisationRequest,
   controlSessionError,
   parseCookies,
+  sharedScreenMembership,
 } from "@kiji-kinetics/control/worker/authorization";
 import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
 import {
@@ -43,6 +44,13 @@ import {
   controlJson,
 } from "@kiji-kinetics/control/worker/http";
 import { assertNever } from "@kiji-kinetics/std";
+import {
+  collectSharedScreenSession,
+  matchSharedScreenRoute,
+  openSharedScreenPairing,
+  SHARED_SCREEN_SESSION_TTL_MS,
+  type SharedScreenRoute,
+} from "./shared-screen";
 
 const OIDC_STATE_COOKIE = "pantry_oidc_state";
 const CONTROL_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -54,7 +62,8 @@ export type SessionControlRoute =
   | Readonly<{ kind: "googleCallback" }>
   | Readonly<{ kind: "session" }>
   | Readonly<{ kind: "rotateSession" }>
-  | Readonly<{ kind: "logout" }>;
+  | Readonly<{ kind: "logout" }>
+  | SharedScreenRoute;
 
 export function matchSessionControlRoute(
   pathname: string,
@@ -71,7 +80,7 @@ export function matchSessionControlRoute(
     case "/v1/control/logout":
       return { kind: "logout" };
     default:
-      return null;
+      return matchSharedScreenRoute(pathname);
   }
 }
 
@@ -99,6 +108,10 @@ export function handleSessionControlRoute(
       return handleRotateSession(request, env);
     case "logout":
       return handleLogout(request, env);
+    case "sharedScreenPairing":
+      return openSharedScreenPairing(request, env);
+    case "sharedScreenSession":
+      return handleSharedScreenSession(request, env, route.pairingId);
     default:
       return assertNever(route);
   }
@@ -297,6 +310,22 @@ function oidcCallbackError(code: string, status: number): Response {
   return response;
 }
 
+async function handleSharedScreenSession(
+  request: Request,
+  env: Env,
+  pairingId: string,
+): Promise<Response> {
+  const collected = await collectSharedScreenSession(request, env, pairingId);
+  if (!collected.ok) return collected.error;
+  const { token, csrfToken, session } = collected.value;
+  return controlJsonWithCookies(
+    { state: "paired" },
+    token,
+    csrfToken,
+    session.expiresAt,
+  );
+}
+
 async function handleSession(
   request: Request,
   env: Env,
@@ -309,33 +338,51 @@ async function handleSession(
   if (!authenticated.ok) {
     return controlSessionError(authenticated.error);
   }
-  const userId = authenticated.value.session.userId;
+  const { userId, screen } = authenticated.value.session;
   const [identity, memberships, supportRole, renewal] = await Promise.all([
     resolveUser({ db: env.DB, userId }),
     listEligibleControlMemberships({
       env,
       session: authenticated.value.session,
     }),
-    parts.resolveSupportRole({ db: env.DB, userId }),
+    screen === null ? parts.resolveSupportRole({ db: env.DB, userId }) : null,
     renewSessionOnRead(request, env, authenticated.value.session),
   ]);
   if (identity === null) {
     return controlError("app_user_missing", 401);
   }
   const session = renewal?.session ?? authenticated.value.session;
+  const own =
+    screen === null
+      ? memberships.memberships
+      : memberships.memberships
+          .filter(
+            ({ organisationId }) => organisationId === screen.organisationId,
+          )
+          .map(sharedScreenMembership);
+  if (
+    screen !== null &&
+    own.length === 0 &&
+    memberships.availability === "complete"
+  )
+    return controlJsonWithExpiredCookies(
+      { ok: false, error: "control_session_revoked" },
+      401,
+    );
   const response = controlJson({
     ok: true,
     identity: {
       userId: identity.userId,
-      email: identity.email,
-      displayName: identity.displayName,
+      email: screen === null ? identity.email : "",
+      displayName: screen?.name ?? identity.displayName,
     },
+    sharedScreen: screen !== null,
     session: {
       expiresAt: session.expiresAt,
       rotationGeneration: session.rotationGeneration,
     },
     supportRole: supportRole?.kind ?? null,
-    memberships: memberships.memberships,
+    memberships: own,
     membershipAvailability: memberships.availability,
   });
   if (renewal !== null) {
@@ -353,10 +400,12 @@ function controlSessionExpiry(
   session: ActiveControlSession,
   now: number,
 ): number {
-  return Math.min(
-    now + CONTROL_SESSION_TTL_MS,
-    session.createdAt + CONTROL_SESSION_MAX_AGE_MS,
-  );
+  return session.screen === null
+    ? Math.min(
+        now + CONTROL_SESSION_TTL_MS,
+        session.createdAt + CONTROL_SESSION_MAX_AGE_MS,
+      )
+    : now + SHARED_SCREEN_SESSION_TTL_MS;
 }
 
 async function renewSessionOnRead(
@@ -452,12 +501,12 @@ function controlJsonWithCookies(
   return new Response(JSON.stringify(body), { status: 200, headers });
 }
 
-function controlJsonWithExpiredCookies(body: unknown): Response {
+function controlJsonWithExpiredCookies(body: unknown, status = 200): Response {
   const headers = controlHeaders();
   headers.set("content-type", "application/json; charset=utf-8");
   headers.append("set-cookie", expiredCookie(SESSION_COOKIE, true));
   headers.append("set-cookie", expiredCookie(CSRF_COOKIE, false));
-  return new Response(JSON.stringify(body), { status: 200, headers });
+  return new Response(JSON.stringify(body), { status, headers });
 }
 
 function appendControlCookies(

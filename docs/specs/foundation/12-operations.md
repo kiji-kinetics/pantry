@@ -7,7 +7,7 @@ one passes the same gate. A **read** (level 0) gives an answer and changes nothi
 **change** (levels 1 to 4) checks the input, the role, the information flow and the
 decision of a person. It then runs and records one line of the activity. The route, the
 agent tool, the decision card, the activity line and the spoken sentence come from the one
-definition. 162 changes are operations. Each other change of Pantry still has its own
+definition. 164 changes are operations. Each other change of Pantry still has its own
 route and its own tool.
 
 ## What it does
@@ -212,7 +212,7 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 - **The names.** The ids do not hold the word "catalogue": the search would then give
   these reads for a question about the products of the shop.
 
-### The 162 changes
+### The 164 changes
 
 | Id                                    | Capability                                | Lowest role                | Level | Undo                                  | Repeat  | The caller before                                  |
 | ------------------------------------- | ----------------------------------------- | -------------------------- | ----: | ------------------------------------- | ------- | -------------------------------------------------- |
@@ -377,6 +377,8 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `mail_reply.send`                     | `inbox.mail_reply.send`                   | Admin                      |     2 | Final                                 | `key`   | Inbox: Send a reply (INB-01)                       |
 | `google_profile.location_set`         | `integration.google_profile.change`       | Admin                      |     2 | Final                                 | `value` | Menu Designer: Google Maps (INT-01)                |
 | `google_profile.disconnect`           | `integration.google_profile.change`       | Admin                      |     3 | Final                                 | `value` | Menu Designer: Google Maps (INT-01)                |
+| `kitchen_screen.pair`                 | None: `humanOnly`                         | Admin                      |     2 | `kitchen_screen.remove`               | `key`   | Settings › Kitchen screens (PRT-01)                |
+| `kitchen_screen.remove`               | None: `humanOnly`                         | Admin                      |     2 | Final                                 | `value` | Settings › Kitchen screens (PRT-01)                |
 | `outside_apps.allow`                  | None: `humanOnly`                         | Admin                      |     3 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 | `outside_app.disconnect`              | None: `humanOnly`                         | Viewer                     |     2 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 
@@ -560,7 +562,7 @@ said. The Costs page still saves its whole sheet through its own route (KIT-04).
 | `subject`, `readBack`  | The record that changed, by type and id, and the read tool that shows it                                                                                                                                                                                                                                                                                                              |
 | `next`                 | For a step that does not finish what a person wants: what still waits after it, and the tool that continues. English, for the agent only. `production_plan.edit` has one: the plan is a draft, and `production_plan_accept` accepts its requests                                                                                                                                      |
 | `words`                | The words of a person for the step, in English and Japanese: a request, and a statement of what happened ("the tarts are sold out", "the flour arrived"). `tool_search` finds the step by them and by its title, in each language. They do not take the tool out of the first request of a turn (FND-09). Optional: a step that people ask for with the words of its title needs none |
-| `authority`            | The capability, the lowest role that may act, and the lowest role that may read the record and its history. `decideRole` names a higher role that decides ("A decide role" below). The capability is `null` when `humanOnly` is set, and only then                                                                                                                                    |
+| `authority`            | The capability, the lowest role that may act, and the lowest role that may read the record and its history. `decideRole` names a higher role that decides ("A decide role" below). `sharedScreen: "may_decide"` lets a shared kitchen screen answer with the role of the member who paired it ("A shared kitchen screen" below). The capability is `null` when `humanOnly` is set, and only then                                                                                                                                    |
 | `content`              | The information flow: the resource, `reaches` (`organisation` or `outside`) and `readers` (`every_member` or `asker`)                                                                                                                                                                                                                                                                 |
 | `destination`          | For a step whose content reaches outside: the account of the input that it sends through, and the capability for that one account that a turn must hold ("A step that sends" below)                                                                                                                                                                                                   |
 | `level`, `undo`        | Who decides when an agent asks, and the operation that takes the change back                                                                                                                                                                                                                                                                                                          |
@@ -795,6 +797,23 @@ from the decision, so a second call makes no second change.
   back. It waits for a turn that runs. A Slack thread gets no such turn, because it keeps
   one turn for each card.
 - The state of the decision stays `done`. The undo is a line of its own in the activity.
+
+**A shared kitchen screen** (FND-06) shows and answers a decision when all of these hold
+(`answersOnSharedScreen`, `foundation/operations/shared-screen.ts`):
+
+- Its level is 2 at most, and it sends nothing out of the Organisation.
+- It waits for each person with the role, and not for the person who asked. A decision
+  that one person asked for stays on the device of that person.
+- A role that reads the record is operator at most.
+- The role that decides is operator at most, or the operation has
+  `sharedScreen: "may_decide"`. Then the role of the member who paired the screen decides.
+  The bake levels and the steps of the bake plan have this mark, because they are the
+  decisions of the kitchen.
+
+The list of the screen gives the count of the others (`elsewhere`), with no title. The
+decision keeps the screen (`decided_screen_id`), and the line of the activity keeps its
+name, so the agent reads "Oven wall" and not the name of a person who was not there. A
+screen can undo only what it decided, and no person can undo that answer with **Undo**.
 
 ### Spoken commands
 

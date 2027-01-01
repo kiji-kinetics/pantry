@@ -14,6 +14,7 @@
       "default": "./ui/*.ts"
     },
     "./ui/features/chat/composer-glow": "./ui/features/chat/composer-glow.tsx",
+    "./ui/features/kitchen-screen/app": "./ui/features/kitchen-screen/app.tsx",
     "./ui/features/chat/configuration-draft-cards": "./ui/features/chat/configuration-draft-cards.tsx",
     "./ui/features/chat/permission-prompt": "./ui/features/chat/permission-prompt.tsx",
     "./ui/features/chat/route": "./ui/features/chat/route.tsx",

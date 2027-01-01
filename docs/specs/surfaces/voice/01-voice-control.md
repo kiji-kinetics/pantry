@@ -468,17 +468,20 @@ The routes (`surfaces/voice/server/routes.ts`) are under
 `/v1/control/organisations/:id/voice`. A write needs the control session and the CSRF
 header. A grant, a transcription and the vocabulary need the operator role, because a
 short command needs only the text, and its own request asks for the operator role too.
-Each other route needs the admin role, as the chat does, because a spoken approval goes
-into the chat. A role refusal is a 404.
+The phrase of an operation card (FND-12) needs the operator role too, because its decision
+checks the role of the change. The phrase of each other card, and each other route, needs
+the admin role, as the chat does. A role refusal is a 404. A shared kitchen screen
+(FND-06) has the role of an operator: it takes the short commands and the phrase of a
+decision, and it has no chat.
 
 | Route                                | Role     | `voice.transcription` | Purpose                                                                                                                                 |
 | ------------------------------------ | -------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST /grants`                       | Operator | Required              | The Mac's origin and a grant, or `mac: null`                                                                                            |
 | `POST /transcriptions`               | Operator | Required              | The fallback. `x-pantry-voice-device` names the device, and `x-pantry-voice-language` the language (`en` or `ja`; no header means `en`) |
 | `GET /vocabulary`                    | Operator | Required              | The names for the text check                                                                                                            |
-| `GET /confirmations?conversationId=` | Admin    | Not read              | The member's receipts in one chat                                                                                                       |
-| `POST /confirmations`                | Admin    | Required              | The phrase of one card                                                                                                                  |
-| `POST /confirmations/check`          | Admin    | Required              | Check a transcript: `matched` or `refused`                                                                                              |
+| `GET /confirmations?conversationId=` | Operator | Not read              | The member's receipts in one chat                                                                                                       |
+| `POST /confirmations`                | Operator | Required              | The phrase of one card                                                                                                                  |
+| `POST /confirmations/check`          | Operator | Required              | Check a transcript: `matched` or `refused`                                                                                              |
 | `GET /macs`, `POST /macs`            | Admin    | Not read              | List the Macs, or start an enrollment                                                                                                   |
 | `POST /macs/:macId/revoke`           | Admin    | Not read              | Revoke a Mac and remove its DNS names                                                                                                   |
 | `POST /macs/:macId/engine`           | Admin    | Not read              | Choose the engine of a Mac                                                                                                              |

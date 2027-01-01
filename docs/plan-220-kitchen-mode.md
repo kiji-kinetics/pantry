@@ -1,9 +1,9 @@
 # Plan 220 — Kitchen mode: one decision at a time on a wall screen
 
 Status: proposed, 30 December 2026. The owner saw the mocks and the prototype the same day
-and asked for this plan. Phases 1 to 4 are built (31 December 2026). Phases 1, 2 and 3 are
-on `dev`. None of them is released. Where the build changed the design, the text says
-"Built:". Phases 5 and 6 are not built. The facts are from `dev` `bef0a4cc2`.
+and asked for this plan. Phases 1 to 4 and Undo are built (31 December 2026), and phases 5
+and 6 too (1 January 2027). Phases 1 and 2 are released since 31 December 2026. Where the
+build changed the design, the text says "Built:". The facts are from `dev` `bef0a4cc2`.
 
 Owner: the Portal surface (`surfaces/portal`) owns the screen. The foundation
 (`foundation/operations`, `foundation/ui`) owns the decision, its signal and the shared
@@ -249,27 +249,47 @@ who leaves kitchen mode has the Portal of that member. Phase 5 makes the boundar
 sign-in that is marked as a shared screen. The gate then refuses a level above 2 for that
 session, and the session opens kitchen mode and the wall screens only.
 
+Built: no person signs in on the wall. The tablet opens `/kitchen` and shows a code. An
+owner or an admin types it in **Settings › Kitchen screens**, and the tablet then has a
+session of its own. FND-06, FND-12 and PRT-01 give the rules. In short:
+
+- **The employees answer.** Each person in the kitchen can answer the decisions that wait
+  for the whole shop, up to level 2. The record says "Oven wall" and names no person.
+- **The screen is an operator.** An open tablet on a wall must not have the rights of the
+  owner. So the server gives the session a short list of addresses, and each other address
+  refuses it. It has no sales, no customers, no chat and no books.
+- **The baking decisions are the exception.** A counter level and a step of the bake plan
+  need an admin. They are the reason for this screen, so the screen answers them with the
+  right of the member who paired it. When that member loses the right, the screen does too.
+- **A card that one person asked for stays with that person.** The chat of the owner can
+  ask for a level, and the card then waits on the device of the owner. The wall counts it
+  and does not show it. If not, each person in the kitchen could say yes in the name of the
+  owner.
+- **Kitchen mode from Today stays** as it was: the member is signed in, and the limits are
+  rules of the view.
+
 ## Phases
 
 A size is the count of added and removed lines, without tests and documents, as in
 Plan 200. Each size is a first estimate, not a measurement.
 
-| Phase | Content                                                                                           | Size  | Needs             |
-| ----- | ------------------------------------------------------------------------------------------------- | ----- | ----------------- |
-| 1     | The screen by tap: quiet, one decision, the outcome, Later, the level and `written` rules, 320 px | 1,180 | Built             |
-| 2     | The signal: the decisions socket, the sound, the timed read, Today current                        | 330   | Built             |
-| 3     | Voice on the screen: the hold button, the answer in place, the phrase line                        | 1,448 | Built             |
-| 4     | The subject and the picture: the contract field, the photo, the live facts of a bake decision     | 743   | Built             |
-| 5     | The shared screen sign-in: the marked session, the level limit in the gate                        | 900   | An owner decision |
-| 6     | The bench button: two keys of a Bluetooth pad answer the decision on screen                       | 200   | Phase 1           |
+| Phase | Content                                                                                           | Size  | Needs   |
+| ----- | ------------------------------------------------------------------------------------------------- | ----- | ------- |
+| 1     | The screen by tap: quiet, one decision, the outcome, Later, the level and `written` rules, 320 px | 1,180 | Built   |
+| 2     | The signal: the decisions socket, the sound, the timed read, Today current                        | 330   | Built   |
+| 3     | Voice on the screen: the hold button, the answer in place, the phrase line                        | 1,448 | Built   |
+| 4     | The subject and the picture: the contract field, the photo, the live facts of a bake decision     | 743   | Built   |
+| 5     | The shared screen sign-in: the marked session, the level limit in the gate                        | 2,644 | Built   |
+| 6     | The bench button: two keys of a Bluetooth pad answer the decision on screen                       | 200   | Phase 1 |
 
 The sizes of phases 1 and 2 are measured: 1,512 lines together, where the estimate was
 2,100. The size of phase 3 is measured too: 1,448 lines, about twice its estimate. The chat turn with
 no chat page (300 lines) and the states of the bar were not in the estimate. The size of
 phase 4 is measured: 743 lines, where the estimate was 500. About 120 of them are the
 example data of the preview. **Undo** came after phase 4 and has no phase of its own: 624
-lines, and about 80 of them moved to a file of their own. The rest of the plan is about 1,100 lines. Phase 6 is one
-session. Phase 5 is two sessions.
+lines, and about 80 of them moved to a file of their own. The size of phase 5 is measured:
+2,644 lines, where the estimate was 900. The estimate did not have the pairing, the page
+`/kitchen` and the section in Settings.
 
 The spec changes go with each phase: PRT-01 (Today, kitchen mode), FND-12 (the signal,
 the subject), VOX-01 (the hold button, the answer in place).
@@ -281,6 +301,10 @@ the subject), VOX-01 (the hold button, the answer in place).
   guard journey `tests/e2e/idle-tenant-cost.test.ts` passes with phase 2.
 - **No new write for a decision.** An answer writes what it writes today. Later is in the
   memory of the browser. A signal writes nothing (measured in `kitchen-mode.test.ts`).
+- **A shared screen** writes one pairing row for each code that it shows, and none when it
+  is paired. Its session extends at most one time an hour: 720 rows in 30 days for a
+  screen that is on day and night, under USD 0.001. It reads the session each 30 minutes.
+  A removed or idle screen has no timer, no queue and no alarm in the Organisation.
 - **An open page has a socket, and the sockets of an Organisation are swept.** While one
   page with a signal socket is open, the Organisation Actor sweeps every 5 minutes and
   writes 5 rows: 60 rows an hour, with one page or with many (measured in
@@ -330,6 +354,20 @@ administrator each keep a signal socket.
    refused and the level of the owner stays.
 7. A signal to two open screens writes nothing.
 
+**The shared screen**, `workers/platform/tests/e2e/kitchen-screen.test.ts` (artifact
+`output/kitchen-mode/kitchen-screen.json`).
+
+1. A tablet gets a code. A wrong origin, a wrong secret, an operator and a used code are
+   refused. An admin pairs it.
+2. The tablet reads the bakes, the stock and the order queue. Thirteen other doors, such
+   as the members, the chat, the costs and another shop, answer 403.
+3. A schedule asks for a counter level. The card shows on the wall, and a tap allows it and
+   takes it back. A discount and a card that one person asked for do not show there.
+4. The activity names "Oven wall". Another admin cannot undo the answer of the wall, and
+   the wall cannot undo the answer of an admin.
+5. The member who paired the screen gets a lower role, and the baking decisions leave it.
+   The member leaves the shop, or an admin removes the screen, and the tablet is out.
+
 **The screen**, `python3 scripts/plan-220/run-browser.py` (pictures and
 `kitchen-mode-results.json` in `output/playwright/plan-220`). The page is the Today
 preview, and the browser answers the decisions and the socket.
@@ -352,6 +390,15 @@ preview, and the browser answers the decisions and the socket.
 8. **Undo** takes no tap at first, and then sends the undo of that card. An undo that Pantry
    refuses shows the reason, and the outcome stays. A change with no undo shows no button.
 9. **Exit** goes back to Today, where the decision is a card.
+
+**The page of the shared screen**, the same command (`kitchen-screen-results.json`).
+
+1. `/kitchen` shows a code, and a code fits at 320 px. After the pairing, the wall shows
+   with no reload: three tiles, no link, no **Exit** and no name of a person.
+2. A tap allows a level, and the outcome says "Approved on this screen". **Undo** takes it
+   back. The page asks for no chat, no sales and no member.
+3. A removed screen goes back to a code at once.
+4. Settings refuses a wrong code with its reason, pairs the screen and removes it.
 
 **The voice**, the same command (`kitchen-voice-results.json`). The listening worker, its
 models and the tones are the real ones, and a macOS voice speaks into the microphone
@@ -376,7 +423,7 @@ to 6 pieces while the card waits, and the allow still runs. In
 
 Not proved yet: a photo of a real shop on a real tablet, the button on a real tablet with a finger, a real voice with a mixer on,
 the wake phrase on this screen, a member with the role of a viewer on the wall, the screen
-in Japanese, and the boundary of phase 5. The first real check is one shift in a kitchen: count the
+in Japanese. The first real check is one shift in a kitchen: count the
 touches and the walks.
 
 ## Not in this plan
@@ -397,14 +444,17 @@ touches and the walks.
 1. **D1, the start.** Recommendation: build phases 1 and 2 first, then use the screen for
    one shift before the other phases. Cost: two sessions, about 2,100 lines. Default: no
    build starts without the owner's word.
-2. **D2, the member on the wall.** Recommendation: the tablet signs in as the owner until
-   phase 5, with the limit of level 2 as a rule of the view. Cost: each person in the
-   kitchen can leave kitchen mode and act as the owner. The other choice is a member for
-   the kitchen with the role of an operator: safer, but that member has no chat, so it
-   has no spoken question. Default: the owner's own session.
-3. **D3, questions from an operator.** Recommendation: in phase 5, a shared screen
-   session may ask Sous Chef the reads of its role by voice, and no change. Cost: one new
-   capability and its policy row. Default: not built before phase 5.
+2. **D2, the member on the wall.** Decided, 1 January 2027: no member. The owner gave the
+   choice to the build, with the employees of the Organisation as the example. The tablet
+   has a session of its own, and each employee answers on it ("The shared screen" above).
+   Not chosen: the session of the owner, because each person in the kitchen could then act
+   as the owner, and a member for the kitchen, because that account needs a Google address
+   and a person who looks after it.
+3. **D3, questions on a shared screen.** Not built. A turn of Sous Chef acts for one
+   person and has the reads of that person. A turn for a screen needs a limit to the reads
+   of an operator, and no such limit exists. A wall with a signed-in member still takes
+   spoken questions. Recommendation: build it when a shift shows that the kitchen asks.
+   Default: not built.
 4. **D4, the quiet screen.** Recommendation: the tiles and the counter, as in the mock.
    Later, the decision can take the kitchen order screen and the Bakes board too, as one
    shared layer (about 400 lines). Default: the tiles and the counter only.

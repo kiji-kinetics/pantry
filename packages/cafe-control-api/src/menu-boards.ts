@@ -65,13 +65,6 @@ export type MenuScreenSummary = Readonly<{
   languages: readonly MenuLanguage[];
 }>;
 
-export type MenuScreenPairing = Readonly<{
-  pairingId: string;
-  code: string;
-  secret: string;
-  expiresAt: number;
-}>;
-
 export type MenuScreenPairingState =
   | Readonly<{ state: "waiting"; expiresAt: number; token?: never }>
   | Readonly<{ state: "paired"; token: string; expiresAt?: never }>;
@@ -216,12 +209,6 @@ export const MENU_SCREEN_SIGNAL = "menu_screen_changed";
 
 export const MENU_SCREEN_SOCKET_PROTOCOL = "pantry-screen.v1";
 
-export const MENU_SCREEN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-export function isMenuScreenCode(value: unknown): value is string {
-  return typeof value === "string" && /^[A-HJ-NP-Z2-9]{6}$/u.test(value);
-}
-
 export function parseMenuScreenSignal(raw: unknown): boolean {
   if (typeof raw !== "string") return false;
   try {
@@ -234,24 +221,6 @@ export function parseMenuScreenSignal(raw: unknown): boolean {
   } catch {
     return false;
   }
-}
-
-export function parseMenuScreenPairing(
-  value: unknown,
-): MenuScreenPairing | null {
-  return isRecord(value) &&
-    hasExactKeys(value, ["pairingId", "code", "secret", "expiresAt"]) &&
-    isShortId(value.pairingId) &&
-    isMenuScreenCode(value.code) &&
-    isSecret(value.secret) &&
-    isPositiveInteger(value.expiresAt)
-    ? {
-        pairingId: value.pairingId,
-        code: value.code,
-        secret: value.secret,
-        expiresAt: value.expiresAt,
-      }
-    : null;
 }
 
 export function parseMenuScreenPairingState(
@@ -708,10 +677,6 @@ function isShortId(value: unknown): value is string {
 
 function isMenuText(value: unknown): value is string {
   return typeof value === "string" && value.length <= 1_000;
-}
-
-function isSecret(value: unknown): value is string {
-  return typeof value === "string" && /^[A-Za-z0-9_-]{32,128}$/u.test(value);
 }
 
 function isScreenToken(value: unknown, purpose: "menu" | "panel"): value is string {

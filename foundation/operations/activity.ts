@@ -61,6 +61,7 @@ type ActivityStart = Readonly<{
   key: readonly string[];
   caller: ActivityCaller;
   personId: string | null;
+  screenName?: string | null;
   readerKey: string;
   what:
     | Readonly<{ kind: "tool"; tool: string; effect: ActivityEffect }>
@@ -77,6 +78,7 @@ export type ActivityLine = Readonly<{
   activityId: string;
   caller: ActivityCaller;
   personId: string | null;
+  screenName: string | null;
   operation: string | null;
   tool: string | null;
   effect: ActivityEffect | null;
@@ -94,7 +96,7 @@ export const ACTIVITY_RETENTION_MS = 90 * 24 * 60 * 60 * 1_000;
 const ACTIVITY_DELETE_PAGE = 1_000;
 
 const COLUMNS = `activity_id AS activityId, caller, person_id AS personId,
-  operation, tool, effect, subject_type AS subjectType, subject_id AS subjectId,
+  screen_name AS screenName, operation, tool, effect, subject_type AS subjectType, subject_id AS subjectId,
   status, ref_kind AS refKind, ref_id AS refId, case_id AS caseId,
   session_id AS sessionId, turn_id AS turnId, call_id AS callId,
   execution_id AS executionId, started_at AS startedAt, settled_at AS settledAt`;
@@ -150,9 +152,10 @@ async function insertActivity(
       `INSERT INTO activity (
          organisation_id, activity_id, caller, person_id, reader_key, read_role,
          operation, tool, effect, subject_type, subject_id, case_id, session_id,
-         turn_id, call_id, execution_id, status, started_at, settled_at
+         turn_id, call_id, execution_id, status, started_at, settled_at,
+         screen_name
        ) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15,
-                ?16, ?17, ?18, ?19
+                ?16, ?17, ?18, ?19, ?23
        WHERE EXISTS (SELECT 1 FROM organisation_placement
          WHERE organisation_id = ?1 AND placement_epoch = ?20
            AND placement_cell_id = ?21 AND fence_token = ?22
@@ -182,6 +185,7 @@ async function insertActivity(
       scope.placement.placementEpoch,
       scope.placement.placementCellId,
       scope.fenceToken,
+      start.screenName ?? null,
     )
     .run();
   return activityId;
@@ -359,6 +363,7 @@ function parseActivityLine(row: Record<string, unknown>): ActivityLine | null {
     activityId: row.activityId,
     caller,
     personId: text(row.personId),
+    screenName: text(row.screenName),
     operation: text(row.operation),
     tool: text(row.tool),
     effect,

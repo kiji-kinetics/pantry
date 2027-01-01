@@ -145,6 +145,7 @@ export const bakeLevelSet = defineOperation({
     capability: CAPABILITY_KEYS.bakePropose,
     role: "admin",
     readRole: "viewer",
+    sharedScreen: "may_decide",
   },
   content: {
     scope: "kitchen:bakes",

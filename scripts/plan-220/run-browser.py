@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Run kitchen mode in a browser (Plan 220, phases 1 to 3).
+"""Run kitchen mode in a browser (Plan 220).
 
     python3 scripts/plan-220/run-browser.py
 
-Pictures of each screen, `kitchen-mode-results.json` and
-`kitchen-voice-results.json` go to output/playwright/plan-220. The voice
+Pictures of each screen and the `-results.json` of each journey go to
+output/playwright/plan-220. The voice
 journey speaks into the page with the `say` command of macOS.
 """
 import argparse
@@ -20,7 +20,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 ARTIFACTS = ROOT / "output/playwright/plan-220"
 PORTAL = "http://127.0.0.1:3198"
-JOURNEYS = ("kitchen-mode", "kitchen-voice")
+JOURNEYS = ("kitchen-mode", "kitchen-voice", "kitchen-screen")
 SPOKEN = "What should I bake this afternoon?"
 
 

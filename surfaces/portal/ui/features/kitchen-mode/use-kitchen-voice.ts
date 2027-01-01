@@ -1,4 +1,5 @@
 import {
+  refuseVoiceChat,
   showVoiceCards,
   voiceSessionFor,
 } from "@kiji-kinetics/surface-voice/ui/features/voice/host";
@@ -24,7 +25,10 @@ export type KitchenVoice = Readonly<{
   close: () => void;
 }>;
 
-export function useKitchenVoice(organisationId: string): KitchenVoice {
+export function useKitchenVoice(
+  organisationId: string,
+  takes: "questions" | "short_commands",
+): KitchenVoice {
   const session = voiceSessionFor(organisationId);
   const chat = React.useMemo(
     () => new SpokenChat(organisationId, session),
@@ -36,13 +40,14 @@ export function useKitchenVoice(organisationId: string): KitchenVoice {
   const answering = React.useSyncExternalStore(chat.subscribe, chat.working);
   const [closed, setClosed] = React.useState(() => session.turn()?.id ?? 0);
   React.useEffect(() => {
-    const detach = chat.attach();
+    const detach =
+      takes === "questions" ? chat.attach() : refuseVoiceChat(organisationId);
     const hideCards = showVoiceCards(organisationId);
     return () => {
       hideCards();
       detach();
     };
-  }, [chat, organisationId]);
+  }, [chat, organisationId, takes]);
 
   const open = turn !== null && turn.id > closed ? turn : null;
   const question =

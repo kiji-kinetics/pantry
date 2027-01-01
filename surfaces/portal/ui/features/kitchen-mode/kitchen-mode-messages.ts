@@ -38,7 +38,14 @@ export const KITCHEN_MODE_MESSAGES = defineMessages({
     notUndone: "It is not undone. Try again.",
     next: "Next decision",
     backToShop: "Back to the shop",
+    approvedHere: (time: string) => `Approved on this screen at ${time}.`,
+    undoneHere: (time: string) => `Taken back on this screen at ${time}.`,
     signedIn: (name: string) => `Signed in: ${name}`,
+    sharedScreen: (name: string) => `Kitchen screen: ${name}`,
+    onOwnDevice: (count: number) =>
+      count === 1
+        ? "1 more decision waits for a person on their own device."
+        : `${count} more decisions wait for a person on their own device.`,
     voiceIsOff: "Voice is off. Tap the microphone to turn it on.",
     openVoice: "Open voice control",
     holdToSpeak: "Hold to speak",
@@ -82,7 +89,12 @@ export const KITCHEN_MODE_MESSAGES = defineMessages({
     notUndone: "元に戻せませんでした。もう一度お試しください。",
     next: "次の判断へ",
     backToShop: "店の状況に戻る",
+    approvedHere: (time) => `${time} にこの画面で承認しました。`,
+    undoneHere: (time) => `${time} にこの画面で元に戻しました。`,
     signedIn: (name) => `ログイン中: ${name}`,
+    sharedScreen: (name) => `キッチンの画面: ${name}`,
+    onOwnDevice: (count) =>
+      `ほかに${count}件の判断が、担当者の端末で回答を待っています。`,
     voiceIsOff: "音声操作はオフです。マイクをタップしてオンにできます。",
     openVoice: "音声操作を開く",
     holdToSpeak: "押したまま話す",

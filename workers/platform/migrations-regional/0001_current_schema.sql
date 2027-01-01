@@ -3120,6 +3120,10 @@ CREATE TABLE activity (
   caller TEXT NOT NULL CHECK (caller IN ('page', 'voice', 'agent', 'workflow')),
   -- The person who acts, or for whom the agent acts.
   person_id TEXT CHECK (person_id IS NULL OR length(person_id) BETWEEN 1 AND 200),
+  -- The name of the shared screen that acted. The person is the one who paired it.
+  screen_name TEXT CHECK (
+    screen_name IS NULL OR length(screen_name) BETWEEN 1 AND 80
+  ),
   reader_key TEXT NOT NULL CHECK (length(reader_key) BETWEEN 1 AND 600),
   read_role TEXT CHECK (
     read_role IS NULL OR read_role IN ('viewer', 'operator', 'admin', 'owner')
@@ -3206,6 +3210,8 @@ CREATE TABLE operation_decision (
   decided_factor TEXT CHECK (
     decided_factor IS NULL OR decided_factor IN ('card', 'phrase')
   ),
+  -- The shared screen that answered. Null: a person on their own device.
+  decided_screen_id TEXT,
   created_at INTEGER NOT NULL CHECK (created_at >= 0),
   expires_at INTEGER NOT NULL CHECK (expires_at > created_at),
   decided_at INTEGER CHECK (decided_at IS NULL OR decided_at >= created_at),

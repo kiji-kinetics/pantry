@@ -1,6 +1,7 @@
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { canonicalJson } from "@kiji-kinetics/std";
+import { roleReaches } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { personReaderKey } from "./activity";
 import { operationDecider, tellDecisionEnd } from "./answer";
@@ -8,10 +9,10 @@ import { readOperationDecision } from "./decisions";
 import {
   hasOperationGrant,
   readReceipt,
-  roleReaches,
   runOperation,
   type GateAnswer,
 } from "./gate";
+import { decidingMember } from "./shared-screen";
 import {
   decideRoleOf,
   levelOf,
@@ -66,7 +67,8 @@ export async function undoAllowedOperation(
   operation: Operation<Env>;
   answer: GateAnswer;
 }> | null> {
-  const { scope, member, decisionId, now } = given;
+  const { scope, decisionId, now } = given;
+  const { screen, userId } = given.member;
   const decision = await readOperationDecision(
     scope.database,
     given.organisationId,
@@ -75,12 +77,15 @@ export async function undoAllowedOperation(
   );
   if (
     decision?.state !== "done" ||
-    decision.decidedByUserId !== member.userId ||
+    decision.decidedByUserId !== userId ||
+    (screen !== undefined && decision.decidedScreenId !== screen.screenId) ||
     now - decision.decidedAt > UNDO_MS
   )
     return null;
   const allowed = operationDecider.use().registry.find(decision.operation);
-  if (allowed === null) return null;
+  const member =
+    allowed === null ? null : decidingMember(allowed, decision, given.member);
+  if (allowed === null || member === null) return null;
   const context: Omit<OperationContext<Env>, "actor" | "key"> = {
     env,
     scope,

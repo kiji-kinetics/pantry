@@ -13,13 +13,15 @@ import {
   MENU_SCREEN_PAGES_HEADER,
   MENU_SCREEN_SOCKET_PROTOCOL,
   parseMenuScreenFeed,
-  parseMenuScreenPairing,
   parseMenuScreenPairingState,
   parseMenuScreenSignal,
   type MenuBoardRelease,
   type MenuScreenFeed,
-  type MenuScreenPairing,
 } from "@kiji-kinetics/cafe-control-api";
+import {
+  parseScreenPairing,
+  type ScreenPairing,
+} from "@kiji-kinetics/control-api/portal/screen-pairing";
 import {
   parseMenuScreenPickup,
   type MenuScreenPickup,
@@ -45,7 +47,7 @@ const FIRST_PAGE_AFTER_MS = 60_000;
 
 type Stored = Readonly<{
   token: string | null;
-  pairing: MenuScreenPairing | null;
+  pairing: ScreenPairing | null;
   saved: MenuScreenFeed | null;
 }>;
 
@@ -56,7 +58,7 @@ type PlayerState =
   | Readonly<{ kind: "panel"; token: string; unpair: () => void }>
   | Readonly<{
       kind: "pairing";
-      pairing: MenuScreenPairing | null;
+      pairing: ScreenPairing | null;
       failure: PairingFailure | null;
     }>
   | Readonly<{
@@ -211,7 +213,7 @@ function PlayingBoard(
 
 function PairingScreen(
   props: Readonly<{
-    pairing: MenuScreenPairing | null;
+    pairing: ScreenPairing | null;
     failure: PairingFailure | null;
   }>,
 ): React.ReactNode {
@@ -301,7 +303,7 @@ class Player {
       if (this.#stopped) return;
       pairing =
         response?.ok === true
-          ? parseMenuScreenPairing(await response.json().catch(() => null))
+          ? parseScreenPairing(await response.json().catch(() => null))
           : null;
       if (pairing === null) {
         const failure = response?.status === 429 ? "limit" : "network";
@@ -549,7 +551,7 @@ function readStored(): Stored {
         : null;
     return {
       token,
-      pairing: token === null ? parseMenuScreenPairing(value.pairing) : null,
+      pairing: token === null ? parseScreenPairing(value.pairing) : null,
       saved: token === null ? null : parseMenuScreenFeed(value.saved),
     };
   } catch {
