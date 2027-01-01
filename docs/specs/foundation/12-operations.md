@@ -225,7 +225,7 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `delivery_schedule.set`               | `commerce.delivery_schedule.manage`       | Admin                      |     2 | Itself, with the schedule before      | `value` | Orders › Delivery dates (COM-04)                   |
 | `shop_location.set`                   | `commerce.shop_location.manage`           | Admin                      |     2 | Final                                 | `value` | Hours & roster (COM-04)                            |
 | `recipe.save`                         | `commerce.recipe.save`                    | Operator                   |     2 | Final                                 | `key`   | Recipes, Costs & margins                           |
-| `bake_level.set`                      | `kitchen.bake.propose`                    | Admin                      |     2 | Itself, with the values before        | `key`   | Bakes › level drawer (KIT-05)                      |
+| `bake_level.set`                      | `kitchen.bake.propose`                    | Admin                      |     2 | Itself, or `bake_plan_step.withdraw`  | `key`   | Bakes › level drawer (KIT-05)                      |
 | `stock.receive`                       | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Stock: Receive supplies (COM-03)                   |
 | `stock.count`                         | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Stock: Count stock (COM-03)                        |
 | `stock.adjust`                        | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Stock: Adjust stock (COM-03)                       |
@@ -264,7 +264,8 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `email_draft.edit_undo`               | `marketing.email_draft.edit`              | Operator                   |     1 | Itself: the change again              | `value` | No caller                                          |
 | `shop_day.close`                      | `cafe.shop_day.close`                     | Operator                   |     2 | Final                                 | `key`   | Bakes: Close the day (KIT-05)                      |
 | `counter_leftovers.discard`           | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Bakes: leftovers (KIT-05)                          |
-| `bake_plan.accept`                    | `kitchen.bake.propose`                    | Admin                      |     2 | Final                                 | `key`   | Bakes: the plan (KIT-05)                           |
+| `bake_plan.accept`                    | `kitchen.bake.propose`                    | Admin                      |     2 | `bake_plan_step.withdraw`             | `key`   | Bakes: the plan (KIT-05)                           |
+| `bake_plan_step.withdraw`             | `kitchen.bake.propose`                    | Admin                      |     2 | Final                                 | `key`   | Kitchen mode: Undo (KIT-05)                        |
 | `bake_plan.dismiss`                   | `kitchen.bake.propose`                    | Admin                      |     2 | Final                                 | `value` | Bakes: the plan (KIT-05)                           |
 | `hand_bake.record`                    | `kitchen.bake.propose`                    | Operator                   |     2 | Final                                 | `key`   | The agent (KIT-05)                                 |
 | `bake_run.pause`                      | `kitchen.bake_run.pause`                  | Operator                   |     1 | `bake_run.resume`                     | `value` | Bakes, Slack card (KIT-05)                         |
@@ -787,6 +788,9 @@ from the decision, so a second call makes no second change.
   operation has none. A step that changed nothing (`changed: false`) has none, so nobody
   takes back the change of another person. An operation can also say that one change has
   none: its `undo.input` gives null, as for the first counter level of a product.
+- An operation with two kinds of change can name two undo operations (`one_of`). A counter
+  level goes back with `bake_level.set`, and a weekday level with
+  `bake_plan_step.withdraw`.
 - The chat that asked gets one more turn: the change happened, and the same person took it
   back. It waits for a turn that runs. A Slack thread gets no such turn, because it keeps
   one turn for each card.

@@ -166,9 +166,6 @@ export const BAKE_TEXTS = defineServerTexts({
     "この商品にはまだ目安がありません。曜日ごとの目安の前に、基本の目安を設定してください。",
   "The first date must be today or later and on that weekday, and a level holds at least one tray.":
     "開始日は今日以降のその曜日にしてください。また、目安は1トレイ以上にしてください。",
-  "The level of {product} on that day is {current} now, not {from}. Read it again.":
-    "その日の{product}の目安は、{from}個ではなく、今は{current}個です。もう一度読み込んでください。",
-  "The level was removed.": "目安は削除されました。",
   "A new level needs the name of the product, the pieces on one tray and who bakes it.":
     "新しい目安には、商品名、1トレイの個数、焼く担当が必要です。",
   "The recipe workflow has no applied revision. Apply it in Kitchen first.":

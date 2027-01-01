@@ -205,8 +205,9 @@ turn for each card.
 **What has an undo.** A counter level, a discount, a sold-out mark, the order ahead
 settings and the delivery schedule have one. The undo of a counter level puts each value
 back. Pantry refuses it when a person changed the level after the decision (KIT-05). The
-first level of a product and the level of one weekday have none yet. `bake_plan.accept` and
-`menu_board.publish` are final (FND-12).
+level of one weekday and an accepted step of the bake plan go back with
+`bake_plan_step.withdraw`, together with the product that gave its oven time. The first
+level of a product has no undo, and `menu_board.publish` is final (FND-12).
 
 ### Voice on the screen
 

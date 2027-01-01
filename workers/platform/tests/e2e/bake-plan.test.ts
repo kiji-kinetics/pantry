@@ -58,8 +58,10 @@ import {
 } from "./slack-journey-support";
 import {
   allowWaitingOperation,
+  decideOperation,
   operate,
   saveShopHours,
+  undoOperation,
   waitingOperations,
 } from "./operation-support";
 import { bindProductWorkflow } from "./simulator-support";
@@ -141,6 +143,7 @@ type PastDay = Readonly<{
 
 type BakePlanJourney = Journey & {
   readPlanArgs: Record<string, unknown>;
+  acceptArgs: Record<string, unknown>;
   keepArgs: Record<string, unknown>;
 };
 
@@ -172,6 +175,7 @@ async function bakePlanJourney(): Promise<void> {
     inventoryItemId: "",
     proposalId: "",
     readPlanArgs: {},
+    acceptArgs: {},
     keepArgs: {},
   };
   network.use(
@@ -532,6 +536,73 @@ async function bakePlanJourney(): Promise<void> {
     reasonText: raise.suggestion?.reasonText ?? "",
     lower: null,
   };
+  const pairOf = async () => {
+    const { levels: now } = await readBoard(organisationId, viewer.session);
+    return Promise.all(
+      [products.raise, products.lower].map(async (product) => ({
+        days: now.find(
+          ({ inventoryItemId }) => inventoryItemId === product.inventoryItemId,
+        )?.dayLevels,
+        steps: await stepCount(organisationId, product),
+      })),
+    );
+  };
+  const untouched = [
+    { days: [], steps: 0 },
+    { days: [], steps: 0 },
+  ];
+  journey.acceptArgs = {
+    ...accept,
+    lower: {
+      inventoryItemId: products.lower.inventoryItemId,
+      fromPieces: 36,
+      toPieces: 24,
+    },
+  };
+  await scriptedChat(fixture, admin, "ACCEPTPAIR");
+  const [wrongPair] = await waitingOperations(fixture, admin);
+  if (wrongPair === undefined) throw new Error("The pair had no card");
+  const halfStale = await decideOperation(fixture, admin, wrongPair, "allow");
+  expect(halfStale).toMatchObject({
+    status: 409,
+    body: { error: "bake_plan_stale" },
+  });
+  expect(await pairOf()).toEqual(untouched);
+
+  journey.acceptArgs = {
+    ...accept,
+    lower: {
+      inventoryItemId: products.lower.inventoryItemId,
+      fromPieces: 30,
+      toPieces: 24,
+    },
+  };
+  const pairChat = await scriptedChat(fixture, admin, "ACCEPTPAIR");
+  const [pairCard] = await waitingOperations(fixture, admin);
+  if (pairCard === undefined) throw new Error("The pair had no card");
+  const pairAccepted = await allowWaitingOperation(fixture, admin, pairChat);
+  expect(pairAccepted.status, JSON.stringify(pairAccepted.body)).toBe(200);
+  expect(pairAccepted.body).toMatchObject({
+    undo: true,
+    outcome: { steps: 2, toPieces: 36 },
+  });
+  expect(await pairOf()).toMatchObject([
+    { days: [{ weekday, levelPieces: 36 }], steps: 1 },
+    { days: [{ weekday, levelPieces: 24 }], steps: 1 },
+  ]);
+  const pairUndone = await undoOperation(fixture, admin, pairCard);
+  expect(pairUndone.status, JSON.stringify(pairUndone.body)).toBe(200);
+  expect(pairUndone.body).toMatchObject({
+    said: { en: "The level of that weekday is 30 pieces again." },
+  });
+  expect(await undoOperation(fixture, admin, pairCard)).toEqual(pairUndone);
+  expect(await pairOf()).toEqual(untouched);
+  const afterUndo = await readPlan(base, viewer);
+  for (const key of ["raise", "lower"] as const) {
+    expect(row(afterUndo, key)).toEqual(row(before, key));
+    expect(row(afterUndo, key).suggestion).not.toBeNull();
+  }
+
   const acceptUrl = `${base}/operations/bake_plan.accept`;
   const byViewer = await send(acceptUrl, viewer.session, "POST", {
     input: accept,
@@ -750,7 +821,7 @@ async function bakePlanJourney(): Promise<void> {
   expect(row(await readPlan(base, viewer), "deadline").levelPieces).toBe(24);
   const confirmed = await allowWaitingOperation(fixture, owner, proposal);
   expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
-  expect(confirmed.body).toMatchObject({ undo: false });
+  expect(confirmed.body).toMatchObject({ undo: true });
   expect(await stepCount(organisationId, products.deadline)).toBe(1);
   const refusedProposal = await operatorAsks(fixture, operator, "PROPOSELEVEL");
   expect(refusedProposal.status).toBe(404);
@@ -798,6 +869,7 @@ async function bakePlanJourney(): Promise<void> {
         card: { text: card?.text, buttons: cardButtons(card) },
         steps: {
           accepted: accepted.body,
+          undoneWithItsPair: pairUndone.body,
           priceStep: priceStep.body,
           priceAction: {
             verb: "commerce.menu.change_price",
@@ -811,6 +883,7 @@ async function bakePlanJourney(): Promise<void> {
           operatorAccept: byOperator.body,
           pastFirstDate: pastDate.body,
           staleAccept: stale.body,
+          stalePair: halfStale.body,
           viewerPriceStep: viewerPriceStep.body,
           viewerPrice: viewerPrice.body,
           stalePrice: stalePrice.body,
@@ -829,6 +902,11 @@ function scripts(journey: BakePlanJourney): Readonly<Record<string, Script>> {
       tool: "bake_plan_read",
       args: () => ({ timeZone: TIME_ZONE }),
       ask: [],
+    },
+    ACCEPTPAIR: {
+      tool: "bake_plan_accept",
+      args: () => journey.acceptArgs,
+      ask: ["kitchen.bake.propose"],
     },
     PROPOSELEVEL: {
       tool: "bake_level_set",

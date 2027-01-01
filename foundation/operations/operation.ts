@@ -83,12 +83,27 @@ type OperationDestination = Readonly<{
   turnCapability: CapabilityKey;
 }>;
 
-type OperationUndo<Input, Outcome> =
+type UndoStep = Readonly<{ id: string; input: unknown }>;
+
+type OperationUndoSpec<Input, Outcome> =
   | Readonly<{ kind: "final" }>
   | Readonly<{
       kind: "operation";
       id: string;
       input: (input: Input, outcome: Outcome) => unknown;
+    }>
+  | Readonly<{
+      kind: "one_of";
+      ids: readonly string[];
+      step: (input: Input, outcome: Outcome) => UndoStep | null;
+    }>;
+
+type OperationUndo =
+  | Readonly<{ kind: "final" }>
+  | Readonly<{
+      kind: "operation";
+      ids: readonly string[];
+      step: (input: unknown, outcome: unknown) => UndoStep | null;
     }>;
 
 type OperationRepeat = "key" | "value";
@@ -162,7 +177,7 @@ type OperationSpec<
   destination?: (input: Static<Input>) => OperationDestination;
   level: OperationLevel<Static<Input>>;
   repeat: OperationRepeat;
-  undo: OperationUndo<Static<Input>, Static<Outcome>>;
+  undo: OperationUndoSpec<Static<Input>, Static<Outcome>>;
   readBack: string;
   words?: Words;
   next?: string;
@@ -202,7 +217,7 @@ export type Operation<Bindings = never, Id extends string = string> = Readonly<{
   destination: ((input: unknown) => OperationDestination) | null;
   level: OperationLevel<unknown>;
   repeat: OperationRepeat;
-  undo: OperationUndo<unknown, unknown>;
+  undo: OperationUndo;
   readBack: string;
   words: Words | null;
   next: string | null;
@@ -318,12 +333,24 @@ export function defineOperation<
     undo:
       undo.kind === "final"
         ? undo
-        : {
-            kind: "operation",
-            id: undo.id,
-            input: (input, outcome) =>
-              undo.input(typedInput(input), typedOutcome(outcome)),
-          },
+        : undo.kind === "one_of"
+          ? {
+              kind: "operation",
+              ids: undo.ids,
+              step: (input, outcome) =>
+                undo.step(typedInput(input), typedOutcome(outcome)),
+            }
+          : {
+              kind: "operation",
+              ids: [undo.id],
+              step: (input, outcome) => {
+                const back = undo.input(
+                  typedInput(input),
+                  typedOutcome(outcome),
+                );
+                return back === null ? null : { id: undo.id, input: back };
+              },
+            },
     readBack: spec.readBack,
     words: spec.words ?? null,
     next: spec.next ?? null,
@@ -396,11 +423,11 @@ export function undoStepOf(
   { undo }: Pick<Operation<never>, "undo">,
   input: unknown,
   outcome: unknown,
-): Readonly<{ id: string; input: unknown }> | null {
-  if (undo.kind === "final" || (isRecord(outcome) && outcome.changed === false))
-    return null;
-  const back = undo.input(input, outcome);
-  return back === null ? null : { id: undo.id, input: back };
+): UndoStep | null {
+  return undo.kind === "final" ||
+    (isRecord(outcome) && outcome.changed === false)
+    ? null
+    : undo.step(input, outcome);
 }
 
 export function levelOf({

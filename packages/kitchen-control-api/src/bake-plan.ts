@@ -298,6 +298,36 @@ export const bakePlanAcceptSchema = Type.Object(
 );
 export type BakePlanAcceptInput = Static<typeof bakePlanAcceptSchema>;
 
+export const replacedDayLevelsSchema = Type.Array(
+  Type.Object(
+    {
+      stepId: Type.String({ pattern: "^step_[a-f0-9]{32}(?:_lower)?$" }),
+      revision: PositiveInteger,
+      before: Type.Union([
+        Type.Object(
+          {
+            levelPieces: pieces,
+            previousPieces: Type.Union([pieces, Type.Null()]),
+            effectiveFrom: date,
+            timeZone: Type.String({ pattern: "^[A-Za-z0-9_+/-]{1,64}$" }),
+          },
+          closed,
+        ),
+        Type.Null(),
+      ]),
+    },
+    closed,
+  ),
+  { minItems: 1, maxItems: 2 },
+);
+export type ReplacedDayLevels = Static<typeof replacedDayLevelsSchema>;
+
+export const bakePlanWithdrawSchema = Type.Object(
+  { inventoryItemId: text, steps: replacedDayLevelsSchema },
+  closed,
+);
+export type BakePlanWithdrawInput = Static<typeof bakePlanWithdrawSchema>;
+
 export const bakePlanDismissSchema = Type.Object(
   { inventoryItemId: text, weekday, timeZone: text },
   closed,

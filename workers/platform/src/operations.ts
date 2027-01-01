@@ -182,6 +182,7 @@ import {
 import {
   bakePlanAccept,
   bakePlanDismiss,
+  bakePlanStepWithdraw,
   handBakeRecord,
 } from "@kiji-kinetics/area-kitchen/server/operations/bake-plan";
 import {
@@ -307,6 +308,7 @@ export const AGENT_OPERATIONS = [
   bakeRunResume,
   bakeRunStop,
   bakePlanAccept,
+  bakePlanStepWithdraw,
   bakePlanDismiss,
   handBakeRecord,
   kitchenProductWorkflowBind,

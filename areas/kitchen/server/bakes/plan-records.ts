@@ -1,6 +1,7 @@
 import { localDate } from "@kiji-kinetics/contract-schema/time-zone";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { ReplacedDayLevels } from "@kiji-kinetics/kitchen-control-api";
 
 export type BakeDayLevel = Readonly<{
   weekday: number;
@@ -103,7 +104,10 @@ export function weekdayOf(date: string): number {
 
 export function levelOnDate(
   basePieces: number,
-  days: readonly BakeDayLevel[],
+  days: readonly Pick<
+    BakeDayLevel,
+    "weekday" | "levelPieces" | "previousPieces" | "effectiveFrom"
+  >[],
   date: string,
 ): number {
   const day = days.find((candidate) => candidate.weekday === weekdayOf(date));
@@ -165,31 +169,103 @@ export type LevelStepInput = Readonly<{
   basePieces: number;
   firstDate: string;
   timeZone: string;
-  marginMinor: number | null;
   reason: string;
 }>;
 
-export async function acceptLevelStep(
+type DayRevision = Readonly<{
+  inventoryItemId: string;
+  weekday: number;
+  revision: number;
+}>;
+
+const DAYS_ARE_AT = `NOT EXISTS (
+  SELECT 1 FROM json_each(?) AS expected
+    LEFT JOIN bake_stock_level_day AS day
+      ON day.organisation_id = ?
+     AND day.inventory_item_id = json_extract(expected.value, '$.inventoryItemId')
+     AND day.weekday = json_extract(expected.value, '$.weekday')
+   WHERE COALESCE(day.revision, 0) <> json_extract(expected.value, '$.revision'))`;
+
+const STEP_EXISTS = `EXISTS (SELECT 1 FROM bake_plan_step
+  WHERE organisation_id = ? AND step_id = ?)`;
+
+function replacedDay(
+  current: BakeDayLevel | undefined,
+  stepId: string,
+): ReplacedDayLevels[number] {
+  return {
+    stepId,
+    revision: (current?.revision ?? 0) + 1,
+    before:
+      current === undefined
+        ? null
+        : {
+            levelPieces: current.levelPieces,
+            previousPieces: current.previousPieces,
+            effectiveFrom: current.effectiveFrom,
+            timeZone: current.timeZone,
+          },
+  };
+}
+
+function piecesUntil(
+  current: BakeDayLevel | undefined,
+  input: LevelStepInput,
+  now: number,
+): number | null {
+  return current !== undefined &&
+    localDate(now, input.timeZone) < current.effectiveFrom &&
+    input.firstDate <= current.effectiveFrom
+    ? current.previousPieces
+    : input.fromPieces;
+}
+
+export async function acceptLevelSteps(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
-  input: LevelStepInput,
+  inputs: readonly LevelStepInput[],
   acceptedBy: string,
   now: number,
 ): Promise<
-  | Readonly<{ kind: "accepted" | "repeated"; step: BakePlanStep }>
-  | Readonly<{ kind: "stale"; currentPieces: number }>
+  | Readonly<{
+      kind: "accepted";
+      steps: readonly BakePlanStep[];
+      replaced: ReplacedDayLevels | null;
+    }>
+  | Readonly<{ kind: "stale" }>
 > {
-  const repeated = await readStep(db, organisationId, input.stepId);
-  if (repeated !== null) return { kind: "repeated", step: repeated };
-  const days =
-    (await readDayLevels(db, organisationId, [input.inventoryItemId])).get(
-      input.inventoryItemId,
-    ) ?? [];
-  const currentPieces = levelOnDate(input.basePieces, days, input.firstDate);
-  if (currentPieces !== input.fromPieces)
-    return { kind: "stale", currentPieces };
-  const current = days.find((day) => day.weekday === input.weekday);
-  const step: BakePlanStep = {
+  const repeated = await readSteps(
+    db,
+    organisationId,
+    inputs.map(({ stepId }) => stepId),
+  );
+  if (repeated.length > 0)
+    return { kind: "accepted", steps: repeated, replaced: null };
+  const levels = await readDayLevels(
+    db,
+    organisationId,
+    inputs.map(({ inventoryItemId }) => inventoryItemId),
+  );
+  const changes = inputs.map((input) => {
+    const days = levels.get(input.inventoryItemId) ?? [];
+    return {
+      input,
+      current: days.find((day) => day.weekday === input.weekday),
+      stale:
+        levelOnDate(input.basePieces, days, input.firstDate) !==
+        input.fromPieces,
+    };
+  });
+  if (changes.some(({ stale }) => stale)) return { kind: "stale" };
+  const expected = daysAt(
+    organisationId,
+    changes.map(({ input, current }) => ({
+      inventoryItemId: input.inventoryItemId,
+      weekday: input.weekday,
+      revision: current?.revision ?? 0,
+    })),
+  );
+  const steps = inputs.map((input): BakePlanStep => ({
     stepId: input.stepId,
     inventoryItemId: input.inventoryItemId,
     productName: input.productName,
@@ -197,61 +273,129 @@ export async function acceptLevelStep(
     kind: "level",
     fromValue: input.fromPieces,
     toValue: input.toPieces,
-    marginMinor: input.marginMinor,
+    marginMinor: null,
     firstDate: input.firstDate,
     reason: input.reason,
     acceptedBy,
     acceptedAt: now,
-  };
-  const results = await db.batch([
+  }));
+  const written = await db.batch([
+    ...steps.map((step) => insertStep(db, organisationId, step, expected)),
+    ...changes.map(({ input, current }) =>
+      db
+        .prepare(
+          `INSERT INTO bake_stock_level_day (organisation_id, ${DAY_COLUMNS})
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${STEP_EXISTS}
+           ON CONFLICT (organisation_id, inventory_item_id, weekday) DO UPDATE SET
+             level_pieces = excluded.level_pieces,
+             previous_pieces = excluded.previous_pieces,
+             effective_from = excluded.effective_from,
+             time_zone = excluded.time_zone,
+             revision = excluded.revision,
+             set_by = excluded.set_by,
+             set_at = excluded.set_at
+           WHERE bake_stock_level_day.revision = excluded.revision - 1`,
+        )
+        .bind(
+          organisationId,
+          input.inventoryItemId,
+          input.weekday,
+          input.toPieces,
+          piecesUntil(current, input, now),
+          input.firstDate,
+          input.timeZone,
+          (current?.revision ?? 0) + 1,
+          acceptedBy,
+          now,
+          organisationId,
+          input.stepId,
+        ),
+    ),
+  ]);
+  return written.every(({ meta }) => meta.changes > 0)
+    ? {
+        kind: "accepted",
+        steps,
+        replaced: changes.map(({ input, current }) =>
+          replacedDay(current, input.stepId),
+        ),
+      }
+    : { kind: "stale" };
+}
+
+export async function withdrawLevelSteps(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  steps: readonly Readonly<{
+    step: BakePlanStep;
+    replaced: ReplacedDayLevels[number];
+  }>[],
+  withdrawnBy: string,
+  now: number,
+): Promise<boolean> {
+  const expected = daysAt(
+    organisationId,
+    steps.map(({ step, replaced }) => ({
+      inventoryItemId: step.inventoryItemId,
+      weekday: step.weekday,
+      revision: replaced.revision,
+    })),
+  );
+  const [withdrawn] = await db.batch([
     db
       .prepare(
-        `INSERT INTO bake_stock_level_day (organisation_id, ${DAY_COLUMNS})
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (organisation_id, inventory_item_id, weekday) DO UPDATE SET
-           level_pieces = excluded.level_pieces,
-           previous_pieces = excluded.previous_pieces,
-           effective_from = excluded.effective_from,
-           time_zone = excluded.time_zone,
-           revision = excluded.revision,
-           set_by = excluded.set_by,
-           set_at = excluded.set_at
-         WHERE bake_stock_level_day.revision = ?`,
+        `DELETE FROM bake_plan_step
+          WHERE organisation_id = ? AND kind = 'level'
+            AND step_id IN (SELECT value FROM json_each(?))
+            AND ${DAYS_ARE_AT}`,
       )
       .bind(
         organisationId,
-        input.inventoryItemId,
-        input.weekday,
-        input.toPieces,
-        input.fromPieces,
-        input.firstDate,
-        input.timeZone,
-        (current?.revision ?? 0) + 1,
-        acceptedBy,
-        now,
-        current?.revision ?? 0,
+        JSON.stringify(steps.map(({ step }) => step.stepId)),
+        ...expected,
       ),
-    insertStep(db, organisationId, step),
+    ...steps.map(({ step, replaced: { before, revision } }) => {
+      const key = [
+        organisationId,
+        step.inventoryItemId,
+        step.weekday,
+        revision,
+        organisationId,
+        step.stepId,
+      ];
+      const atThisStep = `WHERE organisation_id = ? AND inventory_item_id = ?
+          AND weekday = ? AND revision = ? AND NOT ${STEP_EXISTS}`;
+      return before === null
+        ? db
+            .prepare(`DELETE FROM bake_stock_level_day ${atThisStep}`)
+            .bind(...key)
+        : db
+            .prepare(
+              `UPDATE bake_stock_level_day
+                  SET level_pieces = ?, previous_pieces = ?, effective_from = ?,
+                      time_zone = ?, revision = revision + 1, set_by = ?,
+                      set_at = ?
+                ${atThisStep}`,
+            )
+            .bind(
+              before.levelPieces,
+              before.previousPieces,
+              before.effectiveFrom,
+              before.timeZone,
+              withdrawnBy,
+              now,
+              ...key,
+            );
+    }),
   ]);
-  if ((results[0]?.meta.changes ?? 0) === 0) {
-    await db
-      .prepare(
-        `DELETE FROM bake_plan_step WHERE organisation_id = ? AND step_id = ?`,
-      )
-      .bind(organisationId, input.stepId)
-      .run();
-    return {
-      kind: "stale",
-      currentPieces: levelOnDate(
-        input.basePieces,
-        (await readDayLevels(db, organisationId, [input.inventoryItemId])).get(
-          input.inventoryItemId,
-        ) ?? [],
-        input.firstDate,
-      ),
-    };
-  }
-  return { kind: "accepted", step };
+  return withdrawn?.meta.changes === steps.length;
+}
+
+function daysAt(
+  organisationId: OrganisationId,
+  days: readonly DayRevision[],
+): readonly [string, OrganisationId] {
+  return [JSON.stringify(days), organisationId];
 }
 
 export async function recordPriceStep(
@@ -259,8 +403,8 @@ export async function recordPriceStep(
   organisationId: OrganisationId,
   step: Omit<BakePlanStep, "kind">,
 ): Promise<BakePlanStep> {
-  const repeated = await readStep(db, organisationId, step.stepId);
-  if (repeated !== null) return repeated;
+  const [repeated] = await readSteps(db, organisationId, [step.stepId]);
+  if (repeated !== undefined) return repeated;
   const priced: BakePlanStep = { ...step, kind: "price" };
   await insertStep(db, organisationId, priced).run();
   return priced;
@@ -270,11 +414,12 @@ function insertStep(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   step: BakePlanStep,
+  expected = daysAt(organisationId, []),
 ) {
   return db
     .prepare(
       `INSERT INTO bake_plan_step (organisation_id, ${STEP_COLUMNS})
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${DAYS_ARE_AT}
        ON CONFLICT (organisation_id, step_id) DO NOTHING`,
     )
     .bind(
@@ -291,22 +436,24 @@ function insertStep(
       step.reason,
       step.acceptedBy,
       step.acceptedAt,
+      ...expected,
     );
 }
 
-async function readStep(
+export async function readSteps(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
-  stepId: string,
-): Promise<BakePlanStep | null> {
-  const row = await db
+  stepIds: readonly string[],
+): Promise<readonly BakePlanStep[]> {
+  const rows = await db
     .prepare(
       `SELECT ${STEP_COLUMNS} FROM bake_plan_step
-        WHERE organisation_id = ? AND step_id = ?`,
+        WHERE organisation_id = ?
+          AND step_id IN (SELECT value FROM json_each(?))`,
     )
-    .bind(organisationId, stepId)
-    .first<StepRow>();
-  return row === null ? null : stepFromRow(row);
+    .bind(organisationId, JSON.stringify(stepIds))
+    .all<StepRow>();
+  return rows.results.map(stepFromRow);
 }
 
 export async function listPlanSteps(
