@@ -347,6 +347,26 @@ it(
       expectedRevision: 1,
     });
     expect(robot.status, JSON.stringify(robot.body)).toBe(200);
+    const byPerson = await setLevel(organisationId, author.session, {
+      ...levelChange(levelOf(inventoryItemId)),
+      baker: { kind: "hand" },
+      expectedRevision: 2,
+    });
+    const robots = {
+      kind: "robots",
+      workflowId: day.level.workflowId,
+      kitchenLocation: day.level.kitchenLocation,
+    };
+    expect(byPerson.body).toMatchObject({
+      outcome: { revision: 3, replaced: { baker: robots } },
+    });
+    const byRobots = await setLevel(organisationId, author.session, {
+      ...levelChange(levelOf(inventoryItemId)),
+      expectedRevision: 3,
+    });
+    expect(byRobots.body).toMatchObject({
+      outcome: { revision: 4, replaced: { baker: { kind: "hand" } } },
+    });
     await shop.runUntil("robot_fall");
     const proposal = await onlyProposal(organisationId, author.session);
     expect(proposal.state).toBe("open");

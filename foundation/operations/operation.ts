@@ -11,6 +11,7 @@ import type {
 } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { isRecord } from "@kiji-kinetics/std";
 import { spokenForm, type HeardWords, type SpokenForm } from "./spoken";
 
 export type Words = OperationWords;
@@ -389,6 +390,17 @@ export function requiredMemberGrant(
     default:
       return null;
   }
+}
+
+export function undoStepOf(
+  { undo }: Pick<Operation<never>, "undo">,
+  input: unknown,
+  outcome: unknown,
+): Readonly<{ id: string; input: unknown }> | null {
+  if (undo.kind === "final" || (isRecord(outcome) && outcome.changed === false))
+    return null;
+  const back = undo.input(input, outcome);
+  return back === null ? null : { id: undo.id, input: back };
 }
 
 export function levelOf({

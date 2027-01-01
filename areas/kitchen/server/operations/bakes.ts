@@ -3,7 +3,9 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   bakeLevelChangeSchema,
   KITCHEN_LOCATION_PATTERN,
+  replacedBakeLevelSchema,
   type BakeLevelChange,
+  type ReplacedBakeLevel,
 } from "@kiji-kinetics/kitchen-control-api";
 import {
   defineOperation,
@@ -22,7 +24,7 @@ import {
   type BakeLevelPlan,
   type BakeLevelRefusal,
 } from "../bakes/levels";
-import type { BakeStockLevel } from "../bakes/records";
+import { isRobotLevel, type BakeStockLevel } from "../bakes/records";
 import {
   bakeWords as words,
   dayLevelFacts,
@@ -38,6 +40,7 @@ const levelOutcome = Type.Object(
     levelPiecesToday: Type.Integer({ minimum: 1 }),
     revision: Type.Integer({ minimum: 1 }),
     changed: Type.Boolean(),
+    replaced: Type.Union([replacedBakeLevelSchema, Type.Null()]),
   },
   { additionalProperties: false },
 );
@@ -147,7 +150,24 @@ export const bakeLevelSet = defineOperation({
   },
   level: 2,
   repeat: "key",
-  undo: { kind: "final" },
+  undo: {
+    kind: "operation",
+    id: "bake_level.set",
+    input: ({ inventoryItemId }, { replaced, revision }) =>
+      replaced === null
+        ? null
+        : ({
+            inventoryItemId,
+            levelPieces: replaced.levelPieces,
+            productName: null,
+            piecesPerGroup: replaced.piecesPerGroup,
+            baker: replaced.baker,
+            decideBy: { minute: replaced.decideByMinute },
+            limit: { pieces: replaced.limitPieces },
+            day: null,
+            expectedRevision: revision,
+          } satisfies BakeLevelChange),
+  },
   readBack: "bake_plan_read",
   card: levelCard,
   say: {
@@ -192,10 +212,43 @@ export const bakeLevelSet = defineOperation({
         levelPiecesToday: saved.value.levelPieces,
         revision: saved.value.revision,
         changed: !planned.value.unchanged,
+        replaced: replacedLevel(planned.value),
       },
     };
   },
 });
+
+function replacedLevel({
+  current,
+  change,
+  unchanged,
+}: BakeLevelPlan): ReplacedBakeLevel | null {
+  if (
+    unchanged ||
+    current === null ||
+    change.kind === "day" ||
+    current.productName !== change.write.productName
+  )
+    return null;
+  const sameBaker =
+    current.workflowId === change.write.workflowId &&
+    current.kitchenLocation === change.write.kitchenLocation;
+  return {
+    levelPieces: current.baseLevelPieces,
+    piecesPerGroup: current.piecesPerGroup,
+    baker: sameBaker
+      ? null
+      : isRobotLevel(current)
+        ? {
+            kind: "robots",
+            workflowId: current.workflowId,
+            kitchenLocation: current.kitchenLocation,
+          }
+        : { kind: "hand" },
+    decideByMinute: current.decideByMinute,
+    limitPieces: current.limitPieces,
+  };
+}
 
 async function levelCard(
   { scope, now }: OperationCardContext<Env>,

@@ -750,6 +750,7 @@ async function bakePlanJourney(): Promise<void> {
   expect(row(await readPlan(base, viewer), "deadline").levelPieces).toBe(24);
   const confirmed = await allowWaitingOperation(fixture, owner, proposal);
   expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
+  expect(confirmed.body).toMatchObject({ undo: false });
   expect(await stepCount(organisationId, products.deadline)).toBe(1);
   const refusedProposal = await operatorAsks(fixture, operator, "PROPOSELEVEL");
   expect(refusedProposal.status).toBe(404);

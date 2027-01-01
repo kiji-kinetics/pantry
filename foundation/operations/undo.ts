@@ -15,6 +15,7 @@ import {
 import {
   decideRoleOf,
   levelOf,
+  undoStepOf,
   type Operation,
   type OperationContext,
   type OperationMember,
@@ -33,8 +34,9 @@ export async function findUndo(
   member: OperationMember,
   made: MadeStep,
 ): Promise<Omit<MadeStep, "outcome"> | null> {
-  const { undo } = made.operation;
-  if (undo.kind === "final") return null;
+  const undo = undoStepOf(made.operation, made.input, made.outcome);
+  if (undo === null) return null;
+  const { input } = undo;
   const operation = operationDecider.use().registry.find(undo.id);
   if (
     operation === null ||
@@ -43,7 +45,6 @@ export async function findUndo(
     !(await hasOperationGrant(operation, scope, member))
   )
     return null;
-  const input = undo.input(made.input, made.outcome);
   const changesNothing =
     operation.id === made.operation.id &&
     canonicalJson(input) === canonicalJson(made.input);

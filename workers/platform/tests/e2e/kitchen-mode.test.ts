@@ -30,6 +30,7 @@ import {
   discountDraft,
   grantToRoles,
   openDemoShop,
+  undoOperation,
   waitingOperations,
 } from "./operation-support";
 import { WriteMeter } from "./write-meter";
@@ -115,17 +116,10 @@ it(
     expect(await waitingOperations(fixture, owner)).toEqual([]);
     expect(await discountStates(owner)).toEqual({ WALL10: "active" });
 
-    const undo = (person: Member, card: PendingOperation) =>
-      send(
-        `${base}/operation-decisions/${card.id}/undo`,
-        person.session,
-        "POST",
-        {},
-      );
     expect(allowed.body).toMatchObject({ undo: true });
     const ended = { status: 409, body: { error: "operation_undo_ended" } };
-    expect(await undo(admin, first)).toMatchObject(ended);
-    expect(await undo(owner, second)).toMatchObject(ended);
+    expect(await undoOperation(fixture, admin, first)).toMatchObject(ended);
+    expect(await undoOperation(fixture, owner, second)).toMatchObject(ended);
     expect(await discountStates(owner)).toEqual({ WALL10: "active" });
 
     const third = await stage("WALL30");
@@ -143,7 +137,7 @@ it(
     expect(allowedThird.body).toMatchObject({ ok: true, undo: true });
     await expect.poll(() => model.left(), { timeout: 60_000 }).toBe(0);
     model.add(model.tell("The offer is off again."));
-    const undone = await undo(owner, third);
+    const undone = await undoOperation(fixture, owner, third);
     finishTurn();
     expect(undone.status, JSON.stringify(undone.body)).toBe(200);
     expect(undone.body).toMatchObject({
@@ -152,7 +146,7 @@ it(
     });
     await model.settled(owner, chat);
     expect(model.requests.at(-1)).toContain("took it back with Undo");
-    expect(await undo(owner, third)).toEqual(undone);
+    expect(await undoOperation(fixture, owner, third)).toEqual(undone);
     expect(await discountStates(owner)).toEqual({
       WALL10: "active",
       WALL30: "off",

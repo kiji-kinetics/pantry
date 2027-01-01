@@ -192,7 +192,7 @@ The answer of an allow says if the change has an undo (`undo`). The screen sends
 the decision alone, and Pantry finds the exact undo from its own record of the change
 (`foundation/operations/undo.ts`). The button shows when all of these hold:
 
-- The operation has an undo that changes something.
+- The step changed something, and the operation has an undo for that change.
 - The member may decide that undo.
 - The undo needs no higher level than the step. The undo of a pause starts a machine, so a
   pause gets no button.
@@ -202,9 +202,11 @@ more turn, so Sous Chef knows that the change does not stand. This turn waits wh
 first one still runs. A step from a Slack thread gets no such turn: the thread keeps one
 turn for each card.
 
-**Most bake decisions have no undo yet.** `bake_level.set`, `bake_plan.accept` and
-`menu_board.publish` are final (FND-12). A discount, a sold-out mark, the order ahead
-settings and the delivery schedule have one.
+**What has an undo.** A counter level, a discount, a sold-out mark, the order ahead
+settings and the delivery schedule have one. The undo of a counter level puts each value
+back. Pantry refuses it when a person changed the level after the decision (KIT-05). The
+first level of a product and the level of one weekday have none yet. `bake_plan.accept` and
+`menu_board.publish` are final (FND-12).
 
 ### Voice on the screen
 
@@ -322,7 +324,10 @@ administrator each keep a signal socket.
 5. The owner allows a third offer and takes it back with Undo, while the chat still writes
    its first answer. The offer is off, and the chat hears it after that answer. A second
    Undo changes nothing more. Another person cannot undo it, and a refused card has no undo.
-6. A signal to two open screens writes nothing.
+6. An admin allows a lower counter level and takes it back: each value is the value of
+   before (`bake-level.test.ts`). When the owner changed the level in between, the undo is
+   refused and the level of the owner stays.
+7. A signal to two open screens writes nothing.
 
 **The screen**, `python3 scripts/plan-220/run-browser.py` (pictures and
 `kitchen-mode-results.json` in `output/playwright/plan-220`). The page is the Today

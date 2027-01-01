@@ -53,6 +53,10 @@ async (page) => {
   let waiting = [];
   let valueChanged = false;
   let undoFails = false;
+  const undone = {
+    [discount.id]: "The discount is off.",
+    [financier.id]: "The counter level is 48 pieces now.",
+  };
   const sent = [];
   let reads = 0;
   const sockets = new Set();
@@ -90,7 +94,7 @@ async (page) => {
       if (answer === "undo") {
         sent.push(`undo ${Number(id.slice(4))}`);
         if (!undoFails)
-          return json(route, { ok: true, said: words("The discount is off.") });
+          return json(route, { ok: true, said: words(undone[id]) });
         undoFails = false;
         return json(
           route,
@@ -125,8 +129,12 @@ async (page) => {
         answer === "allow"
           ? {
               ok: true,
-              said: words("The discount works now."),
-              undo: id === discount.id,
+              said: words(
+                id === financier.id
+                  ? "The counter level is 60 pieces now."
+                  : "The discount works now.",
+              ),
+              undo: id in undone,
             }
           : { ok: true, state: "denied" },
       );
@@ -323,6 +331,10 @@ async (page) => {
     sent.at(-1) === "allow 3 digest_3_new",
     `the next answer names the new values (${sent.at(-1)})`,
   );
+  check(
+    (await button("Undo").count()) === 0,
+    "a change with no undo shows no Undo button",
+  );
   waiting = [financier];
   signal();
   await wall.locator(".kitchen-mode-answers button").click();
@@ -370,11 +382,16 @@ async (page) => {
     sent.at(-1) === "allow 5 digest_5" && (await photo.count()) === 1,
     `the live facts are not a part of the answer, and the outcome keeps the photo (${sent.at(-1)})`,
   );
-  check(
-    (await button("Undo").count()) === 0,
-    "a change with no undo shows no Undo button",
-  );
   await shot("8-bake-outcome");
+  await button("Undo").click();
+  await wall.getByText("Undone", { exact: true }).waitFor();
+  check(
+    sent.at(-1) === "undo 5" &&
+      (await headlineIs("The counter level is 48 pieces now.")) &&
+      (await photo.count()) === 1,
+    `Undo puts a counter level back, and the photo stays (${sent.at(-1)})`,
+  );
+  await shot("10-bake-undone");
   await button("Next decision").click();
   await view("decision");
   await wall.getByText("Matcha financier").waitFor();

@@ -692,7 +692,13 @@ function allPreviewDecisions(): readonly PreviewDecision[] {
         "The counter level is 60 pieces now.",
         "店頭の目安を60個にしました。",
       ),
-      { subject: { type: "bake_level", id: "item_brown_butter" } },
+      {
+        subject: { type: "bake_level", id: "item_brown_butter" },
+        undone: words(
+          "The counter level is 48 pieces now.",
+          "店頭の目安を48個にしました。",
+        ),
+      },
     ),
     decision(
       1,

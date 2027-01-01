@@ -225,7 +225,7 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `delivery_schedule.set`               | `commerce.delivery_schedule.manage`       | Admin                      |     2 | Itself, with the schedule before      | `value` | Orders › Delivery dates (COM-04)                   |
 | `shop_location.set`                   | `commerce.shop_location.manage`           | Admin                      |     2 | Final                                 | `value` | Hours & roster (COM-04)                            |
 | `recipe.save`                         | `commerce.recipe.save`                    | Operator                   |     2 | Final                                 | `key`   | Recipes, Costs & margins                           |
-| `bake_level.set`                      | `kitchen.bake.propose`                    | Admin                      |     2 | Final                                 | `key`   | Bakes › level drawer (KIT-05)                      |
+| `bake_level.set`                      | `kitchen.bake.propose`                    | Admin                      |     2 | Itself, with the values before        | `key`   | Bakes › level drawer (KIT-05)                      |
 | `stock.receive`                       | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Stock: Receive supplies (COM-03)                   |
 | `stock.count`                         | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Stock: Count stock (COM-03)                        |
 | `stock.adjust`                        | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Stock: Adjust stock (COM-03)                       |
@@ -774,9 +774,13 @@ the undo from it, and runs the undo as a press of that person. The key of the ru
 from the decision, so a second call makes no second change.
 
 - The answer of an allow has `undo`: if this person can undo this step (`findUndo`). It is
-  false when the operation is final, when the undo is the step itself, when the person may
+  false when the step has no undo, when the undo is the step itself, when the person may
   not decide the undo, and when the undo needs a higher level than the step. So the undo
   of `device.pause`, which starts a machine, is not one tap.
+- One rule says if a step has an undo, for a page and for an agent (`undoStepOf`). A final
+  operation has none. A step that changed nothing (`changed: false`) has none, so nobody
+  takes back the change of another person. An operation can also say that one change has
+  none: its `undo.input` gives null, as for the first counter level of a product.
 - The chat that asked gets one more turn: the change happened, and the same person took it
   back. It waits for a turn that runs. A Slack thread gets no such turn, because it keeps
   one turn for each card.

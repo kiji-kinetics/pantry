@@ -240,6 +240,11 @@ stock level of one fresh product. The level drawer of the Bakes page and the age
   first date in the past or a weekday level below one tray (`bake_level_day_invalid`)
   and a weekday level that changed (`bake_level_day_stale`).
 - A level with a decide-by time arms the deadline card, as before.
+- The undo is the same operation with the values before (`replaced` in the outcome): the
+  pieces, the pieces of one tray, who bakes it, the decide-by time and the limit. It names
+  the revision that the change made, so it is refused (`bake_level_stale`) when a person
+  changed the level after it. Three changes have no undo: the first level of a product, a
+  level of one weekday, and a change of the product name, because an outcome holds no name.
 
 ### The level of each weekday
 

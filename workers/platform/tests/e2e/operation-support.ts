@@ -93,6 +93,19 @@ export function decideOperation(
   );
 }
 
+export function undoOperation(
+  shop: Shop,
+  person: Pick<Member, "session">,
+  decision: Pick<PendingOperation, "id">,
+): Promise<Answer> {
+  return send(
+    `${controlBase(shop.organisationId)}/operation-decisions/${decision.id}/undo`,
+    person.session,
+    "POST",
+    {},
+  );
+}
+
 export async function answerOnlyCard(
   shop: Shop,
   person: Pick<Member, "session">,
