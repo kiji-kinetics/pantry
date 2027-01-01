@@ -1,8 +1,10 @@
 import { env } from "cloudflare:workers";
 import { expect } from "vitest";
-import type {
-  PendingDecisionList,
-  PendingOperation,
+import { isRecord } from "@kiji-kinetics/std";
+import {
+  parseProjectDirectory,
+  type PendingDecisionList,
+  type PendingOperation,
 } from "@kiji-kinetics/control-api";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
@@ -24,6 +26,14 @@ export const SHOP_TIME_ZONE = "Asia/Tokyo";
 
 type Shop = Readonly<{ organisationId: string }>;
 type Answer = Readonly<{ status: number; body: unknown }>;
+
+export function expectOperatorDirectory(body: unknown): void {
+  if (!isRecord(body)) throw new Error("Missing chat response");
+  expect(parseProjectDirectory(body.projectDirectory)).toMatchObject({
+    projects: [],
+    placements: [],
+  });
+}
 
 export function operate(
   shop: Shop,

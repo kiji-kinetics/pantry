@@ -28,6 +28,7 @@ import {
 import {
   activityCounts,
   decideOperation,
+  expectOperatorDirectory,
   grantToRoles,
   openDemoShop,
   operate,
@@ -167,10 +168,10 @@ it(
       operator.session,
       "GET",
     );
+    expectOperatorDirectory(welcome.body);
     expect(welcome.body).toMatchObject({
       model: { kind: "ready" },
       conversations: [],
-      projectDirectory: [],
     });
     const step = { requestId: request.id, expectedRevision: null };
     await model.turn(
@@ -287,10 +288,10 @@ it(
       operator.session,
       "GET",
     );
+    expectOperatorDirectory(thread.body);
     expect(thread.body).toMatchObject({
       operationDecisions: [{ id: card.id, mayDecide: true }],
       conversations: [{ id: operatorChat }],
-      projectDirectory: [],
     });
     expect(await waitingOperations(fixture, owner)).toEqual([]);
     expect((await decideOperation(fixture, admin, card, "allow")).status).toBe(

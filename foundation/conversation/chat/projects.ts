@@ -4,6 +4,7 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import { moveChatDirectoryEntry } from "./directory-move";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import { readDefaultProjectId } from "../projects/case-project";
 import { authorizeProject } from "../projects/access";
 import { observeProjects } from "../projects/references";
 import { VISIBLE_PROJECTS, parseProjectRecord } from "../projects/records";
@@ -305,6 +306,14 @@ export function prepareChatDirectoryInitialization(
       execution.placement.placementCellId,
       execution.fenceToken,
     );
+}
+
+export async function readOperatorProjectDirectory(
+  { database, organisationId }: OrganisationExecutionScope,
+): Promise<ProjectDirectory> {
+  const defaultProjectId = await readDefaultProjectId(database, organisationId);
+  if (defaultProjectId === null) throw new Error("default_project_unavailable");
+  return { defaultProjectId, revision: 0, projects: [], placements: [] };
 }
 
 export async function readAuthorizedProjectDirectory(

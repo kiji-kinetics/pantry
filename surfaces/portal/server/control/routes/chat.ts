@@ -86,7 +86,10 @@ import {
   conversationUsesInferenceSource,
 } from "@kiji-kinetics/conversation/chat/turn/model";
 import { listPendingChatDeletions } from "@kiji-kinetics/conversation/chat/deletion";
-import { readAuthorizedProjectDirectory } from "@kiji-kinetics/conversation/chat/projects";
+import {
+  readAuthorizedProjectDirectory,
+  readOperatorProjectDirectory,
+} from "@kiji-kinetics/conversation/chat/projects";
 import {
   publicConversation,
   publicConversationWork,
@@ -331,7 +334,7 @@ async function handlePortalChatRequest(
             ),
           ),
       operatorOnly
-        ? []
+        ? readOperatorProjectDirectory(readPlacement)
         : readAuthorizedProjectDirectory(env, readPlacement, scope),
       operatorOnly ? [] : listPendingChatDeletions(readPlacement, scope),
       operatorOnly ? [] : listPinnedConversations(placement.database, scope),

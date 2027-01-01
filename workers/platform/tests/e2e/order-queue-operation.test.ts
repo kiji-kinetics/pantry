@@ -28,6 +28,7 @@ import {
 import {
   activityCounts,
   decideOperation,
+  expectOperatorDirectory,
   grantToRoles,
   openDemoShop,
   operate,
@@ -191,11 +192,11 @@ it(
       operator.session,
       "GET",
     );
+    expectOperatorDirectory(welcome.body);
     expect(welcome.body).toMatchObject({
       model: { kind: "ready" },
       conversation: null,
       conversations: [],
-      projectDirectory: [],
     });
     const privateChat = newConversationId();
     model.add(
@@ -283,6 +284,7 @@ it(
         { after: { en: "handed over" } },
       ],
     });
+    expectOperatorDirectory(thread.body);
     expect(thread.body).toMatchObject({
       conversation: {
         id: privateChat,
@@ -298,7 +300,6 @@ it(
         ]),
       },
       conversations: [{ id: privateChat }],
-      projectDirectory: [],
     });
     const otherAnswer = await decideOperation(
       fixture,
