@@ -15,10 +15,11 @@ import {
   PantryMark,
   type PermissionRequestDecision,
 } from "@kiji-kinetics/ui/index";
+import { accessGrantRequest } from "@kiji-kinetics/control-api/portal/access-changes";
 import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
 import { ACCESS_TEXTS } from "@kiji-kinetics/control-api/texts/access";
 import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
-import { createGrants, enableCapabilities } from "./permission-enable";
+import { allowAccess } from "./permission-enable";
 import { AGENT_NAME } from "@kiji-kinetics/ui/agent-name";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 
@@ -531,29 +532,18 @@ function stopRun(run: ChatRun): Promise<void> {
   return run.stop();
 }
 
-async function allowRequest(
+function allowRequest(
   props: Props,
   language: Language,
   view: AgentPermissionRequestView,
 ): Promise<string | null> {
-  const messages = PERMISSION_DECISION_MESSAGES[language];
-  const enabled = await enableCapabilities(
+  return allowAccess(
     props.access,
     props.organisationId,
-    view.items,
-    language,
-  );
-  if (enabled !== null) return enabled;
-  const current = await readRequest(
-    messages,
-    props.organisationId,
-    props.requestId,
-  );
-  if (current.kind !== "ready") return messages.unreadableAgain;
-  return createGrants(
-    props.access,
-    props.organisationId,
-    current.view.items.filter(notGranted).map(itemGrant),
+    {
+      capabilities: view.items,
+      grants: view.items.filter(notGranted).map(itemGrant),
+    },
     language,
   );
 }
@@ -592,7 +582,7 @@ function notGranted(
 }
 
 function itemGrant(item: AgentPermissionRequestView["items"][number]) {
-  return { subjectRef: item.grant.subjectRef, target: item.grant.target };
+  return accessGrantRequest(item.grant);
 }
 
 export function workspaceParty(name: string) {

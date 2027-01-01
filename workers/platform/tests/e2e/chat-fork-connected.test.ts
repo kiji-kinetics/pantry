@@ -1229,7 +1229,7 @@ async function restoreConnectedChats(
   await fixtureDatabase().prepare(
     `CREATE TRIGGER plan55_interrupt_budget_settlement
     BEFORE INSERT ON onboarding_audit_event
-    WHEN NEW.operation = 'access_control.budget.change'
+    WHEN NEW.operation = 'ai_budget.set'
     BEGIN SELECT RAISE(ABORT, 'plan55_budget_settlement_interrupted'); END`,
   ).run();
   await expect(settleWorkspaceAiBudget(settlement)).rejects.toThrow(
@@ -1252,13 +1252,8 @@ async function restoreConnectedChats(
   expect(
     await readControlMutationReplay({
       db: fixtureDatabase(),
-      scope: {
-        userId: scope.userId,
-        organisationScope: ORGANISATION_ID,
-        route: `/v1/control/organisations/${ORGANISATION_ID}/access-control/ai-budget`,
-        operation: "access_control.budget.change",
-      },
-      boundary: settlement.boundary,
+      scope: settlement.mutation.scope,
+      boundary: settlement.mutation.boundary,
     }),
   ).toEqual({
     kind: "replay",
@@ -1675,23 +1670,27 @@ function budgetSettlementInput(
   return {
     scope,
     budget,
-    userId,
-    boundary: {
-      kind: "unversioned" as const,
-      idempotencyKey: `key_${budget.mutationReceiptId}`,
-      requestHash: "plan55_budget_settlement_hash",
+    mutation: {
+      scope: {
+        userId,
+        organisationScope: ORGANISATION_ID,
+        route: "operation:ai_budget.set",
+        operation: "ai_budget.set",
+      },
+      boundary: {
+        kind: "unversioned" as const,
+        idempotencyKey: `key_${budget.mutationReceiptId}`,
+        requestHash: "plan55_budget_settlement_hash",
+      },
+      identity: {
+        receiptId: budget.mutationReceiptId,
+        auditEventId: `audit_${budget.mutationReceiptId}`,
+        correlationId: "plan55_budget_settlement",
+        causationId: "plan55_budget_settlement",
+        portalSubjectHash: "plan55_budget_subject",
+        createdAt: Date.now(),
+      },
     },
-    identity: {
-      receiptId: budget.mutationReceiptId,
-      auditEventId: `audit_${budget.mutationReceiptId}`,
-      correlationId: "plan55_budget_settlement",
-      causationId: "plan55_budget_settlement",
-      portalSubjectHash: "plan55_budget_subject",
-      createdAt: Date.now(),
-    },
-    environment: "development" as const,
-    configurationVersion: 1,
-    projectionRevision: 1,
   };
 }
 

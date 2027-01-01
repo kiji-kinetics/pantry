@@ -1,11 +1,9 @@
-import { exports } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
 
-import { accessControlPath, mutationHeaders } from "./access-route-support";
-import { commerceHeaders } from "./commerce-support";
 import { network } from "./network";
+import { operate } from "./operation-support";
 import { givePortalHandles } from "./permission-request-support";
 import {
   OFFER,
@@ -153,26 +151,15 @@ text(JSON.stringify(errors));`;
 
 async function setToolCalls(
   owner: Awaited<ReturnType<typeof installEffectAuthority>>,
-  maxToolCalls: number,
+  toolCalls: number,
 ): Promise<void> {
-  const path = `${accessControlPath(ORGANISATION_ID)}/ai-budget`;
-  const read = await exports.default.fetch(path, {
-    headers: commerceHeaders(owner),
-  });
-  const current: unknown = await read.json();
-  const revision =
-    isRecord(current) && isRecord(current.budget)
-      ? current.budget.revision
-      : null;
-  const saved = await exports.default.fetch(path, {
-    method: "POST",
-    headers: mutationHeaders(owner),
-    body: JSON.stringify({
-      expectedRevision: revision,
-      limits: { maxTokens: 500_000, maxWallMs: 180_000, maxToolCalls },
-    }),
-  });
-  expect(saved.status, await saved.clone().text()).toBe(200);
+  const saved = await operate(
+    { organisationId: ORGANISATION_ID },
+    { session: owner },
+    "ai_budget.set",
+    { tokens: 500_000, seconds: 180, toolCalls },
+  );
+  expect(saved.status, JSON.stringify(saved.body)).toBe(200);
 }
 
 function textOf(message: Record<string, string>): string {

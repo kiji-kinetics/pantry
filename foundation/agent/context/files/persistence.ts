@@ -805,56 +805,6 @@ export async function commitFileGrantUnavailable(
   ]);
 }
 
-export function prepareRevokedFileGrantCleanup(
-  input: Readonly<{
-    scope: OrganisationExecutionScope;
-    receiptId: string;
-    grantId: string;
-    integrationAccountId: IntegrationAccountId;
-    now: number;
-  }>,
-): D1PreparedStatement[] {
-  const condition = ` AND EXISTS (
-    SELECT 1 FROM control_mutation_receipt WHERE receipt_id = ? AND organisation_scope = ?
-      AND operation = 'access_control.grant.revoke'
-      AND json_extract(response_body, '$.grant.grantId') = ?
-  ) AND EXISTS (
-    SELECT 1 FROM organisation_placement WHERE organisation_id = ? AND placement_epoch = ?
-      AND placement_cell_id = ? AND fence_token = ? AND status = 'active'
-  )`;
-  const bindings = [
-    input.receiptId,
-    input.scope.organisationId,
-    input.grantId,
-    input.scope.organisationId,
-    input.scope.placement.placementEpoch,
-    input.scope.placement.placementCellId,
-    input.scope.fenceToken,
-  ];
-  const db = input.scope.database;
-  return [
-    db
-      .prepare(
-        `DELETE FROM file_grant_admission WHERE organisation_id = ? AND grant_id = ?${condition}`,
-      )
-      .bind(input.scope.organisationId, input.grantId, ...bindings),
-    db
-      .prepare(
-        `DELETE FROM file_grant_sync WHERE organisation_id = ? AND grant_id = ?${condition}`,
-      )
-      .bind(input.scope.organisationId, input.grantId, ...bindings),
-    prepareSupersedeUnadmittedFileProjections({
-      db,
-      organisationId: input.scope.organisationId,
-      integrationAccountId: input.integrationAccountId,
-      reason: "grant_revoked",
-      now: input.now,
-      condition,
-      bindings,
-    }),
-  ];
-}
-
 export function supersedeUnadmittedFileProjectionsStatement(
   input: Readonly<{
     db: Pick<OrganisationDatabase, "prepare">;
@@ -1139,34 +1089,6 @@ function syncStateFromRow(row: FileGrantSyncRow): unknown {
 
 function d1Changes(result: D1Result<unknown>): number {
   return typeof result.meta?.changes === "number" ? result.meta.changes : 0;
-}
-
-export function prepareChangedFileGrantSync(
-  db: Pick<OrganisationDatabase, "prepare">,
-  input: Readonly<{
-    organisationId: string;
-    grantId: string;
-    integrationAccountId: string;
-    now: number;
-  }>,
-): D1PreparedStatement {
-  return db
-    .prepare(
-      `INSERT INTO file_grant_sync (
-       organisation_id, grant_id, grant_revision, integration_account_id,
-       state, next_run_at, updated_at
-     )
-     SELECT organisation_id, grant_id, revision, ?, 'pending', ?, ?
-       FROM access_grant
-      WHERE organisation_id = ? AND grant_id = ? AND lifecycle = 'active' AND changes() = 1`,
-    )
-    .bind(
-      input.integrationAccountId,
-      input.now,
-      input.now,
-      input.organisationId,
-      input.grantId,
-    );
 }
 
 export function prepareNewFileGrantSync(

@@ -1,28 +1,19 @@
 import React from "react";
 import { UserRound } from "lucide-react";
-import {
-  parsePermissionRequiredProblem,
-  type PermissionRequired,
-} from "@kiji-kinetics/control-api";
-import {
-  ControlApiError,
-  controlMutation,
-  controlRead,
-} from "@kiji-kinetics/control/portal/control-client";
+import type { PermissionRequired } from "@kiji-kinetics/control-api";
 import {
   PermissionRequestDialog,
   PantryMark,
   type PermissionRequestDecision,
 } from "@kiji-kinetics/ui/index";
-import { createAccessRouteTransport } from "./api";
+import { ACCESS_MUTATIONS } from "./api";
+import { accessGrantRequest } from "@kiji-kinetics/control-api/portal/access-changes";
 import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
 import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
-import {
-  createGrants,
-  enableCapabilities,
-  mayEnableEvery,
-} from "./permission-enable";
+import { allowAccess, mayEnableEvery } from "./permission-enable";
+
+export { permissionRequiredOf } from "./api";
 
 const MESSAGES = defineMessages({
   en: {
@@ -77,25 +68,11 @@ type Props = Readonly<{
 
 type Authority = "loading" | "grant" | "explain";
 
-export function permissionRequiredOf(
-  caught: unknown,
-): PermissionRequired | null {
-  return caught instanceof ControlApiError
-    ? parsePermissionRequiredProblem(caught.details)
-    : null;
-}
-
-const ACCESS = createAccessRouteTransport(
-  controlRead,
-  controlMutation,
-  noGoogleDrivePicker,
-);
-
 export function PermissionRequiredPrompt(props: Props): React.ReactNode {
   const { organisationId, permission, onAllowed } = props;
   const language = props.language;
   const messages = MESSAGES[language];
-  const access = props.access ?? ACCESS;
+  const access = props.access ?? ACCESS_MUTATIONS;
   const [authority, setAuthority] = React.useState<Authority>("loading");
   const [pending, setPending] = React.useState<"allow" | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -121,21 +98,18 @@ export function PermissionRequiredPrompt(props: Props): React.ReactNode {
     setPending("allow");
     setError(null);
     try {
-      const failure =
-        (await enableCapabilities(
-          access,
-          organisationId,
-          [permission],
-          language,
-        )) ??
-        (permission.grant === null
-          ? null
-          : await createGrants(
-              access,
-              organisationId,
-              [permission.grant],
-              language,
-            ));
+      const failure = await allowAccess(
+        access,
+        organisationId,
+        {
+          capabilities: [permission],
+          grants:
+            permission.grant === null
+              ? []
+              : [accessGrantRequest(permission.grant)],
+        },
+        language,
+      );
       if (failure !== null) {
         setError(failure);
         return false;
@@ -212,10 +186,6 @@ function footnote(
   return permission.grant === null
     ? messages.turnOffWorkspace
     : messages.turnOffBoth;
-}
-
-function noGoogleDrivePicker(): Promise<null> {
-  return Promise.resolve(null);
 }
 
 function lowerFirst(text: string): string {

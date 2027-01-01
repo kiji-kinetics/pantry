@@ -28,13 +28,17 @@ import {
 import { authorizeOrganisationRequest } from "../authorization";
 import { controlError, controlJson } from "../http";
 import {
-  handleAccessControlMutationRoute,
-  type AccessControlMutationRoute,
-} from "./access-control-mutations";
+  handleAccessSetupRoute,
+  type AccessSetupRoute,
+} from "./access-control-setup";
 import {
   handleAccessControlExplainRoute,
   type AccessControlExplainRoute,
 } from "./access-control-explain";
+import {
+  readWorkspaceAiBudget,
+  WORKSPACE_AI_BUDGET_MAXIMUM,
+} from "@kiji-kinetics/tenancy/data/workspace-ai-budget";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever, isPositiveInteger } from "@kiji-kinetics/std";
 import type { OnboardingControlRole } from "@kiji-kinetics/contracts";
@@ -56,7 +60,8 @@ export type AccessControlRoute =
   | Readonly<{ kind: "accessControl"; organisationIdRaw: string }>
   | Readonly<{ kind: "accessControlOptions"; organisationIdRaw: string }>
   | AccessControlExplainRoute
-  | AccessControlMutationRoute;
+  | Readonly<{ kind: "accessControlBudget"; organisationIdRaw: string }>
+  | AccessSetupRoute;
 
 type AggregateCursor = Readonly<{
   kind: "grants" | "sources";
@@ -136,17 +141,6 @@ export function matchAccessControlRoute(
     );
   if (explain !== null)
     return { kind: "accessControlExplain", organisationIdRaw: decode(explain[1]) };
-  const grantRevoke =
-    /^\/v1\/control\/organisations\/([^/]+)\/access-control\/grants\/([^/]+)\/revoke$/u.exec(
-      pathname,
-    );
-  if (grantRevoke !== null) {
-    return {
-      kind: "accessControlGrantRevoke",
-      organisationIdRaw: decode(grantRevoke[1]),
-      grantId: decode(grantRevoke[2]),
-    };
-  }
   const grants =
     /^\/v1\/control\/organisations\/([^/]+)\/access-control\/grants$/u.exec(pathname);
   if (grants !== null)
@@ -162,15 +156,6 @@ export function matchAccessControlRoute(
       capabilityId: decode(capability[2]),
     };
   }
-  const defaults =
-    /^\/v1\/control\/organisations\/([^/]+)\/access-control\/defaults\/apply$/u.exec(
-      pathname,
-    );
-  if (defaults !== null)
-    return {
-      kind: "accessControlDefaultsApply",
-      organisationIdRaw: decode(defaults[1]),
-    };
   const options =
     /^\/v1\/control\/organisations\/([^/]+)\/access-control\/options$/u.exec(
       pathname,
@@ -201,11 +186,8 @@ export async function handleAccessControlRoute(
     case "accessControlExplain":
       return handleAccessControlExplainRoute(request, env, route);
     case "accessControlGrantCreate":
-    case "accessControlBudget":
-    case "accessControlGrantRevoke":
     case "accessControlCapabilityChange":
-    case "accessControlDefaultsApply":
-      return handleAccessControlMutationRoute(request, env, route);
+      return handleAccessSetupRoute(request, env, route);
   }
   if (request.method !== "GET") return controlError("method_not_allowed", 405);
   const authorized = await authorizeOrganisationRequest(
@@ -229,9 +211,32 @@ export async function handleAccessControlRoute(
         authorized.executionScope,
         url.searchParams,
       );
+    case "accessControlBudget":
+      return handleBudgetRead(
+        authorized.executionScope,
+        authorized.membership.role,
+      );
     default:
       return assertNever(route);
   }
+}
+
+async function handleBudgetRead(
+  scope: OrganisationExecutionScope,
+  role: OnboardingControlRole,
+): Promise<Response> {
+  const budget = await readWorkspaceAiBudget(
+    scope.database,
+    scope.organisationId,
+  );
+  return budget.ok
+    ? controlJson({
+        ok: true,
+        budget: budget.value,
+        maximum: WORKSPACE_AI_BUDGET_MAXIMUM,
+        canManage: role === "owner" || role === "admin",
+      })
+    : controlError(budget.error, 503);
 }
 
 async function handleAggregateRead(

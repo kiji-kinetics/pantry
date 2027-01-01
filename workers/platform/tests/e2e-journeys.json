@@ -42,6 +42,7 @@
       "operation-callers",
       "operation-decisions",
       "strong-sign-in",
+      "access-operations",
       "commerce-app-access",
       "member-removal-access",
       "organisation-archive-access",
@@ -360,7 +361,8 @@
         "claude-model-choice-portal",
         "platform-model-change",
         "shared-organisation-rows",
-        "reads-organisation"
+        "reads-organisation",
+        "access-operations"
       ]
     },
     "slack": {

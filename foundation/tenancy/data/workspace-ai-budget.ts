@@ -2,14 +2,12 @@ import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handle
 import {
   prepareControlMutationReceiptAfterWrite,
   prepareOnboardingAuditEventAfterWrite,
-  type UnversionedControlMutationBoundary,
-  type ControlMutationIdentity,
+  type ControlMutation,
 } from "./control-mutation";
-import type { OrganisationEnvironment } from "./control-plane";
+import { readOnboardingState } from "./organisation-onboarding-row";
 import type { OrganisationExecutionScope } from "../organisation-execution-scope";
 import type { SessionBudget } from "@kiji-kinetics/contracts";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
-import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
 export type WorkspaceAiBudgetLimits = Pick<
@@ -147,7 +145,7 @@ export async function changeWorkspaceAiBudget(
     return { ok: false, error: "workspace_ai_budget_conflict" };
   await input.scope.database
     .prepare(
-      `UPDATE workspace_ai_budget SET previous_limits_json = json_object('maxTokens', max_tokens, 'maxWallMs', max_wall_ms, 'maxToolCalls', max_tool_calls), max_tokens = ?, max_wall_ms = ?, max_tool_calls = ?, revision = revision + 1, mutation_receipt_id = ?, updated_at = ? WHERE organisation_id = ? AND revision = ?
+      `UPDATE workspace_ai_budget SET previous_limits_json = CASE WHEN applied_revision = revision THEN json_object('maxTokens', max_tokens, 'maxWallMs', max_wall_ms, 'maxToolCalls', max_tool_calls) ELSE previous_limits_json END, max_tokens = ?, max_wall_ms = ?, max_tool_calls = ?, revision = revision + 1, mutation_receipt_id = ?, updated_at = ? WHERE organisation_id = ? AND revision = ?
        AND EXISTS (
          SELECT 1 FROM organisation_placement WHERE organisation_id = workspace_ai_budget.organisation_id
            AND placement_epoch = ? AND placement_cell_id = ?
@@ -181,12 +179,7 @@ export async function settleWorkspaceAiBudget(
   input: Readonly<{
     scope: OrganisationExecutionScope;
     budget: WorkspaceAiBudget;
-    userId: UserId;
-    boundary: UnversionedControlMutationBoundary;
-    identity: ControlMutationIdentity;
-    environment: OrganisationEnvironment;
-    configurationVersion: number;
-    projectionRevision: number;
+    mutation: ControlMutation<"unversioned">;
   }>,
 ): Promise<
   Result<
@@ -200,9 +193,12 @@ export async function settleWorkspaceAiBudget(
     "workspace_ai_budget_conflict"
   >
 > {
-  if (input.budget.mutationReceiptId !== input.identity.receiptId) {
+  const { organisationId } = input.scope;
+  const { scope: receipt, boundary, identity } = input.mutation;
+  const session = input.scope.database.withSession("first-primary");
+  const organisation = await readOnboardingState(session, organisationId);
+  if (organisation === null)
     return { ok: false, error: "workspace_ai_budget_conflict" };
-  }
   const responseBody = {
     ok: true as const,
     limits: input.budget.limits,
@@ -210,11 +206,10 @@ export async function settleWorkspaceAiBudget(
     previousLimits: input.budget.previousLimits,
     activation: "active" as const,
   };
-  const session = input.scope.database.withSession("first-primary");
   const results = await session.batch([
     session
       .prepare(
-        `UPDATE workspace_ai_budget SET applied_revision = revision
+        `UPDATE workspace_ai_budget SET applied_revision = revision, mutation_receipt_id = ?
        WHERE organisation_id = ? AND revision = ? AND mutation_receipt_id = ?
          AND EXISTS (
            SELECT 1 FROM organisation_placement WHERE organisation_id = workspace_ai_budget.organisation_id
@@ -223,36 +218,30 @@ export async function settleWorkspaceAiBudget(
          )`,
       )
       .bind(
-        input.scope.organisationId,
+        identity.receiptId,
+        organisationId,
         input.budget.revision,
-        input.identity.receiptId,
+        input.budget.mutationReceiptId,
         input.scope.placement.placementEpoch,
         input.scope.placement.placementCellId,
         input.scope.fenceToken,
       ),
     prepareControlMutationReceiptAfterWrite(session, {
-      scope: {
-        userId: input.userId,
-        organisationScope: input.scope.organisationId,
-        route: `/v1/control/organisations/${input.scope.organisationId}/access-control/ai-budget`,
-        operation: "access_control.budget.change",
-      },
-      boundary: input.boundary,
-      identity: input.identity,
+      scope: receipt,
+      boundary,
+      identity,
       responseStatus: 200,
       responseBody,
     }),
-    prepareOnboardingAuditEventAfterWrite(session, input.identity, {
-      organisationId: input.scope.organisationId,
-      environment: input.environment,
-      actorUserId: input.userId,
-      operation: "access_control.budget.change",
+    prepareOnboardingAuditEventAfterWrite(session, identity, {
+      organisationId,
+      ...organisation,
+      actorUserId: receipt.userId,
+      operation: receipt.operation,
       targetKind: "workspace_ai_budget",
-      targetId: input.scope.organisationId,
+      targetId: organisationId,
       oldLifecycle: null,
       newLifecycle: "active",
-      configurationVersion: input.configurationVersion,
-      projectionRevision: input.projectionRevision,
       reasonCode: "operator_changed_ai_budget",
     }),
   ]);

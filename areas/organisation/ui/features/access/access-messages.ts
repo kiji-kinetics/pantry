@@ -32,8 +32,6 @@ export const ACCESS_MESSAGES = defineMessages({
       accessGranted: "Access granted.",
       accessGrantedCount: (count: number) =>
         `Access granted: ${count} actions.`,
-      grantedOf: (problem: string, granted: number, total: number) =>
-        `${problem} ${granted} of ${total} actions were granted.`,
       accessRevoked: "Access revoked.",
       modeChanged: (label: string, mode: string, _modeName: string) =>
         `${label} is now ${mode.replaceAll("_", " ")}.`,
@@ -515,8 +513,6 @@ export const ACCESS_MESSAGES = defineMessages({
       accessGranted: "アクセスを付与しました。",
       accessGrantedCount: (count) =>
         `アクセスを付与しました: ${count}件の操作。`,
-      grantedOf: (problem, granted, total) =>
-        `${problem} ${total}件の操作のうち${granted}件を付与しました。`,
       accessRevoked: "アクセスを取り消しました。",
       modeChanged: (label, _mode, modeName) =>
         `${label} を「${modeName}」にしました。`,

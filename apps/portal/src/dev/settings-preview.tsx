@@ -12,6 +12,10 @@ import type {
 } from "@kiji-kinetics/control-api/portal/settings";
 import type { KitchenScreensView } from "@kiji-kinetics/control-api/portal/kitchen-screens";
 import type { OutsideAppsView } from "@kiji-kinetics/control-api/portal/outside-apps";
+import type {
+  WorkspaceSettingsCommand,
+  WorkspaceSettingsCommandResult,
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import {
   AgentOperationsRoute,
   ConnectedAppsSection,
@@ -217,7 +221,14 @@ const SETTINGS_TRANSPORT = {
       scenario === "archived" ? ("archived" as const) : ("active" as const),
     configurationVersion: 7,
   }),
-  execute: async () => ({ kind: "applied" as const }),
+  execute: async (
+    _organisationId: string,
+    _configurationVersion: number,
+    { kind }: WorkspaceSettingsCommand,
+  ): Promise<WorkspaceSettingsCommandResult> =>
+    kind === "invite_member" || kind === "renew_invitation_link"
+      ? { kind: "invitation_link", acceptanceHref: "#invitation-preview" }
+      : { kind: "applied" },
 };
 
 function Frame(props: {

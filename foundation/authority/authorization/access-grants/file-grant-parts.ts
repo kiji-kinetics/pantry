@@ -1,4 +1,4 @@
-import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   IntegrationAccountId,
@@ -9,7 +9,7 @@ import { definePort } from "@kiji-kinetics/kernel/port";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { FileResourceAccessGrantTarget } from "./types";
 
-type StatementDatabase = Pick<OrganisationDatabase, "prepare">;
+type StatementDatabase = OrganisationQuerySource;
 
 type FileGrantSyncInput = Readonly<{
   organisationId: string;
@@ -28,22 +28,9 @@ export type FileGrantParts = Readonly<{
     db: StatementDatabase,
     input: FileGrantSyncInput,
   ): D1PreparedStatement;
-  prepareChangedFileGrantSync(
-    db: StatementDatabase,
-    input: FileGrantSyncInput,
-  ): D1PreparedStatement;
   prepareRevokedFileGrantRows(
     db: StatementDatabase,
     input: Readonly<{ organisationId: string; grantId: string }>,
-  ): D1PreparedStatement[];
-  prepareRevokedFileGrantCleanup(
-    input: Readonly<{
-      scope: OrganisationExecutionScope;
-      receiptId: string;
-      grantId: string;
-      integrationAccountId: IntegrationAccountId;
-      now: number;
-    }>,
   ): D1PreparedStatement[];
   supersedeUnadmittedFileProjectionsStatement(
     input: Readonly<{

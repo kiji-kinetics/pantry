@@ -23,7 +23,7 @@ export const membersRead = defineRead({
   id: "members.read",
   title: { en: "Members of the shop", ja: "メンバー" },
   description:
-    "Read who works here in Pantry: each member with their role, and the invitations that nobody accepted yet. Use it also for who may do this: an owner or an admin changes settings, people and access, an operator does the daily work, and a viewer only reads. For one permission call access_read. youAre is the person who asks. Its personId goes into access_read and access_reason_read. It gives no invitation link.",
+    "Read who works here in Pantry: each member with their role, and the invitations that nobody accepted yet. Use it also for who may do this: an owner or an admin changes settings, people and access, an operator does the daily work, and a viewer only reads. For one permission call access_read. youAre is the person who asks. Its personId goes into access_read and access_reason_read. It gives no invitation link: an owner or an admin gets the link on the Organisation settings, at the invitation.",
   words: {
     en: "who works here, staff, team, members, who is the owner, who is an admin, who can do this, role of a person, open invitations, did they accept the invitation, email of a colleague",
     ja: "だれが働いていますか、スタッフ、チーム、メンバー、オーナーはだれですか、管理者はだれですか、この人の役割、招待中の人、招待は承認されましたか、同僚のメール",
@@ -51,6 +51,7 @@ export const membersRead = defineRead({
       boundedList(
         "list",
         Type.Object({
+          invitationId: RECORD_ID,
           email: writtenText("member", 320),
           role: ROLE,
           sentAt: ISO_TIME,
@@ -85,6 +86,7 @@ export const membersRead = defineRead({
         },
         invitations: {
           list: invitations.map((invitation) => ({
+            invitationId: invitation.organisationInvitationId,
             email: invitation.invitedEmail,
             role: invitation.role,
             sentAt: isoTime(invitation.createdAt),

@@ -4,6 +4,7 @@ import type { AiBudgetView } from "@kiji-kinetics/control-api/portal/ai-budget";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
 import {
   ACCESS_MESSAGES,
   accessMessages,
@@ -252,11 +253,7 @@ async function submitBudget(
   };
   setSave({ kind: "saving" });
   try {
-    await props.transport.saveBudget(
-      props.organisationId,
-      props.view.revision,
-      limits,
-    );
+    await props.transport.saveBudget(props.organisationId, limits);
     const verified = await props.transport.readBudget(props.organisationId);
     if (
       verified.activation !== "active" ||
@@ -273,7 +270,5 @@ async function submitBudget(
 }
 
 function budgetError(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : accessMessages().budget.updateFailed;
+  return operationFailure(error, accessMessages().budget.updateFailed);
 }

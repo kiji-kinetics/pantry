@@ -1,16 +1,12 @@
-import {
-  createVersionedAccessGrant,
-  revokeVersionedAccessGrant,
-} from "@kiji-kinetics/authority/access-control/grant-mutations";
+import { settleAccessChanges } from "@kiji-kinetics/authority/access-control/access-changes";
 
-declare const creation: Parameters<typeof createVersionedAccessGrant>[0];
-declare const revocation: Parameters<typeof revokeVersionedAccessGrant>[0];
+declare const change: Parameters<typeof settleAccessChanges>[0];
 
-const { scope, ...withoutScope } = creation;
+const { scope, ...withoutScope } = change;
 // @ts-expect-error Operator mutations require a resolved placement scope.
-createVersionedAccessGrant(withoutScope);
+settleAccessChanges(withoutScope);
 // @ts-expect-error A spread cannot reproduce the private scope identity.
-createVersionedAccessGrant({ ...creation, scope: { ...scope } });
-const { identity, ...withoutIdentity } = revocation;
-// @ts-expect-error Grant revocation includes receipt settlement in its transaction.
-revokeVersionedAccessGrant(withoutIdentity);
+settleAccessChanges({ ...change, scope: { ...scope } });
+const { mutation, ...withoutMutation } = change;
+// @ts-expect-error An access change includes receipt settlement in its transaction.
+settleAccessChanges(withoutMutation);

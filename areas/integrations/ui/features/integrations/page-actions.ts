@@ -1,7 +1,6 @@
 import React from "react";
 import { toast } from "sonner";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
-import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
 import {
   MutationLedger,
   type OrganisationMutation,
@@ -56,6 +55,7 @@ import {
   readSetupChannel,
 } from "./settings-support";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
 import {
   integrationsRouteMessages,
   settingsMessages,
@@ -200,6 +200,7 @@ export function createWorkspaceSettingsPageActions(
     changeMemberRole: changeWorkspaceMemberRole.bind(null, context),
     removeMember: removeWorkspaceMember.bind(null, context),
     revokeInvitation: revokeWorkspaceInvitation.bind(null, context),
+    renewInvitationLink: renewWorkspaceInvitationLink.bind(null, context),
     inviteMember: inviteWorkspaceMember.bind(null, context),
     archiveOrganisation: runWorkspaceCommand.bind(
       null,
@@ -709,10 +710,13 @@ async function runWorkspaceCommand(
       return;
     }
     context.setFeedback(
-      result.kind === "invitation_created"
+      result.kind === "invitation_link"
         ? {
             mutation,
-            message: messages.invitationShare,
+            message:
+              mutation.kind === "invite_member"
+                ? messages.invitationShare
+                : messages.invitationNewShare,
             link: {
               label: messages.invitationLink,
               href: result.acceptanceHref,
@@ -767,6 +771,20 @@ async function revokeWorkspaceInvitation(
     { kind: "revoke_invitation", invitationId },
     { kind: "invitation", invitationId },
     settingsMessages().invitationRevoked,
+  );
+}
+
+async function renewWorkspaceInvitationLink(
+  context: WorkspaceSettingsRouteMutationContext,
+  event: React.MouseEvent<HTMLButtonElement>,
+): Promise<void> {
+  const invitationId = event.currentTarget.dataset.invitationId;
+  if (invitationId === undefined) return;
+  await createWorkspaceMutation(
+    context,
+    { kind: "renew_invitation_link", invitationId },
+    { kind: "invitation", invitationId },
+    settingsMessages().invitationLinkReady,
   );
 }
 

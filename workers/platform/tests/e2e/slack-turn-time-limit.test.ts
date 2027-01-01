@@ -4,9 +4,8 @@ import { expect, it, type TestContext } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
 
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
-import { accessControlPath, mutationHeaders } from "./access-route-support";
-import { commerceHeaders } from "./commerce-support";
 import { network } from "./network";
+import { operate } from "./operation-support";
 import { givePortalHandles } from "./permission-request-support";
 import {
   ORGANISATION_ID,
@@ -65,9 +64,9 @@ async function timeLimitJourney({ task }: TestContext): Promise<void> {
   );
 
   await setBudget(owner, {
-    maxTokens: 1_000_000,
-    maxWallMs: TIME_LIMIT_MS,
-    maxToolCalls: 20,
+    tokens: 1_000_000,
+    seconds: TIME_LIMIT_MS / 1_000,
+    toolCalls: 20,
   });
 
   await ask("Ev_TIME_1", ROOT_TS, ROOT_TS, "first slow step");
@@ -120,9 +119,9 @@ async function timeLimitJourney({ task }: TestContext): Promise<void> {
   expect(historyOfLastStep).toContain(PROVIDER_FAILURE_NOTE);
 
   await setBudget(owner, {
-    maxTokens: 60,
-    maxWallMs: TIME_LIMIT_MS,
-    maxToolCalls: 20,
+    tokens: 60,
+    seconds: TIME_LIMIT_MS / 1_000,
+    toolCalls: 20,
   });
   for (const [index, ts] of [
     TOKEN_THREAD_TS,
@@ -223,22 +222,15 @@ function currentRequestMarker(body: Record<string, unknown>): string {
 
 async function setBudget(
   session: IssuedControlSession,
-  limits: Readonly<{ maxTokens: number; maxWallMs: number; maxToolCalls: number }>,
+  limits: Readonly<{ tokens: number; seconds: number; toolCalls: number }>,
 ): Promise<void> {
-  const path = `${accessControlPath(ORGANISATION_ID)}/ai-budget`;
-  const read = await exports.default.fetch(path, {
-    headers: commerceHeaders(session),
-  });
-  expect(read.status, await read.clone().text()).toBe(200);
-  const current: unknown = await read.json();
-  const revision =
-    isRecord(current) && isRecord(current.budget) ? current.budget.revision : null;
-  const saved = await exports.default.fetch(path, {
-    method: "POST",
-    headers: mutationHeaders(session),
-    body: JSON.stringify({ expectedRevision: revision, limits }),
-  });
-  expect(saved.status, await saved.clone().text()).toBe(200);
+  const saved = await operate(
+    { organisationId: ORGANISATION_ID },
+    { session },
+    "ai_budget.set",
+    limits,
+  );
+  expect(saved.status, JSON.stringify(saved.body)).toBe(200);
 }
 
 async function ask(

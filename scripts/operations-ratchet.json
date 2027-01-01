@@ -76,7 +76,6 @@
     "foundation/agent/control/routes/agents/inference.ts": 1,
     "foundation/agent/control/routes/claude.ts": 1,
     "foundation/control/worker/authorization.ts": 1,
-    "foundation/control/worker/routes/access-control-mutations.ts": 1,
     "foundation/control/worker/routes/vault.ts": 3,
     "foundation/conversation/control/routes/agent-permission-requests.ts": 1,
     "foundation/conversation/control/routes/agents/operations.ts": 1,

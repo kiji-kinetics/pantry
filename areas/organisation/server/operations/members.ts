@@ -27,7 +27,7 @@ import { SHOP_STATE } from "./organisation-step";
 const PERSON_ID = Type.String({ pattern: "^person_[A-Za-z0-9_-]{1,120}$" });
 const ROLE = oneOf(["owner", "admin", "operator", "viewer"] as const);
 
-const ROLE_WORDS: Readonly<Record<ControlRole, Words>> = {
+export const ROLE_WORDS: Readonly<Record<ControlRole, Words>> = {
   owner: { en: "Owner", ja: "オーナー" },
   admin: { en: "Admin", ja: "管理者" },
   operator: { en: "Operator", ja: "オペレーター" },

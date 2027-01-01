@@ -1,15 +1,16 @@
 import { env, exports } from "cloudflare:workers";
-import { isRecord } from "@kiji-kinetics/std";
 import type { ModelRoute } from "@kiji-kinetics/contracts";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   parseModelApiKey,
   storeOrganisationModelCredential,
 } from "@kiji-kinetics/authority/credential-vault/index";
+import { operationMutation } from "@kiji-kinetics/control/worker/admission/operation-mutation";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
-  issueControlSession,
-  type IssuedControlSession,
-} from "@kiji-kinetics/tenancy/data/control-plane";
+  issueInvitation,
+  renewInvitationLink,
+} from "@kiji-kinetics/tenancy/organisation-access/invitations";
 import {
   readOrganisationInferenceSelection,
   selectOrganisationInferenceSelection,
@@ -21,6 +22,7 @@ import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/auth
 import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
+import { mutationHeaders } from "./access-route-support";
 import { commerceHeaders, type commerceClient } from "./commerce-support";
 
 export type OrganisationClient = Awaited<ReturnType<typeof commerceClient>>;
@@ -42,25 +44,13 @@ export function controlRequest(
   });
 }
 
-function invitationRequest(
-  session: IssuedControlSession,
-  path: string,
-  body: unknown,
-): Promise<Response> {
-  const headers = commerceHeaders(session);
-  headers.set("idempotency-key", `invitation-${crypto.randomUUID()}`);
-  return exports.default.fetch(`https://localhost${path}`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-  });
-}
+type InvitedRole = "admin" | "operator" | "viewer";
 
-export async function addOrganisationMember(
+export async function inviteAsOwner(
   organisationId: OrganisationId,
-  client: OrganisationClient,
-  role: "admin" | "operator" | "viewer",
-): Promise<void> {
+  email: string,
+  role: InvitedRole,
+): Promise<Readonly<{ invitationId: string; token: string }>> {
   const scope = await requireOrganisationExecutionScope(env, organisationId);
   const owner = await scope.database
     .prepare(
@@ -71,32 +61,55 @@ export async function addOrganisationMember(
   if (owner === null) throw new Error("The organisation has no owner");
   const ownerId = parseUserId(owner.userId);
   if (!ownerId.ok) throw new Error(ownerId.error.code);
-  const ownerSession = await issueControlSession({
-    db: env.DB,
-    userId: ownerId.value,
-    now: Date.now(),
-    ttlMs: 600_000,
-  });
-  const base = `/v1/control/organisations/${organisationId}/invitations`;
-  const invited = await invitationRequest(ownerSession, base, {
-    email: client.identity.email,
-    role,
-  });
-  const invitation: unknown = await invited.json();
-  if (
-    invited.status !== 201 ||
-    !isRecord(invitation) ||
-    !isRecord(invitation.invitation) ||
-    typeof invitation.invitation.organisationInvitationId !== "string" ||
-    typeof invitation.token !== "string"
-  )
-    throw new Error(
-      `Invitation failed: ${invited.status} ${JSON.stringify(invitation)}`,
+  const now = Date.now();
+  const mutation = (operation: string) =>
+    operationMutation(
+      {
+        env,
+        scope,
+        actor: { member: { userId: ownerId.value } },
+        key: crypto.randomUUID(),
+        now,
+      },
+      operation,
+      { role },
     );
-  const accepted = await invitationRequest(
-    client.session,
-    `${base}/${invitation.invitation.organisationInvitationId}/accept`,
-    { token: invitation.token },
+  const invited = await issueInvitation(scope, {
+    email,
+    role,
+    invitedBy: ownerId.value,
+    now,
+    mutation: await mutation("member.invite"),
+  });
+  if (!invited.ok) throw new Error(invited.error.code);
+  const invitationId = invited.value.invitation.organisationInvitationId;
+  const token = await renewInvitationLink(scope, {
+    invitationId,
+    renewedBy: ownerId.value,
+    now,
+    mutation: await mutation("organisation.invitation.link"),
+  });
+  if (!token.ok) throw new Error(token.error.code);
+  return { invitationId, token: token.value };
+}
+
+export async function addOrganisationMember(
+  organisationId: OrganisationId,
+  client: OrganisationClient,
+  role: InvitedRole,
+): Promise<void> {
+  const { invitationId, token } = await inviteAsOwner(
+    organisationId,
+    client.identity.email,
+    role,
+  );
+  const accepted = await exports.default.fetch(
+    `https://localhost/v1/control/organisations/${organisationId}/invitations/${invitationId}/accept`,
+    {
+      method: "POST",
+      headers: mutationHeaders(client.session),
+      body: JSON.stringify({ token }),
+    },
   );
   if (accepted.status !== 200)
     throw new Error(

@@ -1,15 +1,14 @@
 import { expect, it, type TestContext } from "vitest";
-import {
-  PROPOSE,
-  accessCapability,
-  accessMutation,
-  propose,
-} from "./commerce-propose-support";
+import { enableCapability } from "./access-route-support";
+import { PROPOSE, propose } from "./commerce-propose-support";
 import {
   installEffectAuthority,
   listingProposalRequest,
 } from "./pi-sdk-effect-support";
-import { installSlackActorFixture } from "./slack-journey-support";
+import {
+  ORGANISATION_ID,
+  installSlackActorFixture,
+} from "./slack-journey-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -29,14 +28,7 @@ async function proposeSwitchOnJourney({ task }: TestContext): Promise<void> {
     fixture.selectedIntegrationAccountId,
     "listing",
   );
-  const on = await accessCapability(session);
-  await accessMutation(session, `/capabilities/${PROPOSE}`, (revision) => ({
-    expectedRevision: revision,
-    capabilityRevision: on.revision,
-    capabilityVersion: 1,
-    mode: "disabled",
-  }));
-  const off = await accessCapability(session);
+  await enableCapability(ORGANISATION_ID, session, PROPOSE, "disabled");
 
   const refused = await propose(session, listingProposalRequest(), "listing");
   expect(refused.status).toBe(403);
@@ -46,12 +38,7 @@ async function proposeSwitchOnJourney({ task }: TestContext): Promise<void> {
     permission: { capabilityId: PROPOSE, mode: "disabled", grant: null },
   });
 
-  await accessMutation(session, `/capabilities/${PROPOSE}`, (revision) => ({
-    expectedRevision: revision,
-    capabilityRevision: off.revision,
-    capabilityVersion: 1,
-    mode: "enabled",
-  }));
+  await enableCapability(ORGANISATION_ID, session, PROPOSE);
 
   const proposed = await propose(session, listingProposalRequest(), "listing");
   expect(proposed.status, JSON.stringify(proposed.body)).toBe(200);

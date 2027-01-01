@@ -2,7 +2,6 @@ import type {
   AccessDecisionExplanation,
   AccessDecisionQuestion,
   AccessGrantLifecycle,
-  AccessSubjectRef,
   AccessTargetRef,
   CapabilityDefinition,
   CapabilityMode,
@@ -14,7 +13,9 @@ import type {
   OnboardingControlRole,
 } from "@kiji-kinetics/contracts";
 import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
+import type { AccessChangeRequest } from "./access-changes.ts";
 import type { ControlErrorKind } from "./errors.ts";
+import type { OperationWords } from "../pending-decisions.ts";
 import type {
   AccessControlAvailability,
   AccessControlBoundedPage,
@@ -44,6 +45,7 @@ export type AccessError =
       kind: "control";
       controlKind: ControlErrorKind;
       message: string;
+      words: OperationWords | null;
     }>
   | Readonly<{
       kind: "network";
@@ -206,28 +208,8 @@ export type AccessRouteLoadState =
   | Readonly<{ kind: "failed"; error: AccessError }>;
 
 export type AccessMutationCommand =
-  | Readonly<{
-      kind: "create_grant";
-      expectedRevision: number;
-      subjectRef: AccessSubjectRef;
-      target: AccessGrantTargetSelection;
-    }>
-  | Readonly<{
-      kind: "revoke_grant";
-      expectedRevision: number;
-      grantId: string;
-      grantRevision: number;
-      reason: string;
-    }>
-  | Readonly<{
-      kind: "change_capability_mode";
-      expectedRevision: number;
-      capabilityId: string;
-      capabilityVersion: number;
-      capabilityRevision: number;
-      mode: CapabilityMode;
-    }>
-  | Readonly<{ kind: "apply_defaults"; expectedRevision: number }>;
+  | Readonly<{ kind: "change"; changes: readonly AccessChangeRequest[] }>
+  | Readonly<{ kind: "apply_defaults" }>;
 
 export type AccessExplainRequest = AccessDecisionQuestion;
 export type AccessExplainResult = AccessDecisionExplanation;
@@ -318,7 +300,6 @@ export type AccessRouteTransport = Readonly<{
   ) => Promise<import("./ai-budget").AiBudgetView>;
   saveBudget: (
     organisationId: string,
-    revision: number,
     limits: import("./ai-budget").AiBudgetLimits,
   ) => Promise<void>;
   read: (

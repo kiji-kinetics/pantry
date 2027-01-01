@@ -174,6 +174,10 @@ const REQUESTABLE = {
     when: "When the work renames, archives or deletes the organisation, or removes a logo",
     note: "; a person still confirms each step",
   },
+  [CAPABILITY_KEYS.organisationAccessManage]: {
+    when: "When the work changes who may do what, applies the access defaults, or sets the AI limits of a run",
+    note: "; a person still confirms each step",
+  },
   [CAPABILITY_KEYS.bakeRead]: {
     when: "When the work reads the Bakes page: the stock levels or the bake proposals",
   },

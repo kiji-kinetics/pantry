@@ -4164,8 +4164,8 @@ CREATE UNIQUE INDEX organisation_invitation_pending_email
 CREATE TRIGGER organisation_invitation_closed BEFORE UPDATE ON organisation_invitation
 WHEN OLD.state <> 'pending' OR NEW.organisation_id <> OLD.organisation_id
   OR NEW.invitation_id <> OLD.invitation_id OR NEW.email <> OLD.email OR NEW.role <> OLD.role
-  OR NEW.token_hash <> OLD.token_hash OR NEW.created_at <> OLD.created_at
-  OR NEW.expires_at <> OLD.expires_at
+  OR (NEW.token_hash <> OLD.token_hash AND NEW.state <> 'pending')
+  OR NEW.created_at <> OLD.created_at OR NEW.expires_at <> OLD.expires_at
 BEGIN SELECT RAISE(ABORT, 'organisation_invitation_closed'); END;
 
 CREATE TABLE organisation_billing_account (

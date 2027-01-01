@@ -9,10 +9,8 @@ import { createOwnedOrganisation } from "@kiji-kinetics/tenancy/organisation-acc
 import { readOrganisationCreationRequest } from "@kiji-kinetics/control-api";
 import {
   acceptInvitation,
-  issueInvitation,
   listPendingInvitations,
-  revokeInvitation,
-  type InvitationMutation,
+  renewInvitationLink,
 } from "@kiji-kinetics/tenancy/organisation-access/invitations";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { commerceSystemReadiness } from "@kiji-kinetics/area-commerce-contract/server/system-readiness";
@@ -29,15 +27,12 @@ import {
 import {
   listEligibleControlMemberships,
   listOrganisationMemberProfiles,
-  parseAssignableControlRole,
-  parseOrganisationInvitationEmail,
   readActiveOrganisationMembership,
 } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   parseOrganisationId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
-import type { UserId } from "@kiji-kinetics/control-api/ids";
 import { providerServices } from "@kiji-kinetics/area-integrations-contract/server/provider-services";
 import {
   admitUserMutation,
@@ -51,7 +46,6 @@ import {
   authenticateControlRead,
   authorizeOrganisationJsonPost,
   authorizeOrganisationRequest,
-  type AuthorizedOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
 import {
   readOrganisationHomeRegions,
@@ -72,9 +66,9 @@ export type OnboardingControlRoute =
   | Readonly<{ kind: "members"; organisationIdRaw: string }>
   | Readonly<{ kind: "invitations"; organisationIdRaw: string }>
   | Readonly<{
-      kind: "revokeInvitation";
+      kind: "invitationLink";
       organisationIdRaw: string;
-      organisationInvitationIdRaw: string;
+      invitationIdRaw: string;
     }>
   | Readonly<{ kind: "setupCatalog" }>
   | Readonly<{
@@ -103,17 +97,16 @@ export function matchOnboardingControlRoute(
       organisationIdRaw: acceptInvitation.organisationIdRaw,
       invitationIdRaw: acceptInvitation.valueRaw,
     };
-  const revokeInvitation = organisationPathPair(
+  const invitationLink = organisationPathPair(
     pathname,
-    /^\/v1\/control\/organisations\/([^/]+)\/invitations\/([^/]+)\/revoke$/u,
+    /^\/v1\/control\/organisations\/([^/]+)\/invitations\/([^/]+)\/link$/u,
   );
-  if (revokeInvitation !== null) {
+  if (invitationLink !== null)
     return {
-      kind: "revokeInvitation",
-      organisationIdRaw: revokeInvitation.organisationIdRaw,
-      organisationInvitationIdRaw: revokeInvitation.valueRaw,
+      kind: "invitationLink",
+      organisationIdRaw: invitationLink.organisationIdRaw,
+      invitationIdRaw: invitationLink.valueRaw,
     };
-  }
   const members = organisationPath(pathname, "members");
   if (members !== null) return { kind: "members", organisationIdRaw: members };
   const invitations = organisationPath(pathname, "invitations");
@@ -145,12 +138,12 @@ export function handleOnboardingControlRoute(
       return handleMembers(request, env, route.organisationIdRaw);
     case "invitations":
       return handleInvitations(request, env, route.organisationIdRaw);
-    case "revokeInvitation":
-      return handleRevokeInvitation(
+    case "invitationLink":
+      return handleInvitationLink(
         request,
         env,
         route.organisationIdRaw,
-        route.organisationInvitationIdRaw,
+        route.invitationIdRaw,
       );
     case "setupCatalog":
       return handleSetupCatalog(request, env);
@@ -312,93 +305,25 @@ async function handleInvitations(
   env: Env,
   organisationIdRaw: string,
 ): Promise<Response> {
-  if (request.method !== "GET" && request.method !== "POST")
-    return controlError("method_not_allowed", 405);
+  if (request.method !== "GET") return controlError("method_not_allowed", 405);
   const authorized = await authorizeOrganisationRequest(
     request,
     env,
     organisationIdRaw,
-    request.method === "GET" ? "viewer" : "admin",
-    request.method === "POST",
+    "viewer",
+    false,
   );
   if (!authorized.ok) return authorized.response;
-  if (request.method === "GET")
-    return controlJson({
-      ok: true,
-      invitations: await listPendingInvitations(
-        authorized.executionScope,
-        Date.now(),
-      ),
-    });
-  const body = await readJsonRecord(request);
-  if (!body.ok || !hasExactKeys(body.value, ["email", "role"]))
-    return controlError("organisation_invitation_invalid", 422);
-  const role = parseAssignableControlRole(body.value.role);
-  const email = parseOrganisationInvitationEmail(body.value.email);
-  if (!role.ok || !email.ok)
-    return controlError("organisation_invitation_invalid", 422);
-  const admitted = await admitInvitationMutation(
-    request,
-    env,
-    authorized,
-    body.value,
-    "organisation.invitation.issue",
-  );
-  if (admitted instanceof Response) return admitted;
-  const issued = await issueInvitation(authorized.executionScope, {
-    email: email.value.value,
-    role: role.value,
-    invitedBy: admitted.userId,
-    now: admitted.now,
-    mutation: admitted.mutation,
+  return controlJson({
+    ok: true,
+    invitations: await listPendingInvitations(
+      authorized.executionScope,
+      Date.now(),
+    ),
   });
-  if (!issued.ok) return invitationError(issued.error.code);
-  return issued.value.kind === "issued"
-    ? controlJson(
-        {
-          ok: true,
-          invitation: issued.value.invitation,
-          token: issued.value.token,
-        },
-        201,
-      )
-    : controlJson({ ok: true, invitation: issued.value.invitation });
 }
 
-async function admitInvitationMutation(
-  request: Request,
-  env: Env,
-  authorized: AuthorizedOrganisationRequest,
-  body: Readonly<Record<string, unknown>>,
-  operation: string,
-): Promise<
-  | Response
-  | Readonly<{ userId: UserId; now: number; mutation: InvitationMutation }>
-> {
-  const admitted = await admitUserMutation({
-    request,
-    env,
-    authorized,
-    body,
-    boundary: "unversioned",
-    user: "before_replay",
-    route: new URL(request.url).pathname,
-    operation,
-  });
-  if (admitted instanceof Response) return admitted;
-  const now = Date.now();
-  return {
-    userId: admitted.user.userId,
-    now,
-    mutation: {
-      boundary: admitted.boundary,
-      scope: admitted.scope,
-      identity: await controlMutationIdentity(request, admitted.user, now),
-    },
-  };
-}
-
-async function handleRevokeInvitation(
+async function handleInvitationLink(
   request: Request,
   env: Env,
   organisationIdRaw: string,
@@ -410,33 +335,38 @@ async function handleRevokeInvitation(
     organisationIdRaw,
     "admin",
     true,
-    "organisation_invitation_revoke_invalid",
+    "organisation_invitation_invalid",
   );
   if (!started.ok) return started.response;
   const { authorized, body } = started;
-  if (
-    !hasExactKeys(body, []) ||
-    invitationId.length === 0 ||
-    invitationId.trim() !== invitationId
-  )
-    return controlError("organisation_invitation_revoke_invalid", 422);
-  const admitted = await admitInvitationMutation(
+  if (!hasExactKeys(body, []))
+    return controlError("organisation_invitation_invalid", 422);
+  const admitted = await admitUserMutation({
     request,
     env,
     authorized,
     body,
-    "organisation.invitation.revoke",
-  );
-  if (admitted instanceof Response) return admitted;
-  const revoked = await revokeInvitation(authorized.executionScope, {
-    invitationId,
-    revokedBy: admitted.userId,
-    now: admitted.now,
-    mutation: admitted.mutation,
+    boundary: "unversioned",
+    user: "before_replay",
+    route: new URL(request.url).pathname,
+    operation: "organisation.invitation.link",
   });
-  return revoked.ok
-    ? controlJson({ ok: true, invitation: revoked.value })
-    : invitationError(revoked.error.code);
+  if (admitted instanceof Response) return admitted;
+  const { user, boundary, scope } = admitted;
+  const now = Date.now();
+  const link = await renewInvitationLink(authorized.executionScope, {
+    invitationId,
+    renewedBy: user.userId,
+    now,
+    mutation: {
+      boundary,
+      scope,
+      identity: await controlMutationIdentity(request, user, now),
+    },
+  });
+  return link.ok
+    ? controlJson({ ok: true, token: link.value })
+    : invitationError(link.error.code);
 }
 
 async function handleAcceptInvitation(

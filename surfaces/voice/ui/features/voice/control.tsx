@@ -49,7 +49,7 @@ import {
 } from "@kiji-kinetics/ui/index";
 import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
 import {
-  enableCapabilities,
+  allowAccess,
   mayEnableEvery,
   type RequestedCapability,
 } from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-enable";
@@ -1208,10 +1208,10 @@ function VoiceAccessPrompt(
     session.unlockSpeech();
     setPending("allow");
     setError(null);
-    const failed = await enableCapabilities(
+    const failed = await allowAccess(
       access,
       organisationId,
-      [VOICE_CAPABILITY],
+      { capabilities: [VOICE_CAPABILITY] },
       language,
     );
     setPending(null);

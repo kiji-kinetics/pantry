@@ -1,5 +1,17 @@
-import { parseCaseScreenObservationsResponse } from "@kiji-kinetics/control-api";
-import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import {
+  parseCaseScreenObservationsResponse,
+  parsePermissionRequiredProblem,
+  type PermissionRequired,
+} from "@kiji-kinetics/control-api";
+import {
+  ControlApiError,
+  controlErrorTexts,
+  controlRead,
+} from "@kiji-kinetics/control/portal/control-client";
+import {
+  operationRefusalWords,
+  requestOperation,
+} from "@kiji-kinetics/control/portal/operation-client";
 import {
   parseAiBudgetView,
   type AiBudgetLimits,
@@ -7,6 +19,7 @@ import {
 } from "@kiji-kinetics/control-api/portal/ai-budget";
 import type {
   AccessControlView,
+  AccessError,
   AccessExplainResult,
   AccessMutationCommand,
   AccessResult,
@@ -23,7 +36,6 @@ import type {
   GoogleDrivePickedFile,
   GoogleDrivePickerConfig,
 } from "@kiji-kinetics/control-api/portal/access-models";
-import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { parseCaseContextCollectionMetadataResponse } from "@kiji-kinetics/control-api";
 
@@ -43,10 +55,12 @@ export const ACCESS_TRANSPORT_MESSAGES = defineMessages({
   },
 });
 
-export function accessTransportText(
-  message: string,
+export function accessErrorText(
+  error: Exclude<AccessError, { kind: "decode" }>,
   language: Language,
 ): string {
+  if (error.kind === "control") return error.words?.[language] ?? error.message;
+  const { message } = error;
   const english = ACCESS_TRANSPORT_MESSAGES.en;
   const words = ACCESS_TRANSPORT_MESSAGES[language];
   if (message === english.requestFailed) return words.requestFailed;
@@ -62,6 +76,12 @@ type ControlMutation = (
   body: unknown,
   expectedConfigurationVersion?: number,
 ) => Promise<unknown>;
+type Operate = (
+  organisationId: string,
+  operation: string,
+  input: unknown,
+  idempotencyKey: string,
+) => Promise<unknown>;
 type GoogleDrivePicker = (
   config: GoogleDrivePickerConfig,
 ) => Promise<GoogleDrivePickedFile | null>;
@@ -69,17 +89,21 @@ type GoogleDrivePicker = (
 export function createAccessRouteTransport(
   read: ControlRead,
   mutate: ControlMutation,
+  operate: Operate,
   pickGoogleDrive: GoogleDrivePicker,
 ): AccessRouteTransport {
   return {
     readCaseContextCollections: readCaseContextCollections.bind(null, read),
     readCaseScreenObservations: readCaseScreenObservations.bind(null, read),
-    reviewCaseContextCollection: reviewCaseContextCollection.bind(null, mutate),
+    reviewCaseContextCollection: reviewCaseContextCollection.bind(
+      null,
+      operate,
+    ),
     readBudget: readAiBudget.bind(null, read),
-    saveBudget: saveAiBudget.bind(null, mutate),
+    saveBudget: saveAiBudget.bind(null, operate),
     read: readAccessControl.bind(null, read),
     readOptions: readAccessOptions.bind(null, read),
-    mutate: mutateAccessControl.bind(null, mutate),
+    mutate: mutateAccessControl.bind(null, operate),
     explain: explainAccessDecision.bind(null, mutate),
     pickGoogleDrive: pickGoogleDriveResource.bind(null, read, pickGoogleDrive),
   };
@@ -120,23 +144,22 @@ async function readCaseScreenObservations(
 }
 
 async function reviewCaseContextCollection(
-  mutate: ControlMutation,
+  operate: Operate,
   organisationId: string,
   caseContextCollectionId: string,
   revision: number,
   decision: Parameters<AccessRouteTransport["reviewCaseContextCollection"]>[3],
 ): Promise<void> {
-  await mutate(
-    `/v1/control/organisations/${encodeURIComponent(organisationId)}/operations/related_case.review`,
-    "POST",
+  await operate(
+    organisationId,
+    "related_case.review",
     {
-      input: {
-        groupId: caseContextCollectionId,
-        groupRevision: revision,
-        relationId: decision.relationshipId,
-        decision: decision.kind,
-      },
+      groupId: caseContextCollectionId,
+      groupRevision: revision,
+      relationId: decision.relationshipId,
+      decision: decision.kind,
     },
+    crypto.randomUUID(),
   );
 }
 
@@ -154,15 +177,20 @@ async function readAiBudget(
 }
 
 async function saveAiBudget(
-  mutate: ControlMutation,
+  operate: Operate,
   organisationId: string,
-  revision: number,
-  limits: AiBudgetLimits,
+  { maxTokens, maxWallMs, maxToolCalls }: AiBudgetLimits,
 ): Promise<void> {
-  await mutate(`${accessControlPath(organisationId)}/ai-budget`, "POST", {
-    expectedRevision: revision,
-    limits,
-  });
+  await operate(
+    organisationId,
+    "ai_budget.set",
+    {
+      tokens: maxTokens,
+      seconds: maxWallMs / 1_000,
+      toolCalls: maxToolCalls,
+    },
+    crypto.randomUUID(),
+  );
 }
 
 async function readAccessControl(
@@ -208,51 +236,17 @@ async function readAccessOptions(
 }
 
 async function mutateAccessControl(
-  mutate: ControlMutation,
+  operate: Operate,
   organisationId: string,
   command: AccessMutationCommand,
 ): Promise<AccessResult<void>> {
-  const base = accessControlPath(organisationId);
+  const [operation, input] =
+    command.kind === "change"
+      ? ["access.change", { changes: command.changes }]
+      : ["access_defaults.apply", {}];
   try {
-    switch (command.kind) {
-      case "create_grant":
-        await mutate(`${base}/grants`, "POST", {
-          expectedRevision: command.expectedRevision,
-          subjectRef: command.subjectRef,
-          target: command.target,
-        });
-        return { ok: true, value: undefined };
-      case "revoke_grant":
-        await mutate(
-          `${base}/grants/${encodeURIComponent(command.grantId)}/revoke`,
-          "POST",
-          {
-            expectedRevision: command.expectedRevision,
-            grantRevision: command.grantRevision,
-            reason: command.reason,
-          },
-        );
-        return { ok: true, value: undefined };
-      case "change_capability_mode":
-        await mutate(
-          `${base}/capabilities/${encodeURIComponent(command.capabilityId)}`,
-          "POST",
-          {
-            expectedRevision: command.expectedRevision,
-            capabilityRevision: command.capabilityRevision,
-            capabilityVersion: command.capabilityVersion,
-            mode: command.mode,
-          },
-        );
-        return { ok: true, value: undefined };
-      case "apply_defaults":
-        await mutate(`${base}/defaults/apply`, "POST", {
-          expectedRevision: command.expectedRevision,
-        });
-        return { ok: true, value: undefined };
-      default:
-        return assertNever(command, "Unhandled access mutation");
-    }
+    await operate(organisationId, operation, input, crypto.randomUUID());
+    return { ok: true, value: undefined };
   } catch (error) {
     return transportFailure(error);
   }
@@ -284,6 +278,7 @@ function transportFailure(error: unknown): AccessResult<never> {
         kind: "control",
         controlKind: error.kind,
         message: error.message,
+        words: operationRefusalWords(error),
       },
     };
   }
@@ -296,14 +291,31 @@ function transportFailure(error: unknown): AccessResult<never> {
       },
     };
   }
+  const { signInCancelled } = controlErrorTexts();
   return {
     ok: false,
     error: {
       kind: "internal",
-      message: ACCESS_TRANSPORT_MESSAGES.en.unexpected,
+      message:
+        error instanceof Error && error.message === signInCancelled
+          ? signInCancelled
+          : ACCESS_TRANSPORT_MESSAGES.en.unexpected,
     },
   };
 }
+
+export function permissionRequiredOf(
+  caught: unknown,
+): PermissionRequired | null {
+  return caught instanceof ControlApiError
+    ? parsePermissionRequiredProblem(caught.details)
+    : null;
+}
+
+export const ACCESS_MUTATIONS: Pick<AccessRouteTransport, "read" | "mutate"> = {
+  read: readAccessControl.bind(null, controlRead),
+  mutate: mutateAccessControl.bind(null, requestOperation),
+};
 
 async function pickGoogleDriveResource(
   read: ControlRead,

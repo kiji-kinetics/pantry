@@ -11,6 +11,7 @@ import { AGENT_NAME } from "@kiji-kinetics/ui/agent-name";
 import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useLanguage } from "@kiji-kinetics/ui/language";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
 import { intlLocale, type Language } from "@kiji-kinetics/std/language";
 import { ACCESS_MESSAGES, type AccessMessages } from "./access-messages";
 
@@ -87,15 +88,12 @@ export function AiBudgetRaisePrompt(props: Props): React.ReactNode {
         try {
           await props.access.saveBudget(
             props.organisationId,
-            load.view.revision,
             limits,
           );
           setLoad({ kind: "saved", limits });
           return true;
         } catch (caught) {
-          setError(
-            caught instanceof Error ? caught.message : messages.saveFailed,
-          );
+          setError(operationFailure(caught, messages.saveFailed));
           return false;
         } finally {
           setPending(false);

@@ -43,6 +43,10 @@ import type {
   AccessSubview,
   FileResourceAccount,
 } from "@kiji-kinetics/control-api/portal/access-models";
+import {
+  accessGrantRequest,
+  type AccessChangeRequest,
+} from "@kiji-kinetics/control-api/portal/access-changes";
 import { assertNever } from "@kiji-kinetics/std";
 import { AgentPermissionRequestPrompt } from "@kiji-kinetics/area-organisation-contract/ui/features/access/agent-permission-request";
 import { HeldOutputPrompt } from "./held-output-prompt";
@@ -51,7 +55,7 @@ import { refreshPermissionRequests } from "./permission-requests-summary";
 import { AiBudgetRaisePrompt } from "./ai-budget-raise";
 import {
   ACCESS_TRANSPORT_MESSAGES,
-  accessTransportText,
+  accessErrorText,
 } from "@kiji-kinetics/area-organisation-contract/ui/features/access/api";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useLanguage } from "@kiji-kinetics/ui/language";
@@ -320,7 +324,6 @@ export function AccessRoute(props: AccessRouteProps): React.ReactNode {
             loadRevision,
             setContent,
             setMutation,
-            view,
           )}
           busy={busy}
           clearProblem={setMutation.bind(null, { kind: "idle" })}
@@ -348,7 +351,6 @@ export function AccessRoute(props: AccessRouteProps): React.ReactNode {
             loadRevision,
             setContent,
             setMutation,
-            view,
           )}
           applyDefaults={setDefaultsDialogOpen.bind(null, true)}
         />
@@ -474,7 +476,6 @@ export function AccessRoute(props: AccessRouteProps): React.ReactNode {
           setGrantDialogOpen,
           grantTrigger,
           setInitialFileProvider,
-          view,
         )}
       />
       <ApplyDefaultsDialog
@@ -488,7 +489,6 @@ export function AccessRoute(props: AccessRouteProps): React.ReactNode {
           setContent,
           setMutation,
           setDefaultsDialogOpen,
-          view,
         )}
       />
       <DestinationCheckDialog
@@ -716,42 +716,6 @@ async function runMutation(
   );
 }
 
-async function createGrant(
-  props: AccessRouteProps,
-  revision: React.MutableRefObject<number>,
-  setContent: React.Dispatch<React.SetStateAction<AccessContent>>,
-  setMutation: React.Dispatch<React.SetStateAction<MutationState>>,
-  view: AccessControlView,
-  draft: GrantDraft,
-): Promise<boolean> {
-  const target = grantTarget(draft);
-  if (!target.ok || draft.subject.revision === null) {
-    setMutation({
-      kind: "failed",
-      message: target.ok
-        ? accessMessages().route.chooseSubject
-        : target.message,
-    });
-    return false;
-  }
-  return runMutation(
-    props,
-    revision,
-    setContent,
-    setMutation,
-    {
-      kind: "create_grant",
-      expectedRevision: view.revision,
-      subjectRef: {
-        subjectRefId: draft.subject.refId,
-        revision: draft.subject.revision,
-      },
-      target: target.value,
-    },
-    accessMessages().route.accessGranted,
-  );
-}
-
 async function submitGrantDialog(
   props: AccessRouteProps,
   revision: React.MutableRefObject<number>,
@@ -762,10 +726,9 @@ async function submitGrantDialog(
   setInitialFileProvider: React.Dispatch<
     React.SetStateAction<FileResourceAccount["provider"] | null>
   >,
-  view: AccessControlView,
   draft: GrantDraft,
 ): Promise<void> {
-  if (await createGrant(props, revision, setContent, setMutation, view, draft))
+  if (await createGrants(props, revision, setContent, setMutation, [draft]))
     closeGrantDialog(setOpen, trigger, setInitialFileProvider);
 }
 
@@ -785,6 +748,13 @@ function renderSystemGrantForm(
   if (content.kind !== "ready") return null;
   const { view, subjects, integrations } = content;
   const fileProvider = fileSetupProvider(view, system);
+  const submit = createGrants.bind(
+    null,
+    props,
+    revision,
+    setContent,
+    setMutation,
+  );
   return (
     <GrantForm
       key={`${system.key}:${view.revision}`}
@@ -819,26 +789,14 @@ function renderSystemGrantForm(
         setResources,
         setMutation,
       )}
-      submit={createGrant.bind(
-        null,
-        props,
-        revision,
-        setContent,
-        setMutation,
-        view,
-      )}
+      submit={async (draft) => {
+        await submit([draft]);
+      }}
       levels={
         view.capabilities.some(capabilityBelongsToSystem.bind(null, system))
           ? {
               held: system.recipients.flatMap(recipientGrants),
-              submit: createGrants.bind(
-                null,
-                props,
-                revision,
-                setContent,
-                setMutation,
-                view,
-              ),
+              submit,
             }
           : null
       }
@@ -857,50 +815,38 @@ async function createGrants(
   revision: React.MutableRefObject<number>,
   setContent: React.Dispatch<React.SetStateAction<AccessContent>>,
   setMutation: React.Dispatch<React.SetStateAction<MutationState>>,
-  view: AccessControlView,
   drafts: readonly GrantDraft[],
-): Promise<void> {
-  setMutation({ kind: "busy" });
+): Promise<boolean> {
   const messages = accessMessages().route;
-  let expectedRevision = view.revision;
-  let granted = 0;
-  const stop = async (problem: string): Promise<void> => {
-    await beginLoad(props, revision, setContent);
-    setMutation({
-      kind: "failed",
-      message: messages.grantedOf(problem, granted, drafts.length),
-    });
-  };
+  const changes: AccessChangeRequest[] = [];
   for (const draft of drafts) {
     const target = grantTarget(draft);
-    if (!target.ok) return stop(target.message);
-    if (draft.subject.revision === null) return stop(messages.chooseSubject);
-    const result = await props.transport.mutate(props.organisationId, {
-      kind: "create_grant",
-      expectedRevision,
-      subjectRef: {
-        subjectRefId: draft.subject.refId,
-        revision: draft.subject.revision,
-      },
-      target: target.value,
-    });
-    if (!result.ok)
-      return stop(accessProblem(result.error, messages.refreshControls));
-    granted += 1;
-    if (granted === drafts.length) break;
-    const next = await props.transport.read(props.organisationId, null, null);
-    if (!next.ok)
-      return stop(accessProblem(next.error, messages.refreshControls));
-    expectedRevision = next.value.revision;
+    if (!target.ok || draft.subject.revision === null) {
+      setMutation({
+        kind: "failed",
+        message: target.ok ? messages.chooseSubject : target.message,
+      });
+      return false;
+    }
+    changes.push(
+      accessGrantRequest({
+        subjectRef: {
+          subjectRefId: draft.subject.refId,
+          revision: draft.subject.revision,
+        },
+        target: target.value,
+      }),
+    );
   }
-  await refreshAfterMutation(
+  return runMutation(
     props,
     revision,
     setContent,
     setMutation,
-    granted === 1
+    { kind: "change", changes },
+    changes.length === 1
       ? messages.accessGranted
-      : messages.accessGrantedCount(granted),
+      : messages.accessGrantedCount(changes.length),
   );
 }
 
@@ -919,7 +865,6 @@ async function revokeAccess(
   revision: React.MutableRefObject<number>,
   setContent: React.Dispatch<React.SetStateAction<AccessContent>>,
   setMutation: React.Dispatch<React.SetStateAction<MutationState>>,
-  view: AccessControlView,
   grant: AccessControlGrantView,
 ): Promise<void> {
   await runMutation(
@@ -927,13 +872,7 @@ async function revokeAccess(
     revision,
     setContent,
     setMutation,
-    {
-      kind: "revoke_grant",
-      expectedRevision: view.revision,
-      grantId: grant.grantId,
-      grantRevision: grant.revision,
-      reason: "Revoked after operator review.",
-    },
+    { kind: "change", changes: [{ kind: "revoke", grantId: grant.grantId }] },
     accessMessages().route.accessRevoked,
   );
 }
@@ -943,7 +882,6 @@ async function changeCapabilityMode(
   revision: React.MutableRefObject<number>,
   setContent: React.Dispatch<React.SetStateAction<AccessContent>>,
   setMutation: React.Dispatch<React.SetStateAction<MutationState>>,
-  view: AccessControlView,
   capability: AccessControlCapabilityView,
   mode: AccessControlCapabilityView["mode"],
 ): Promise<void> {
@@ -954,12 +892,14 @@ async function changeCapabilityMode(
     setContent,
     setMutation,
     {
-      kind: "change_capability_mode",
-      expectedRevision: view.revision,
-      capabilityId: capability.definition.capabilityId,
-      capabilityVersion: capability.definition.capabilityVersion,
-      capabilityRevision: capability.revision,
-      mode,
+      kind: "change",
+      changes: [
+        {
+          kind: "mode",
+          capabilityId: capability.definition.capabilityId,
+          mode,
+        },
+      ],
     },
     accessMessages().route.modeChanged(
       CAPABILITY_TEXTS.in(portalLanguage(), capability.definition.label),
@@ -987,17 +927,13 @@ async function applyDefaults(
   setContent: React.Dispatch<React.SetStateAction<AccessContent>>,
   setMutation: React.Dispatch<React.SetStateAction<MutationState>>,
   setOpen: React.Dispatch<React.SetStateAction<boolean>>,
-  view: AccessControlView,
 ): Promise<void> {
   const complete = await runMutation(
     props,
     revision,
     setContent,
     setMutation,
-    {
-      kind: "apply_defaults",
-      expectedRevision: view.revision,
-    },
+    { kind: "apply_defaults" },
     accessMessages().route.defaultsApplied,
   );
   if (complete) setOpen(false);
@@ -1746,10 +1682,9 @@ function accessProblem(error: AccessError, remediation: string): string {
         remediation,
       );
     case "control":
-      return `${error.message} ${remediation}`;
     case "network":
     case "internal":
-      return `${accessTransportText(error.message, portalLanguage())} ${remediation}`;
+      return `${accessErrorText(error, portalLanguage())} ${remediation}`;
     default:
       return assertNever(error, "Unhandled access subview");
   }

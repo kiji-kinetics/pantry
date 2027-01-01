@@ -626,7 +626,7 @@ async function browserAcceptanceFixture(page) {
     }
     if (
       pathname.startsWith(
-        `/v1/control/organisations/${organisationId}/members/`,
+        `/v1/control/organisations/${organisationId}/operations/`,
       ) ||
       (pathname.startsWith(
         `/v1/control/organisations/${organisationId}/invitations`,

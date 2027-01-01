@@ -156,21 +156,21 @@ All routes are under `/v1/control`, mostly in
 [`control/routes/onboarding.ts`](../../areas/organisation/server/control/routes/onboarding.ts).
 Provider routes, the commerce system choice and Projects are in other areas.
 
-| Route family                                                | Methods and minimum role                                     |
-| ----------------------------------------------------------- | ------------------------------------------------------------ |
-| `/auth/google/start`, `/auth/google/callback`               | Sign-in and approval step-up                                 |
-| `/session`, `/session/rotate`, `/logout`                    | Read, rotate or revoke the session                           |
-| `/home-regions`, `/setup/catalog`                           | `GET` placement cells; `GET` templates and presets           |
-| `/organisations`                                            | `GET` the memberships of the person; `POST` create one       |
-| `/organisations/:id`                                        | `GET` projection (viewer), `PATCH`/`DELETE` (owner)          |
-| `…/members`, `…/members/:userId`                            | `GET` (viewer); `PATCH` role, `DELETE` (admin)               |
-| `…/invitations`, `…/invitations/:id/revoke`, `…/:id/accept` | `GET` (viewer); invite, revoke (admin); accept (any session) |
-| `…/setup`                                                   | `PUT` one setup snapshot pair (admin)                        |
-| `…/onboarding/stage-viewed`                                 | `POST` a presentation event (viewer)                         |
-| `…/readiness`                                               | `GET` the current assessment (viewer)                        |
-| `…/activate`, `…/archive`, `…/restore`                      | `POST` (admin)                                               |
-| `…/support/:reference`                                      | `GET` merchant diagnostics (viewer)                          |
-| `/operator/…`                                               | Support tools; see [Operator view](#operator-view)           |
+| Route family                                              | Methods and minimum role                               |
+| --------------------------------------------------------- | ------------------------------------------------------ |
+| `/auth/google/start`, `/auth/google/callback`             | Sign-in and approval step-up                           |
+| `/session`, `/session/rotate`, `/logout`                  | Read, rotate or revoke the session                     |
+| `/home-regions`, `/setup/catalog`                         | `GET` placement cells; `GET` templates and presets     |
+| `/organisations`                                          | `GET` the memberships of the person; `POST` create one |
+| `/organisations/:id`                                      | `GET` projection (viewer), `PATCH`/`DELETE` (owner)    |
+| `…/members`, `…/members/:userId`                          | `GET` (viewer); `PATCH` role, `DELETE` (admin)         |
+| `…/invitations`, `…/invitations/:id/link`, `…/:id/accept` | `GET` (viewer); new link (admin); accept (any session) |
+| `…/setup`                                                 | `PUT` one setup snapshot pair (admin)                  |
+| `…/onboarding/stage-viewed`                               | `POST` a presentation event (viewer)                   |
+| `…/readiness`                                             | `GET` the current assessment (viewer)                  |
+| `…/activate`, `…/archive`, `…/restore`                    | `POST` (admin)                                         |
+| `…/support/:reference`                                    | `GET` merchant diagnostics (viewer)                    |
+| `/operator/…`                                             | Support tools; see [Operator view](#operator-view)     |
 
 ### Onboarding projection
 
@@ -208,8 +208,9 @@ admits its role and every higher role.
 - Pantry issues, stores and expires invitations
   ([`invitations.ts`](../../foundation/tenancy/organisation-access/invitations.ts),
   `organisation_invitation`). An invitation keeps the SHA-256 of a random
-  32-byte token, and expires after 7 days. A new invitation for the same email
-  replaces the open one. Pantry sends no e-mail: the inviter copies the link.
+  32-byte token, and expires after 7 days. The operation `member.invite` makes the
+  invitation without a link. A person makes the link on the page, and a new link ends
+  the link before it. Pantry sends no e-mail: the person copies the link.
 - Acceptance posts the token. The person must sign in with a verified Google
   email equal to the invitation email. One regional batch writes the
   `person`, the `service_role_grant`, the default Project membership and the

@@ -1,10 +1,9 @@
-import { exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import { newConversationId, type ConversationId } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
-import { commerceHeaders } from "./commerce-support";
+import { enableCapability } from "./access-route-support";
 import {
   createConversation,
   installMemoryFixture,
@@ -104,7 +103,12 @@ async function permissionRequestJourney({ task }: TestContext): Promise<void> {
     ),
     http.get("https://cloudflare-dns.com/dns-query", resolvePublicAddress),
   );
-  await setCapabilityMode(author, "disabled");
+  await enableCapability(
+    author.organisationId,
+    author.session,
+    CAPABILITY,
+    "disabled",
+  );
 
   const denied = newConversationId();
   model.conversationId = denied;
@@ -159,7 +163,12 @@ async function permissionRequestJourney({ task }: TestContext): Promise<void> {
   expect(early.body).toMatchObject({ error: "chat_permission_missing" });
   expect(model.callsFor(allowed)).toBe(1);
 
-  await setCapabilityMode(author, "enabled");
+  await enableCapability(
+    author.organisationId,
+    author.session,
+    CAPABILITY,
+    "enabled",
+  );
   const resumed = await decide(
     author,
     paths.chat,
@@ -285,46 +294,4 @@ function decide(
     `${chatPath}/conversations/${conversationId}/permission`,
     { permissionRequestId, decision },
   );
-}
-
-async function setCapabilityMode(
-  person: Member,
-  mode: "enabled" | "disabled",
-): Promise<void> {
-  const base = `/v1/control/organisations/${person.organisationId}/access-control`;
-  const read = await postJson(person, base, null);
-  const view =
-    isRecord(read.body) && isRecord(read.body.accessControl)
-      ? read.body.accessControl
-      : null;
-  const capability = Array.isArray(view?.capabilities)
-    ? view.capabilities.find(
-        (candidate: unknown) =>
-          isRecord(candidate) &&
-          isRecord(candidate.definition) &&
-          candidate.definition.capabilityId === CAPABILITY,
-      )
-    : undefined;
-  if (
-    view === null ||
-    !isRecord(capability) ||
-    !isRecord(capability.definition)
-  )
-    throw new Error(`The Access view has no ${CAPABILITY}`);
-  const headers = commerceHeaders(person.session);
-  headers.set("idempotency-key", `chat-permission-${mode}`);
-  const changed = await exports.default.fetch(
-    `https://localhost${base}/capabilities/${CAPABILITY}`,
-    {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        expectedRevision: view.revision,
-        capabilityRevision: capability.revision,
-        capabilityVersion: capability.definition.capabilityVersion,
-        mode,
-      }),
-    },
-  );
-  expect(changed.status, await changed.clone().text()).toBe(200);
 }

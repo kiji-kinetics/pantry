@@ -273,9 +273,7 @@ import {
 } from "@kiji-kinetics/area-organisation-contract/server/provider-support-references";
 import { fileGrantParts } from "@kiji-kinetics/authority/authorization/access-grants/file-grant-parts";
 import {
-  prepareChangedFileGrantSync,
   prepareNewFileGrantSync,
-  prepareRevokedFileGrantCleanup,
   prepareRevokedFileGrantRows,
   supersedeUnadmittedFileProjectionsStatement,
 } from "@kiji-kinetics/agent/context/files/persistence";
@@ -476,12 +474,8 @@ nativeChatAudience.register((db, accountAccess, authority, label) =>
 
 fileGrantParts.register({
   prepareNewFileGrantSync: (...input) => prepareNewFileGrantSync(...input),
-  prepareChangedFileGrantSync: (...input) =>
-    prepareChangedFileGrantSync(...input),
   prepareRevokedFileGrantRows: (...input) =>
     prepareRevokedFileGrantRows(...input),
-  prepareRevokedFileGrantCleanup: (...input) =>
-    prepareRevokedFileGrantCleanup(...input),
   supersedeUnadmittedFileProjectionsStatement: (...input) =>
     supersedeUnadmittedFileProjectionsStatement(...input),
   validateFileGrantTarget: (...input) => validateFileGrantTarget(...input),

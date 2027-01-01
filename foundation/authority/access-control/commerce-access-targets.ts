@@ -30,7 +30,7 @@ export type PublishedCommerceTarget =
       detail: "Kiji Checkout product";
     }>;
 
-export type CommerceGrantEntityTypeId = Variant<
+type CommerceGrantEntityTypeId = Variant<
   CommerceReadGrantScope,
   "entity_type"
 >["entityTypeId"];

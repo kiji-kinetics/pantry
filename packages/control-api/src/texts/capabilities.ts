@@ -62,6 +62,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Propose a change of the organisation": "組織の変更を提案する",
   "Propose the name of the organisation, its archive, its deletion, or the removal of a logo, as on the Organisations page. A person confirms each step: an archive or a deletion needs a passkey or a new Google sign-in. Only for an admin or the owner who asked.":
     "「組織」のページと同じように、組織の名前、アーカイブ、削除、ロゴの削除を提案します。各操作は人が確認します。アーカイブと削除には、パスキーまたはGoogleでの再ログインが必要です。依頼した管理者またはオーナーだけが使えます。",
+  "Propose a change of the access": "アクセスの変更を提案する",
+  "Propose who may do what in the shop, the access defaults, or the AI limits of a run, as an admin does on the Access page. A person confirms each change: a change of the access needs a passkey or a new Google sign-in. Only for an admin or the owner who asked.":
+    "管理者が「アクセス」ページで行うように、店舗での権限、アクセスの初期設定、または1回の実行のAIの上限の変更を提案します。各変更は人が確認します。アクセスの変更には、パスキーまたはGoogleでの再ログインが必要です。依頼した管理者またはオーナーだけが使えます。",
   "Change the Google profile connection": "Googleプロフィールの接続を変更する",
   "Choose which location of the connected Google Business Profile the shop compares with, and end the connection, as an admin does in the Google Maps section of the Menu Designer page. A person confirms each change on a card. It changes nothing on Google, and it starts no connection: a person signs in with Google on the page. Only for a person who may do this on the page.":
     "管理者が「メニューデザイナー」のGoogleマップの欄で行うように、接続済みのGoogleビジネスプロフィールのうち店舗と比較する場所を選び、接続を終了します。各変更は人がカードで確認します。Google上の内容は変更せず、接続の開始も行いません。Googleへのサインインは人がページで行います。ページで同じ操作ができる人だけが対象です。",

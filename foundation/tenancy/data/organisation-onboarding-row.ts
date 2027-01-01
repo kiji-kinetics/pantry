@@ -1,3 +1,6 @@
+import { isPositiveInteger } from "@kiji-kinetics/std";
+import type { OrganisationEnvironment } from "./control-plane";
+
 type Database = Pick<D1Database, "prepare">;
 
 type OnboardingRow = Readonly<{
@@ -20,6 +23,29 @@ export function readOnboardingRow(
     )
     .bind(organisationId)
     .first<OnboardingRow>();
+}
+
+export type OnboardingState = Readonly<{
+  environment: OrganisationEnvironment;
+  configurationVersion: number;
+  projectionRevision: number;
+}>;
+
+export async function readOnboardingState(
+  db: Database,
+  organisationId: string,
+): Promise<OnboardingState | null> {
+  const row = await readOnboardingRow(db, organisationId);
+  return row !== null &&
+    (row.environment === "development" || row.environment === "production") &&
+    isPositiveInteger(row.configurationVersion) &&
+    isPositiveInteger(row.projectionRevision)
+    ? {
+        environment: row.environment,
+        configurationVersion: row.configurationVersion,
+        projectionRevision: row.projectionRevision,
+      }
+    : null;
 }
 
 export async function hasActiveOrganisationOnboarding(
@@ -99,68 +125,23 @@ type PlacementFence = Readonly<{
   fenceToken: string;
 }>;
 
-export function prepareAccessDefaultsRevision(
+export function prepareAccessRevision(
   db: Database,
   input: Readonly<{
-    increment: number;
+    organisationId: string;
+    expectedProjectionRevision: number;
     now: number;
-    organisationId: string;
-    expectedProjectionRevision: number;
-    placement: PlacementFence;
   }>,
 ): D1PreparedStatement {
-  return db
-    .prepare(
-      `UPDATE organisation_onboarding SET configuration_version = configuration_version + ?,
-      projection_revision = projection_revision + ?, updated_at = CASE WHEN ? = 1 THEN ? ELSE updated_at END
-      WHERE organisation_id = ? AND projection_revision = ? AND EXISTS (SELECT 1 FROM organisation_placement
-        WHERE organisation_id = ? AND placement_epoch = ? AND placement_cell_id = ? AND fence_token = ? AND status = 'active')`,
-    )
-    .bind(
-      input.increment,
-      input.increment,
-      input.increment,
-      input.now,
-      input.organisationId,
-      input.expectedProjectionRevision,
-      input.organisationId,
-      input.placement.placementEpoch,
-      input.placement.placementCellId,
-      input.placement.fenceToken,
-    );
-}
-
-export function prepareAccessChangeRevision(
-  db: Database,
-  input: Readonly<{
-    organisationId: string;
-    expectedProjectionRevision: number;
-    updatedAt?: number;
-  }>,
-): D1PreparedStatement {
-  if (input.updatedAt !== undefined) {
-    return db
-      .prepare(
-        `UPDATE organisation_onboarding
-        SET configuration_version = configuration_version + 1,
-            projection_revision = projection_revision + 1,
-            updated_at = ?
-      WHERE organisation_id = ? AND projection_revision = ? AND changes() = 1`,
-      )
-      .bind(
-        input.updatedAt,
-        input.organisationId,
-        input.expectedProjectionRevision,
-      );
-  }
   return db
     .prepare(
       `UPDATE organisation_onboarding
         SET configuration_version = configuration_version + 1,
-            projection_revision = projection_revision + 1
-      WHERE organisation_id = ? AND projection_revision = ? AND changes() = 1`,
+            projection_revision = projection_revision + 1,
+            updated_at = ?
+      WHERE organisation_id = ? AND projection_revision = ?`,
     )
-    .bind(input.organisationId, input.expectedProjectionRevision);
+    .bind(input.now, input.organisationId, input.expectedProjectionRevision);
 }
 
 export function prepareActivationProjectionBump(

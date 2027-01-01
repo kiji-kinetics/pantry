@@ -3,6 +3,10 @@ import {
   isNonNegativeInteger,
   isRecord,
 } from "@kiji-kinetics/std";
+import {
+  PERMISSION_LIST_READS,
+  type PermissionListRead,
+} from "./permission-list-reads.ts";
 
 const AGENT_PERMISSION_ENTITY_TYPE_READS = [
   "product",
@@ -18,13 +22,7 @@ const AGENT_PERMISSION_ENTITY_TYPE_READS = [
   "supplier_directory",
 ] as const;
 
-const AGENT_PERMISSION_LIST_READS = [
-  "production_requests",
-  "replenishment_queue",
-  "supplier_directory",
-] as const;
-export type AgentPermissionListRead =
-  (typeof AGENT_PERMISSION_LIST_READS)[number];
+export type AgentPermissionListRead = PermissionListRead;
 
 export type AgentPermissionEntityTypeRead =
   (typeof AGENT_PERMISSION_ENTITY_TYPE_READS)[number];
@@ -464,18 +462,15 @@ function parseGrantTarget(
   };
 }
 
+const LIST_READS: ReadonlySet<string> = new Set(PERMISSION_LIST_READS);
 const ENTITY_TYPE_READS: ReadonlySet<string> = new Set(
   AGENT_PERMISSION_ENTITY_TYPE_READS,
 );
 
-export function isAgentPermissionListRead(
+function isAgentPermissionListRead(
   value: unknown,
 ): value is AgentPermissionListRead {
-  return (
-    value === "production_requests" ||
-    value === "replenishment_queue" ||
-    value === "supplier_directory"
-  );
+  return typeof value === "string" && LIST_READS.has(value);
 }
 
 function isAgentPermissionEntityTypeRead(

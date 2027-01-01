@@ -353,10 +353,10 @@ viewer, as its page is, and changes nothing.
   also gives the workspaces, and says which of them and if the Organisation have a logo. It
   starts no new assessment. No
   time zone is stored on an Organisation.
-- `members_read` gives the active members with their roles, and the open invitations. It
-  gives no invitation token.
-- `access_read` gives the capabilities and who holds each one, for a search or for one
-  person. `access_reason_read` says why one person may or may not use one capability:
+- `members_read` gives the active members with their roles, and the open invitations with
+  their ids. It gives no link of an invitation, and says where a person finds one.
+- `access_read` gives the capabilities and who holds each one with the id of the grant, for
+  a search or for one person. `access_reason_read` says why one person may or may not use one capability:
   which grant, switch, connection or membership is missing, who holds the capability, and
   which roles can change it. Both use the projection and the explanation of the Access
   page (`access-control/read-model.ts`, `decision-explanation.ts`).

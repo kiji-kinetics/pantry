@@ -1,37 +1,21 @@
 import React from "react";
 import { Users } from "lucide-react";
 
-import type {
-  AccessControlOption,
-  AccessRouteTransport,
-} from "@kiji-kinetics/control-api/portal/access-models";
+import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
 import { workspaceParty } from "@kiji-kinetics/area-organisation-contract/ui/features/access/agent-permission-request";
-import {
-  accessErrorMessage,
-  createGrants,
-  enableCapabilities,
-} from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-enable";
+import { allowAccess } from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-enable";
 import { PermissionRequestDialog } from "@kiji-kinetics/ui/index";
 import { useLanguage } from "@kiji-kinetics/ui/language";
-import type { Language } from "@kiji-kinetics/std/language";
 import { PAYOUT_MESSAGES } from "./payout-messages";
 
 export type PayoutReadRole = "owner" | "admin";
 
-export type PayoutReadAccess = Pick<
-  AccessRouteTransport,
-  "read" | "readOptions" | "mutate"
->;
+export type PayoutReadAccess = Pick<AccessRouteTransport, "read" | "mutate">;
 
 const PAYOUT_READ = {
   capabilityId: "commerce.supplier_payout.read",
   capabilityVersion: 1,
 } as const;
-
-const ROLE_SUBJECT: Readonly<Record<PayoutReadRole, string>> = {
-  owner: "Owner role",
-  admin: "Admin role",
-};
 
 export function PayoutReadPermission(props: {
   readonly organisationId: string;
@@ -53,10 +37,19 @@ export function PayoutReadPermission(props: {
     setPending("allow");
     setError(null);
     try {
-      const failure = await allowPayoutReads(
+      const failure = await allowAccess(
         access,
         organisationId,
-        role,
+        {
+          capabilities: [{ ...PAYOUT_READ, label: text.read }],
+          grants: [
+            {
+              kind: "grant",
+              capabilityId: PAYOUT_READ.capabilityId,
+              holder: { role },
+            },
+          ],
+        },
         language,
       );
       if (failure !== null) {
@@ -68,7 +61,7 @@ export function PayoutReadPermission(props: {
     } finally {
       setPending(null);
     }
-  }, [access, organisationId, role, onAllowed, language]);
+  }, [access, organisationId, role, onAllowed, language, text.read]);
 
   return (
     <PermissionRequestDialog
@@ -105,56 +98,6 @@ export function PayoutReadPermission(props: {
       signedInAs={null}
     />
   );
-}
-
-async function allowPayoutReads(
-  access: PayoutReadAccess,
-  organisationId: string,
-  role: PayoutReadRole,
-  language: Language,
-): Promise<string | null> {
-  const text = PAYOUT_MESSAGES[language].supplier.permission;
-  const enabled = await enableCapabilities(
-    access,
-    organisationId,
-    [{ ...PAYOUT_READ, label: text.read }],
-    language,
-  );
-  if (enabled !== null) return enabled;
-  const subjects = await access.readOptions(
-    organisationId,
-    "subjects",
-    ROLE_SUBJECT[role].toLowerCase(),
-    null,
-    null,
-  );
-  if (!subjects.ok) return accessErrorMessage(subjects.error, language);
-  const subject = subjects.value.items.find(
-    isRoleSubject.bind(null, ROLE_SUBJECT[role]),
-  );
-  if (subject === undefined || subject.revision === null)
-    return text.roleMissing;
-  return createGrants(
-    access,
-    organisationId,
-    [
-      {
-        subjectRef: { subjectRefId: subject.refId, revision: subject.revision },
-        target: {
-          kind: "platform",
-          capabilityRef: {
-            capabilityId: PAYOUT_READ.capabilityId,
-            capabilityVersion: PAYOUT_READ.capabilityVersion,
-          },
-        },
-      },
-    ],
-    language,
-  );
-}
-
-function isRoleSubject(label: string, option: AccessControlOption): boolean {
-  return option.kind === "organisation_role" && option.label === label;
 }
 
 function ignoreSelection(): void {}

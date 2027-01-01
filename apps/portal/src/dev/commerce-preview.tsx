@@ -62,12 +62,7 @@ function ignorePreviewProposal(): void {}
 const PREVIEW_PAYOUT_ACCESS: PayoutReadAccess = {
   read: UNAVAILABLE_ACCESS.read,
   mutate: UNAVAILABLE_ACCESS.mutate,
-  readOptions: unavailablePayoutOptions,
 };
-
-async function unavailablePayoutOptions(): Promise<never> {
-  throw new Error("Access changes are unavailable in this visual preview.");
-}
 
 type PreviewPage =
   | "checkout"

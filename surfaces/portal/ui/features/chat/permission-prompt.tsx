@@ -16,7 +16,7 @@ import {
   type ChatRun,
 } from "@kiji-kinetics/area-organisation-contract/ui/features/access/agent-permission-request";
 import {
-  enableCapabilities,
+  allowAccess,
   mayEnableEvery,
 } from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-enable";
 import { decideChatPermission } from "./api";
@@ -193,10 +193,10 @@ function ChatCapabilityPermissionPrompt(props: Props): React.ReactNode {
       setError(null);
       try {
         if (enable) {
-          const enabled = await enableCapabilities(
+          const enabled = await allowAccess(
             access,
             organisationId,
-            capabilities,
+            { capabilities },
             language,
           );
           if (enabled !== null) {

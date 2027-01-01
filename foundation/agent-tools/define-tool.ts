@@ -232,12 +232,6 @@ function readReceiptId(value: unknown): string {
   return (value as { receiptId: string }).receiptId;
 }
 
-export function stringEnum<const Values extends readonly string[]>(
-  values: Values,
-) {
-  return Type.Unsafe<Values[number]>({ type: "string", enum: values });
-}
-
 export function noArguments() {
   return Type.Object({}, { additionalProperties: false });
 }

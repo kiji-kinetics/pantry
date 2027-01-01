@@ -88,6 +88,7 @@ export async function readAccessControlView(
     grantOffset: number;
     sourcePolicyOffset: number;
     includeGrant?: (grant: AccessGrant) => boolean;
+    plannedGrants?: readonly AccessGrant[];
   }>,
 ): Promise<Result<AccessControlView, AccessControlReadError>> {
   try {
@@ -111,10 +112,12 @@ export async function readAccessControlView(
     if (!organisation.ok) return organisation;
     const listed = settledValue(grantsRead);
     if (!listed.ok) return unavailable(`grants.${listed.error.code}`);
-    const grants =
-      input.includeGrant === undefined
+    const grants = [
+      ...(input.includeGrant === undefined
         ? listed.value
-        : listed.value.filter(input.includeGrant);
+        : listed.value.filter(input.includeGrant)),
+      ...(input.plannedGrants ?? []),
+    ];
     const capabilityPolicies = settledValue(capabilityPoliciesRead);
     if (!capabilityPolicies.ok)
       return unavailable(`capabilities.${capabilityPolicies.error.code}`);

@@ -92,6 +92,7 @@ export const CAPABILITY_KEYS = {
   organisationLogoChange: "organisation.logo.change",
   organisationMemberManage: "organisation.member.manage",
   organisationManage: "organisation.settings.manage",
+  organisationAccessManage: "organisation.access.manage",
   bakeRead: "kitchen.bake.read",
   bakePropose: "kitchen.bake.propose",
   bakeRunPause: "kitchen.bake_run.pause",
@@ -928,6 +929,17 @@ const CAPABILITY_SEEDS = {
     label: capabilityText("Propose a change of the organisation"),
     description: capabilityText(
       "Propose the name of the organisation, its archive, its deletion, or the removal of a logo, as on the Organisations page. A person confirms each step: an archive or a deletion needs a passkey or a new Google sign-in. Only for an admin or the owner who asked.",
+    ),
+    category: "agent_operations",
+    risk: "propose",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.organisationAccessManage]: {
+    label: capabilityText("Propose a change of the access"),
+    description: capabilityText(
+      "Propose who may do what in the shop, the access defaults, or the AI limits of a run, as an admin does on the Access page. A person confirms each change: a change of the access needs a passkey or a new Google sign-in. Only for an admin or the owner who asked.",
     ),
     category: "agent_operations",
     risk: "propose",

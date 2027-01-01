@@ -57,9 +57,12 @@ not pass, the list says which one and what to do.
 
 ## Invite your team
 
-Open the members of your organisation and choose **Invite**. Pantry gives you a link. Pantry
-does not send an email, so send the link yourself. The link works for 7 days, and only for the
-email address that you typed.
+Open the members of your organisation and choose **Invite**. Confirm with your passkey or your
+Google sign-in. Pantry gives you a link. Pantry does not send an email, so send the link
+yourself. The link works for 7 days, and only for the email address that you typed.
+
+You can also ask Sous Chef to invite a person. After you confirm, choose **New link** at the
+invitation to get the link.
 
 | Role     | What the person can do                                                       |
 | -------- | ---------------------------------------------------------------------------- |

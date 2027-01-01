@@ -4,13 +4,10 @@ import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import {
   hashPortalSubject,
   newControlMutationIdentity,
-  type ControlMutationBoundary,
-  type ControlMutationIdentity,
-  type ControlMutationReceiptScope,
+  type ControlMutation,
 } from "@kiji-kinetics/tenancy/data/control-mutation";
 import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import type { Variant } from "@kiji-kinetics/type-utils";
 
 type OperationStep = Readonly<{
   env: Pick<Env, "DB">;
@@ -20,18 +17,11 @@ type OperationStep = Readonly<{
   now: number;
 }>;
 
-type OperationMutation<Kind extends ControlMutationBoundary["kind"]> =
-  Readonly<{
-    boundary: Variant<ControlMutationBoundary, Kind>;
-    scope: ControlMutationReceiptScope;
-    identity: ControlMutationIdentity;
-  }>;
-
 export async function operationMutation(
   step: OperationStep,
   operation: string,
   input: unknown,
-): Promise<OperationMutation<"unversioned">> {
+): Promise<ControlMutation<"unversioned">> {
   const { env, scope, actor, key, now } = step;
   const { userId } = actor.member;
   const [user, requestHash, keyHash] = await Promise.all([
@@ -61,7 +51,7 @@ export async function versionedOperationMutation(
   step: OperationStep,
   operation: string,
   input: unknown,
-): Promise<OperationMutation<"configuration_versioned">> {
+): Promise<ControlMutation<"configuration_versioned">> {
   const [mutation, row] = await Promise.all([
     operationMutation(step, operation, input),
     step.scope.database

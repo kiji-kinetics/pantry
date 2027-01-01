@@ -1,11 +1,8 @@
 import { Type } from "typebox";
-import { textLimit } from "@kiji-kinetics/contract-schema";
+import { oneOf, textLimit } from "@kiji-kinetics/contract-schema";
 import type { OrdersNeedingReview } from "@kiji-kinetics/control-api";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import {
-  noArguments,
-  stringEnum,
-} from "@kiji-kinetics/agent-tools/define-tool";
+import { noArguments } from "@kiji-kinetics/agent-tools/define-tool";
 import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import { readOrdersNeedingReview } from "../../order-review";
@@ -50,7 +47,7 @@ export const captureResolutionProposal = defineCommerceTool({
     {
       paymentAttemptId: Type.String({ pattern: ID_PATTERN }),
       expectedRevision: Type.Integer({ minimum: 1 }),
-      resolution: stringEnum(["refunded", "placed_by_hand"]),
+      resolution: oneOf(["refunded", "placed_by_hand"]),
       note: Type.Union([
         textLimit(Type.String({ minLength: 1, maxLength: 500 })),
         Type.Null(),
