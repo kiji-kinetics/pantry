@@ -1,8 +1,14 @@
 import kitchen from "../plan-81/kitchen-worker";
 import { CAPABILITY_KEYS } from "../../foundation/authority/authorization/capability-catalogue";
+import { bakeLevelSet } from "../../areas/kitchen/server/operations/bakes";
 import { createAccessGrant } from "../../foundation/authority/data/access-grants";
 import type { Env } from "../../foundation/kernel/env";
-import type { OrganisationId } from "../../foundation/kernel/ids";
+import {
+  parseOrganisationId,
+  type OrganisationId,
+} from "../../foundation/kernel/ids";
+import { OrganisationExecutionScope } from "../../foundation/tenancy/organisation-execution-scope";
+import { runOperation } from "../../foundation/operations/gate";
 import { parseVoiceVocabulary } from "../../packages/control-api/src/voice";
 
 export {
@@ -78,6 +84,50 @@ async function recordActivation(
   return seeded;
 }
 
+async function askForBakeLevel(
+  env: Env,
+  inventoryItemId: string,
+  levelPieces: number,
+) {
+  const organisation = await env.DB.prepare(
+    "SELECT organisation_id FROM organisation_activation_receipt",
+  ).first<{ organisation_id: string }>();
+  const organisationId = parseOrganisationId(
+    organisation?.organisation_id ?? "",
+  );
+  const scope = organisationId.ok
+    ? await OrganisationExecutionScope.resolve(env, organisationId.value)
+    : null;
+  if (scope === null || !scope.ok) throw new Error("No organisation");
+  const answer = await runOperation({
+    operation: bakeLevelSet,
+    value: {
+      inventoryItemId,
+      levelPieces,
+      productName: null,
+      piecesPerGroup: null,
+      baker: null,
+      decideBy: null,
+      limit: null,
+      day: null,
+      expectedRevision: null,
+    },
+    actor: { kind: "workflow", workflowId: "shop-voice-bake-plan" },
+    context: {
+      env,
+      scope: scope.value,
+      key: crypto.randomUUID(),
+      now: Date.now(),
+      guard: (call) => call,
+    },
+    readerKey: "workflow:shop-voice-bake-plan",
+    turn: null,
+    flow: null,
+  });
+  if (answer.kind !== "staged") throw new Error(JSON.stringify(answer));
+  return { decisionId: answer.decisionId };
+}
+
 export default {
   queue: kitchen.queue,
   async fetch(
@@ -88,6 +138,14 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/test/dns" || url.pathname === "/test/state")
       return fetch("https://shop-voice-fixture.internal/dns");
+    if (url.pathname === "/test/bake-level" && request.method === "POST")
+      return Response.json(
+        await askForBakeLevel(
+          env,
+          url.searchParams.get("item") ?? "",
+          Number(url.searchParams.get("pieces")),
+        ),
+      );
     const response = await kitchen.fetch(
       request,
       { ...env, AI: FIXTURE_WORKERS_AI },

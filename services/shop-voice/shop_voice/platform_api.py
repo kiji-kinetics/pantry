@@ -3,6 +3,7 @@ import http.client
 import json
 import urllib.error
 import urllib.request
+from email.message import Message
 
 from . import VERSION
 
@@ -23,15 +24,14 @@ class PlatformAnswerInvalid(Exception):
     or no field that the call needs. The service keeps running and asks again at the next heartbeat."""
 
 
-def _call(origin: str, method: str, route: str, credential: str | None, body: dict | None) -> dict:
-    headers = {"User-Agent": f"pantry-shop-voice/{VERSION}", "Content-Type": "application/json"}
-    if credential is not None:
-        headers["Authorization"] = f"Bearer {credential}"
-    request = urllib.request.Request(f"{origin}/v1/voice-macs/{route}", method=method, headers=headers,
-                                     data=None if body is None else json.dumps(body).encode())
+def call(url: str, method: str, headers: dict[str, str], body: dict | None) -> tuple[dict, Message]:
+    route = url.partition("/v1/")[2]
+    request = urllib.request.Request(url, method=method, data=None if body is None else json.dumps(body).encode(),
+                                     headers={"User-Agent": f"pantry-shop-voice/{VERSION}",
+                                              "Content-Type": "application/json", **headers})
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-            answer = json.load(response)
+            answer, answered = json.load(response), response.headers
     except urllib.error.HTTPError as error:
         try:
             code = str(json.load(error).get("error", "unknown"))
@@ -44,7 +44,12 @@ def _call(origin: str, method: str, route: str, credential: str | None, body: di
         raise PlatformAnswerInvalid(f"{route}: {type(error).__name__}") from None
     if not isinstance(answer, dict):
         raise PlatformAnswerInvalid(f"{route}: not a JSON object")
-    return answer
+    return answer, answered
+
+
+def _call(origin: str, method: str, route: str, credential: str | None, body: dict | None) -> dict:
+    headers = {} if credential is None else {"Authorization": f"Bearer {credential}"}
+    return call(f"{origin}/v1/voice-macs/{route}", method, headers, body)[0]
 
 
 def enroll(origin: str, organisation_id: str, mac_id: str, code: str) -> dict:

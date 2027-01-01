@@ -54,11 +54,14 @@ def config_path() -> Path:
     return home() / "config.json"
 
 
-def save_config(config: Config) -> None:
+def write_private(path: Path, text: str) -> None:
     home().mkdir(mode=0o700, parents=True, exist_ok=True)
-    path = config_path()
     path.touch(mode=0o600, exist_ok=True)
-    path.write_text(json.dumps(asdict(config), indent=1))
+    path.write_text(text)
+
+
+def save_config(config: Config) -> None:
+    write_private(config_path(), json.dumps(asdict(config), indent=1))
 
 
 def load_config() -> Config | None:
@@ -146,6 +149,10 @@ def speech_dir() -> Path:
     return home() / "speech"
 
 
+def wake_dir() -> Path:
+    return home() / "wake"
+
+
 def certificate_dir() -> Path:
     return home() / "letsencrypt"
 
@@ -154,6 +161,8 @@ def wipe_enrollment() -> None:
     """After a revocation: the models, the certificate, the credential and the grant key."""
     shutil.rmtree(model_dir(), ignore_errors=True)
     shutil.rmtree(speech_dir(), ignore_errors=True)
+    shutil.rmtree(wake_dir(), ignore_errors=True)
+    (home() / "kitchen.json").unlink(missing_ok=True)
     (home() / "engine").unlink(missing_ok=True)
     for name in ("letsencrypt", "certbot-work", "certbot-logs"):
         shutil.rmtree(home() / name, ignore_errors=True)

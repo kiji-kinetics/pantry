@@ -19,6 +19,8 @@ misaki==0.9.4
 spacy==3.8.18
 num2words
 en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+# The microphone and the speaker of a Mac that is a kitchen device (MIT, with PortAudio in the wheel).
+sounddevice==0.5.6
 # Qwen3-ASR's tokenizer and chat template (Apache-2.0).
 transformers==5.23.0
 sentencepiece==0.2.3

@@ -32,16 +32,6 @@ ARTIFACTS = journey.ARTIFACTS
 SIMULATOR = os.environ.get("SHOP_VOICE_SIMULATOR", "iPhone 17")
 
 
-def single_database_schema_file():
-    """The one-database schema, built from the two deployed baselines."""
-    out = Path(tempfile.mkdtemp(prefix="pantry-single-database-")) / "schema.sql"
-    subprocess.run(
-        ["node", str(ROOT / "workers/platform/scripts/single-database-schema.mjs"), str(out)],
-        check=True,
-    )
-    return out
-
-
 def main() -> None:
     stop_file = Path(os.environ["SHOP_VOICE_STOP_FILE"])
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
@@ -57,44 +47,16 @@ def main() -> None:
     backend = None
     portal = None
     try:
-        ca = work / "ca"
-        ca.mkdir()
-        subprocess.run(["/usr/bin/openssl", "req", "-x509", "-newkey", "rsa:2048", "-sha256", "-nodes",
-                        "-subj", "/CN=Shop voice journey", "-days", "2", "-keyout", str(ca / "ca.key"), "-out", str(ca / "ca.pem")],
-                       check=True, capture_output=True)
-        config = ROOT / "scripts/shop-voice/wrangler.jsonc"
-        persistence = work / "worker"
-        wrangler = ["pnpm", "--filter", "@kiji-kinetics/platform", "exec", "wrangler"]
-        with (ARTIFACTS / "safari-schema.log").open("w") as log:
-            subprocess.run([*wrangler, "d1", "execute", "DB", "--config", str(config), "--local", "--persist-to", str(persistence),
-                            "--file", str(single_database_schema_file())],
-                           cwd=ROOT, check=True, stdout=log, stderr=subprocess.STDOUT)
-            for name in ("checkpoint-root", "vault-root"):
-                subprocess.run([*wrangler, "secrets-store", "secret", "create", "browser-fixture", "--config", str(config),
-                                "--persist-to", str(persistence), "--name", name, "--scopes", "workers",
-                                "--value", "ERERERERERERERERERERERERERERERERERERERERERE="],
-                               cwd=ROOT, check=True, stdout=log, stderr=subprocess.STDOUT)
-        with (ARTIFACTS / "safari-worker.log").open("w") as log:
-            backend = subprocess.Popen(["node", str(ROOT / "scripts/shop-voice/provider.mjs"), str(config), str(persistence)],
-                                       env={**os.environ, "SHOP_VOICE_PUBLIC_ORIGIN": PORTAL},
-                                       cwd=ROOT, start_new_session=True, stdout=log, stderr=subprocess.STDOUT)
+        ca = journey.certificate_authority(work)
+        backend = journey.start_worker(work, "safari", PORTAL)
         with (ARTIFACTS / "safari-vite.log").open("w") as log:
             portal = subprocess.Popen(["pnpm", "--filter", "@kiji-kinetics/portal", "exec", "vite", "--config",
                                        str(ROOT / "scripts/shop-voice/vite.config.ts")],
                                       env={**os.environ, "SHOP_VOICE_SAFARI": "1"},
                                       cwd=ROOT, start_new_session=True, stdout=log, stderr=subprocess.STDOUT)
 
-        def up(url: str) -> bool:
-            try:
-                urllib.request.urlopen(url, timeout=1)
-                return True
-            except OSError:
-                return False
-
-        journey.wait_for("the Worker", lambda: up(f"{PLATFORM}/test/health"), 90)
-        journey.wait_for("the Portal", lambda: up(f"{PORTAL}/portal"), 60)
-        with urllib.request.urlopen(urllib.request.Request(f"{PLATFORM}/test/setup", method="POST")) as response:
-            setup = json.load(response)
+        journey.wait_for("the Portal", lambda: journey.up(f"{PORTAL}/portal"), 60)
+        setup = journey.post("/test/setup")
         organisation_id = setup["organisationId"]
         owner = journey.Member("Owner", organisation_id)
 

@@ -96,41 +96,34 @@ function toolCallStream(name, args, callId) {
   );
 }
 
-function offeredProposal(body) {
-  return (body.tools ?? []).some(
-    (tool) => tool.function?.name === "menu_board_create",
-  );
-}
-
 function stageBoard(body) {
   const messages = body.messages ?? [];
-  const start = messages.findLastIndex((message) => message.role === "user");
-  const called = messages
-    .slice(start)
+  const turn = messages.slice(
+    messages.findLastIndex((message) => message.role === "user"),
+  );
+  const called = turn
     .flatMap((message) => message.tool_calls ?? [])
     .map((call) => call.function?.name);
-  if (called.includes("menu_board_create")) return null;
-  if (called.includes("tool_search") && !offeredProposal(body)) {
-    console.log(
-      `The search offered: ${JSON.stringify(body.tools?.map((tool) => tool.function?.name))}`,
+  if (called.includes("menu_board_create") || called.includes("use_tool"))
+    return null;
+  if (!called.includes("tool_search"))
+    return toolCallStream(
+      "tool_search",
+      { query: "menu_board_create", limit: 1 },
+      `search_${modelRequests.length}`,
     );
-    throw new Error("The search did not offer menu_board_create");
+  const found = JSON.stringify(
+    turn.filter((message) => message.role === "tool"),
+  );
+  if (!found.includes("menu_board_create")) {
+    console.log(`The search found: ${found.slice(0, 2_000)}`);
+    throw new Error("The search did not find menu_board_create");
   }
-  return offeredProposal(body)
-    ? toolCallStream(
-        "menu_board_create",
-        {
-          title: "Pastry",
-          layout: "canvas_landscape",
-          start: "blank",
-        },
-        `propose_${modelRequests.length}`,
-      )
-    : toolCallStream(
-        "tool_search",
-        { query: "menu_board_create", limit: 1 },
-        `search_${modelRequests.length}`,
-      );
+  return toolCallStream(
+    "menu_board_create",
+    { title: "Pastry", layout: "canvas_landscape", start: "blank" },
+    `propose_${modelRequests.length}`,
+  );
 }
 
 async function model(request) {

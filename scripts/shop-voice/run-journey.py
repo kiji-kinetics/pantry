@@ -10,6 +10,7 @@ certificate authority. They only record or answer calls. The Portal's calls are 
 The results go to output/shop-voice/journey-results.json.
 """
 import base64
+import functools
 import hashlib
 import hmac
 import http.client
@@ -58,7 +59,9 @@ OTHER_ENGINE = ENGINES["qwen3-asr-1.7b"]
 
 def snapshot(engine) -> Path:
     repository = engine.files.base_url.removeprefix("https://huggingface.co/").removesuffix("/resolve")
-    return BENCH / f".cache/hf/models--{repository.replace('/', '--')}/snapshots/{engine.files.revision}"
+    kept = f"models--{repository.replace('/', '--')}/snapshots/{engine.files.revision}"
+    shared = Path.home() / ".cache/huggingface/hub" / kept
+    return shared if shared.is_dir() else BENCH / ".cache/hf" / kept
 
 
 def largest_file(engine) -> str:
@@ -80,16 +83,6 @@ LANGUAGE_HEADER = "x-pantry-voice-language"
 LANGUAGES_HEADER = "x-pantry-voice-languages"
 ANSWER = "The second chiller holds the butter for ten more minutes. Move it to the mixer at seven."
 results: dict = {"steps": []}
-
-
-def single_database_schema_file():
-    """The one-database schema, built from the two deployed baselines."""
-    out = Path(tempfile.mkdtemp(prefix="pantry-single-database-")) / "schema.sql"
-    subprocess.run(
-        ["node", str(ROOT / "workers/platform/scripts/single-database-schema.mjs"), str(out)],
-        check=True,
-    )
-    return out
 
 
 def step(name: str, **facts) -> None:
@@ -223,9 +216,14 @@ class Mac:
             connection.close()
 
 
+@functools.cache
 def speech(text: str, folder: Path, voice: str = "Samantha") -> bytes:
     path = folder / f"{uuid.uuid4().hex}.wav"
-    subprocess.run(["say", "-v", voice, "-o", str(path), "--data-format=LEI16@16000", text], check=True, timeout=60)
+    command = ["say", "-v", voice, "-o", str(path), "--data-format=LEI16@16000", text]
+    try:
+        subprocess.run(command, check=True, timeout=10)
+    except subprocess.TimeoutExpired:  # The speech service of macOS hangs now and then.
+        subprocess.run(command, check=True, timeout=30)
     with wave.open(str(path)) as file:
         return file.readframes(file.getnframes())
 
@@ -280,6 +278,58 @@ def stop(process: subprocess.Popen) -> None:
         process.wait()
 
 
+def certificate_authority(work: Path) -> Path:
+    ca = work / "ca"
+    ca.mkdir()
+    subprocess.run(["/usr/bin/openssl", "req", "-x509", "-newkey", "rsa:2048", "-sha256", "-nodes",
+                    "-subj", "/CN=Shop voice journey", "-days", "2", "-keyout", str(ca / "ca.key"), "-out", str(ca / "ca.pem")],
+                   check=True, capture_output=True)
+    return ca
+
+
+def up(url: str) -> bool:
+    try:
+        urllib.request.urlopen(url, timeout=1)
+        return True
+    except OSError:
+        return False
+
+
+def start_worker(work: Path, name: str, public_origin: str = PLATFORM) -> subprocess.Popen:
+    """The Platform's routes on a local Worker, with one database from the two deployed baselines."""
+    ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    config = ROOT / "scripts/shop-voice/wrangler.jsonc"
+    persistence = work / "worker"
+    schema = work / "schema.sql"
+    wrangler = ["pnpm", "--filter", "@kiji-kinetics/platform", "exec", "wrangler"]
+    with (ARTIFACTS / f"{name}-schema.log").open("w") as log:
+        subprocess.run(["node", str(ROOT / "workers/platform/scripts/single-database-schema.mjs"), str(schema)], check=True)
+        subprocess.run([*wrangler, "d1", "execute", "DB", "--config", str(config), "--local", "--persist-to", str(persistence),
+                        "--file", str(schema)],
+                       cwd=ROOT, check=True, stdout=log, stderr=subprocess.STDOUT)
+        for secret in ("checkpoint-root", "vault-root"):
+            subprocess.run([*wrangler, "secrets-store", "secret", "create", "browser-fixture", "--config", str(config),
+                            "--persist-to", str(persistence), "--name", secret, "--scopes", "workers",
+                            "--value", "ERERERERERERERERERERERERERERERERERERERERERE="],
+                           cwd=ROOT, check=True, stdout=log, stderr=subprocess.STDOUT)
+    with (ARTIFACTS / f"{name}-worker.log").open("w") as log:
+        backend = subprocess.Popen(["node", str(ROOT / "scripts/shop-voice/provider.mjs"), str(config), str(persistence)],
+                                   env={**os.environ, "SHOP_VOICE_PUBLIC_ORIGIN": public_origin},
+                                   cwd=ROOT, start_new_session=True, stdout=log, stderr=subprocess.STDOUT)
+    try:
+        wait_for("the Worker", lambda: backend.poll() is not None or up(f"{PLATFORM}/test/health"), 90)
+        require(backend.poll() is None, f"The Worker exited. See {name}-worker.log.")
+    except BaseException:
+        stop(backend)
+        raise
+    return backend
+
+
+def post(path: str) -> dict:
+    with urllib.request.urlopen(urllib.request.Request(f"{PLATFORM}{path}", method="POST")) as response:
+        return json.load(response)
+
+
 def main() -> None:
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="shop-voice-journey-")).resolve()
@@ -293,39 +343,9 @@ def main() -> None:
     mirror = Mirror(("127.0.0.1", MIRROR_PORT), MirrorHandler)
     threading.Thread(target=mirror.serve_forever, daemon=True).start()
     try:
-        ca = work / "ca"
-        ca.mkdir()
-        subprocess.run(["/usr/bin/openssl", "req", "-x509", "-newkey", "rsa:2048", "-sha256", "-nodes",
-                        "-subj", "/CN=Shop voice journey", "-days", "2", "-keyout", str(ca / "ca.key"), "-out", str(ca / "ca.pem")],
-                       check=True, capture_output=True)
-        config = ROOT / "scripts/shop-voice/wrangler.jsonc"
-        persistence = work / "worker"
-        wrangler = ["pnpm", "--filter", "@kiji-kinetics/platform", "exec", "wrangler"]
-        with (ARTIFACTS / "schema.log").open("w") as log:
-            subprocess.run([*wrangler, "d1", "execute", "DB", "--config", str(config), "--local", "--persist-to", str(persistence),
-                            "--file", str(single_database_schema_file())],
-                           cwd=ROOT, check=True, stdout=log, stderr=subprocess.STDOUT)
-            for name in ("checkpoint-root", "vault-root"):
-                subprocess.run([*wrangler, "secrets-store", "secret", "create", "browser-fixture", "--config", str(config),
-                                "--persist-to", str(persistence), "--name", name, "--scopes", "workers",
-                                "--value", "ERERERERERERERERERERERERERERERERERERERERERE="],
-                               cwd=ROOT, check=True, stdout=log, stderr=subprocess.STDOUT)
-        worker_log = ARTIFACTS / "worker.log"
-        with worker_log.open("w") as log:
-            backend = subprocess.Popen(["node", str(ROOT / "scripts/shop-voice/provider.mjs"), str(config), str(persistence)],
-                                       cwd=ROOT, start_new_session=True, stdout=log, stderr=subprocess.STDOUT)
-
-        def worker_up() -> bool:
-            require(backend.poll() is None, "The Worker exited. See worker.log.")
-            try:
-                urllib.request.urlopen(f"{PLATFORM}/test/health", timeout=1)
-                return True
-            except (urllib.error.URLError, TimeoutError):
-                return False
-
-        wait_for("the Worker", worker_up, 90)
-        with urllib.request.urlopen(urllib.request.Request(f"{PLATFORM}/test/setup", method="POST")) as response:
-            organisation_id = json.load(response)["organisationId"]
+        ca = certificate_authority(work)
+        backend = start_worker(work, "journey")
+        organisation_id = post("/test/setup")["organisationId"]
         owner = Member("Owner", organisation_id)
         other = Member("Other", organisation_id)
 

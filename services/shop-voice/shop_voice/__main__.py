@@ -11,12 +11,15 @@ import time
 
 import certifi
 
-from . import VERSION, certificate, launchd, platform_api, state
+from . import VERSION, certificate, kitchen, launchd, platform_api, state
+from .ears import wake_files
 from .engine_choice import EngineChoice
-from .engines import DEFAULT_ENGINE, ENGINES, new_engine
+from .engines import DEFAULT_ENGINE, ENGINES, LANGUAGES, new_engine
+from .listener import KitchenListener
 from .model_files import ModelFiles
 from .model_host import ModelHost
 from .server import ShopVoice, serve
+from .sound import Microphone, Speaker
 from .speech import ANSWER_SLOTS, QUEUE_WAIT_SECONDS, VOICE_FILES, AnswerVoice
 
 # One command that runs and two that wait.
@@ -65,6 +68,7 @@ def run_service() -> int:
     speech_files.start()
     tls.start()
     threading.Thread(target=serve, args=(shop, tls), name="server", daemon=True).start()
+    listener = kitchen_listener(config, shop)
     print(f"Kiji Pantry shop voice {VERSION} runs as {config.hostname}.", flush=True)
 
     refusals = 0
@@ -83,6 +87,8 @@ def run_service() -> int:
             if time.monotonic() >= next_vocabulary:
                 shop.vocabulary = tuple(platform_api.vocabulary(config.platform_origin, config.credential))
                 next_vocabulary = time.monotonic() + VOCABULARY_SECONDS
+            if listener is not None:
+                listener.keep()
             last_problem = None
         except platform_api.PlatformRefused as refused:
             if refused.status == 401:
@@ -108,6 +114,37 @@ def run_service() -> int:
         speech.unload_if_idle()
         choice.remove_unused()
         time.sleep(config.heartbeat_seconds)
+
+
+def kitchen_listener(config: state.Config, shop: ShopVoice) -> KitchenListener | None:
+    session = kitchen.load_session()
+    if session is None:
+        return None
+    files = ModelFiles(state.wake_dir(), wake_files(config.platform_origin))
+    files.start()
+    listener = KitchenListener(kitchen.Kitchen(config.platform_origin, config.organisation_id, session), files,
+                               shop.transcription, shop.speech, lambda: shop.vocabulary, Microphone(), Speaker())
+    listener.start()
+    return listener
+
+
+def listen(language: str | None) -> None:
+    """Pairs this Mac as a kitchen device with `--language`, and turns the microphone off with `--off`."""
+    config = state.load_config()
+    if config is None:
+        raise SystemExit("This Mac is not enrolled.")
+    if language is None:
+        kitchen.forget_session()
+        launchd.write_and_start()
+        print("The microphone is off. Remove this Mac from the kitchen screens in the Portal.")
+        return
+    session = kitchen.pair(config.platform_origin, language, lambda code: print(
+        f"Code: {code}\nOpen Settings in the Portal, then Kitchen screens. Type the code and a name for this Mac.", flush=True))
+    if session is None:
+        raise SystemExit("The code expired. Run the command again.")
+    kitchen.save_session(session)
+    launchd.write_and_start()
+    print("The Mac listens for \"Hey Sous Chef\". If macOS asks for the microphone, allow it.")
 
 
 def enroll(args: argparse.Namespace) -> None:
@@ -146,6 +183,8 @@ def status() -> None:
     print(f"Other engine files: {', '.join(others) if others else 'none'}")
     voice_present = ModelFiles(state.speech_dir(), VOICE_FILES).complete()
     print(f"Answer voice files: {'present' if voice_present else 'not yet'}")
+    session = kitchen.load_session()
+    print(f"Kitchen microphone: {f'on, {session.language}' if session else 'off'}")
     firewall = subprocess.run(["/usr/libexec/ApplicationFirewall/socketfilterfw", "--getglobalstate"], capture_output=True, text=True)
     print(f"macOS firewall: {firewall.stdout.strip()}")
     print(f"Log: {state.home() / 'service.log'}")
@@ -175,6 +214,9 @@ def main() -> int:
     enroller.add_argument("--journey-model-base-url", help=argparse.SUPPRESS)
     enroller.add_argument("--journey-certificate-command", help=argparse.SUPPRESS)
     commands.add_parser("start")
+    listening = commands.add_parser("listen")
+    listening.add_argument("--language", choices=LANGUAGES)
+    listening.add_argument("--off", action="store_true")
     commands.add_parser("run")
     commands.add_parser("status")
     commands.add_parser("uninstall")
@@ -185,6 +227,10 @@ def main() -> int:
         enroll(args)
     elif args.command == "start":
         launchd.write_and_start()
+    elif args.command == "listen":
+        if args.off == (args.language is not None):
+            parser.error("Give --language en, --language ja or --off.")
+        listen(args.language)
     elif args.command == "run":
         return run_service()
     elif args.command == "status":

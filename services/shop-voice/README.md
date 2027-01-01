@@ -2,8 +2,9 @@
 
 The Mac end of Portal voice control (Plan 82).
 It transcribes a spoken command with a speech engine in the shop: Whisper large-v3-turbo with MLX, or
-Qwen3-ASR 1.7B when a manager chooses it. The Portal sends the audio directly to this Mac. The Platform never calls the Mac and never receives the
-audio or the transcript from it.
+Qwen3-ASR 1.7B when a manager chooses it. The Portal sends the audio directly to this Mac. The Platform never calls the Mac and never receives
+audio from it. When a manager pairs the Mac as a kitchen device, the Mac also listens itself and sends the text of each command to the Platform
+([Voice with no open page](#voice-with-no-open-page)).
 
 ## Install
 
@@ -28,14 +29,14 @@ must sign in, so turn on automatic login. If the macOS firewall is on, allow inc
 for the service. To read the state of the service:
 
 ```bash
-PYTHONPATH=~/.pantry-voice/app ~/.pantry-voice/venv/bin/python -m shop_voice status
+~/.pantry-voice/bin/pantry-voice status
 ```
 
 To remove the service, run this command, and then revoke the Mac in the Portal. A revocation
 alone stops the service and deletes its model, certificate and credential.
 
 ```bash
-PYTHONPATH=~/.pantry-voice/app ~/.pantry-voice/venv/bin/python -m shop_voice uninstall
+~/.pantry-voice/bin/pantry-voice uninstall
 ```
 
 To update an enrolled Mac to the version that the deployed Worker serves, run this command. The Mac
@@ -84,6 +85,34 @@ the Kokoro `af_heart` voice. The text goes to no disk and no log. If the Mac doe
 Portal uses the browser's voice. Phonemes come from misaki with no espeak-ng, because espeak-ng has
 the GPL. Words outside misaki's lexicon use the letter rules in `speech.py`, so they sound rough.
 
+## Voice with no open page
+
+Since version 0.7.0, the Mac can be a kitchen device of its own: a microphone and a speaker, with no
+browser and no person signed in. It is off until an owner or admin pairs it. Run this command on the Mac.
+It shows a code for the page Settings, "Kitchen screens":
+
+```bash
+~/.pantry-voice/bin/pantry-voice listen --language en
+```
+
+`--language ja` makes the Mac take and speak Japanese. `listen --off` turns the microphone off. Remove the
+Mac on the same page: the Mac then forgets its session and stops.
+
+- **What it hears.** `ears.py` waits for "Hey Sous Chef" with the wake phrase model of the Portal, at the
+  same limits. It then takes one command, until the person is quiet. Nothing before the wake phrase
+  reaches the speech engine, and no sound goes to a disk or a log. If Pantry asks something (a phrase, a
+  number, yes or no), the next sentence needs no wake phrase.
+- **What it may do.** The Mac has the session of a paired kitchen screen, so it has those rights and no
+  others: short commands, the baking decisions, "Undo that" and "Read my cards". Each voice near it is the
+  kitchen. A question for an agent needs a page or a phone.
+- **How it speaks.** English uses the Kokoro voice, and Japanese uses the Kyoko voice of macOS. The text
+  goes to that voice through a pipe, not as an argument that other programs can read.
+- **The microphone of macOS.** macOS gives a microphone only to an app with a name. So `launchd.py` builds
+  the small app `KijiPantryVoice.app` in `~/.pantry-voice` for a paired Mac. At the first use macOS asks
+  one time; allow it. If the Mac gets no sound, the log names the place in System Settings.
+- **Memory.** The speech engine of a paired Mac stays in memory (Whisper: 2.5 GB), because a command can
+  come at any time.
+
 ## Change a package
 
 Edit `requirements.in`, then run `./lock.sh`. The install takes only the hashes in
@@ -105,4 +134,13 @@ The Portal journey also drives real Chrome from the microphone input to the chat
 
 ```bash
 PLAYWRIGHT_MODULE=<Playwright package folder> python3 scripts/shop-voice/run-portal-journey.py
+```
+
+The journey of the kitchen device has no browser. `say` speaks each command, and the real wake phrase
+model, Whisper and Platform routes do the work, first in English and then in Japanese. Only the
+microphone and the speaker are stand-ins. Run it with the packages of `requirements.lock`. The results go
+to `output/shop-voice/kitchen-mac-journey-results.json`.
+
+```bash
+~/.pantry-voice/venv/bin/python scripts/shop-voice/run-kitchen-mac-journey.py
 ```

@@ -587,6 +587,7 @@ async function holdToTalk(browser, input, chatUrl) {
       })
       .catch(() => undefined);
     results.hold = {
+      spoken: await page.evaluate(() => window.__spoken).catch(() => null),
       audio,
       status: await status(),
       tones: await tones().catch(() => null),
@@ -625,7 +626,7 @@ async function spokenApproval(browser, input, chatUrl) {
     await page
       .getByRole("button", { name: "Voice control", exact: true })
       .click();
-    await setMode(input, "commerce.action.propose", "enabled");
+    await setMode(input, "commerce.menu_draft.edit", "enabled");
     await page.getByRole("button", { name: "Turn on" }).click();
     await waitFor(
       "listening",
@@ -666,7 +667,7 @@ async function spokenApproval(browser, input, chatUrl) {
       phrase,
     });
 
-    const status = page.locator(".draft-message-status");
+    const status = page.getByRole("log").locator(".draft-message-status");
     const pending = await status.textContent();
     const messages = page.locator('article[aria-label="You"]');
     const messageCount = await messages.count();
@@ -694,7 +695,7 @@ async function spokenApproval(browser, input, chatUrl) {
       "a negation, other digits, another word or a missing digit refuses, and the card stays open",
     );
 
-    await sayAndHear(phrase, "Done.");
+    await sayAndHear(phrase, "The menu board is made.");
     await waitFor(
       "the card to settle",
       async () => (await status.textContent()) !== pending,
@@ -1290,6 +1291,14 @@ async function transcriptionChoice(browser, input, chatUrl) {
   }
 }
 
+const SCENES = {
+  approval: spokenApproval,
+  drafts: spokenDrafts,
+  hold_to_talk: holdToTalk,
+  closed_chat: closedChat,
+  transcription_choice: transcriptionChoice,
+};
+
 async function main() {
   const browser = await chromium.launch({
     channel: "chrome",
@@ -1541,16 +1550,9 @@ async function main() {
         name: "Close voice control",
       });
       if (await closeDialog.isVisible()) await closeDialog.click();
-      const scene = process.env.SHOP_VOICE_SCENE;
-      if (scene === undefined) {
-        await spokenApproval(browser, input, chatUrl);
-        await spokenDrafts(browser, input, chatUrl);
-        await holdToTalk(browser, input, chatUrl);
-      }
-      if (scene === undefined || scene === "closed_chat")
-        await closedChat(browser, input, chatUrl);
-      if (scene === undefined || scene === "transcription_choice")
-        await transcriptionChoice(browser, input, chatUrl);
+      const chosen =
+        process.env.SHOP_VOICE_SCENE?.split(",") ?? Object.keys(SCENES);
+      for (const scene of chosen) await SCENES[scene](browser, input, chatUrl);
       results.result = "passed";
       return;
     }
@@ -1560,6 +1562,11 @@ async function main() {
     await page
       .getByRole("button", { name: "Allow" })
       .click({ timeout: 20_000 });
+    const signIn = page.getByRole("dialog", { name: "Confirm that it is you" });
+    await signIn.getByRole("button", { name: "Cancel" }).click();
+    await setMode(input, "voice.transcription", "enabled");
+    await page.reload();
+    await page.waitForSelector("#chat-message", { timeout: 60_000 });
     streamStart = Date.now();
     const statusText = () =>
       page
@@ -1580,9 +1587,12 @@ async function main() {
       "The header has no microphone mark.",
     );
     await shot("listening");
-    step("the access prompt turns voice on, and the files load after opt-in", {
-      files: voiceFiles().length,
-    });
+    step(
+      "an Allow needs a fresh sign-in, and the voice files load after opt-in",
+      {
+        files: voiceFiles().length,
+      },
+    );
 
     let watching = true;
     const watcher = (async () => {
@@ -1638,7 +1648,10 @@ async function main() {
           window.__spoken.some((text) => text.endsWith("More on screen.")),
         ),
       60_000,
-    );
+    ).catch(async (error) => {
+      const said = await page.evaluate(() => window.__spoken);
+      throw new Error(`${error.message}, spoken: ${JSON.stringify(said)}`);
+    });
     const spoken = await page.evaluate(() => window.__spoken);
     require_(
       spoken.join(" ") ===
@@ -1795,11 +1808,8 @@ async function main() {
     );
     step("off closes the microphone and deletes the voice files");
 
-    await spokenApproval(browser, input, chatUrl);
-    await spokenDrafts(browser, input, chatUrl);
-    await holdToTalk(browser, input, chatUrl);
-    await closedChat(browser, input, chatUrl);
-    await transcriptionChoice(browser, input, chatUrl);
+    for (const play of Object.values(SCENES))
+      await play(browser, input, chatUrl);
 
     await shopMac();
     if (ENGINE !== WHISPER) {

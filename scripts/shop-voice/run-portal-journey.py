@@ -18,8 +18,6 @@ import shutil
 import subprocess
 import tempfile
 import threading
-import time
-import urllib.request
 import uuid
 import wave
 
@@ -48,16 +46,6 @@ SCENES = (
 )
 OTHER_TALK = (84, "See you later, the oven is hot.")
 LENGTH_SECONDS = 110
-
-
-def single_database_schema_file():
-    """The one-database schema, built from the two deployed baselines."""
-    out = Path(tempfile.mkdtemp(prefix="pantry-single-database-")) / "schema.sql"
-    subprocess.run(
-        ["node", str(ROOT / "workers/platform/scripts/single-database-schema.mjs"), str(out)],
-        check=True,
-    )
-    return out
 
 
 def say(voice: str, text: str, folder: Path) -> array:
@@ -91,14 +79,6 @@ def microphone_file(folder: Path) -> Path:
     return path
 
 
-def portal_up() -> bool:
-    try:
-        urllib.request.urlopen(f"{PORTAL}/portal", timeout=1)
-        return True
-    except OSError:
-        return False
-
-
 def main() -> None:
     # Playwright 1.55 holds audioWorklet.addModule forever. 1.64.1 does not.
     if not os.environ.get("PLAYWRIGHT_MODULE"):
@@ -116,44 +96,15 @@ def main() -> None:
     backend = None
     portal = None
     try:
-        ca = work / "ca"
-        ca.mkdir()
-        subprocess.run(["/usr/bin/openssl", "req", "-x509", "-newkey", "rsa:2048", "-sha256", "-nodes",
-                        "-subj", "/CN=Shop voice journey", "-days", "2", "-keyout", str(ca / "ca.key"), "-out", str(ca / "ca.pem")],
-                       check=True, capture_output=True)
-        config = ROOT / "scripts/shop-voice/wrangler.jsonc"
-        persistence = work / "worker"
-        wrangler = ["pnpm", "--filter", "@kiji-kinetics/platform", "exec", "wrangler"]
-        with (ARTIFACTS / "portal-schema.log").open("w") as log:
-            subprocess.run([*wrangler, "d1", "execute", "DB", "--config", str(config), "--local", "--persist-to", str(persistence),
-                            "--file", str(single_database_schema_file())],
-                           cwd=ROOT, check=True, stdout=log, stderr=subprocess.STDOUT)
-            for name in ("checkpoint-root", "vault-root"):
-                subprocess.run([*wrangler, "secrets-store", "secret", "create", "browser-fixture", "--config", str(config),
-                                "--persist-to", str(persistence), "--name", name, "--scopes", "workers",
-                                "--value", "ERERERERERERERERERERERERERERERERERERERERERE="],
-                               cwd=ROOT, check=True, stdout=log, stderr=subprocess.STDOUT)
-        with (ARTIFACTS / "portal-worker.log").open("w") as log:
-            backend = subprocess.Popen(["node", str(ROOT / "scripts/shop-voice/provider.mjs"), str(config), str(persistence)],
-                                       env={**os.environ, "SHOP_VOICE_PUBLIC_ORIGIN": PORTAL},
-                                       cwd=ROOT, start_new_session=True, stdout=log, stderr=subprocess.STDOUT)
+        ca = journey.certificate_authority(work)
+        backend = journey.start_worker(work, "portal", PORTAL)
         with (ARTIFACTS / "portal-vite.log").open("w") as log:
             portal = subprocess.Popen(["pnpm", "--filter", "@kiji-kinetics/portal", "exec", "vite", "--config",
                                        str(ROOT / "scripts/shop-voice/vite.config.ts")],
                                       cwd=ROOT, start_new_session=True, stdout=log, stderr=subprocess.STDOUT)
 
-        def worker_up() -> bool:
-            journey.require(backend.poll() is None, "The Worker exited. See portal-worker.log.")
-            try:
-                urllib.request.urlopen(f"{PLATFORM}/test/health", timeout=1)
-                return True
-            except OSError:
-                return False
-
-        journey.wait_for("the Worker", worker_up, 90)
-        journey.wait_for("the Portal", lambda: portal_up(), 60)
-        with urllib.request.urlopen(urllib.request.Request(f"{PLATFORM}/test/setup", method="POST")) as response:
-            setup = json.load(response)
+        journey.wait_for("the Portal", lambda: journey.up(f"{PORTAL}/portal"), 60)
+        setup = journey.post("/test/setup")
         organisation_id = setup["organisationId"]
         owner = journey.Member("Owner", organisation_id)
         microphone = microphone_file(work)

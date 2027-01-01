@@ -52,10 +52,16 @@ VENV="$PANTRY_VOICE_HOME/venv"
 "$UV" venv -q --allow-existing --python "$PYTHON_VERSION" --python-preference only-managed "$VENV"
 "$UV" pip install -q --python "$VENV/bin/python" --no-deps --require-hashes --compile-bytecode -r "$PANTRY_VOICE_HOME/app/requirements.lock"
 
-export PYTHONPATH="$PANTRY_VOICE_HOME/app"
+# The short name of each later command, for example `~/.pantry-voice/bin/pantry-voice status`.
+COMMAND="$PANTRY_VOICE_HOME/bin/pantry-voice"
+cat > "$COMMAND" <<END
+#!/bin/sh
+PANTRY_VOICE_HOME="$PANTRY_VOICE_HOME" PYTHONPATH="$PANTRY_VOICE_HOME/app" exec "$VENV/bin/python" -m shop_voice "\$@"
+END
+chmod 755 "$COMMAND"
 # An update keeps the Mac's name, certificate, credential and model.
 if [ "${1:-}" != --update ]; then
-  "$VENV/bin/python" -m shop_voice enroll "$@"
+  "$COMMAND" enroll "$@"
 fi
-"$VENV/bin/python" -m shop_voice start
-echo "The service runs. To check it: PYTHONPATH=$PYTHONPATH $VENV/bin/python -m shop_voice status"
+"$COMMAND" start
+echo "The service runs. To check it: $COMMAND status"

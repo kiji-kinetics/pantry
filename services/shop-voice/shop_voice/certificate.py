@@ -40,7 +40,7 @@ def _hook(action: str) -> str:
 
 def _run_certbot(config: Config) -> bool:
     # The owner of the Mac accepted the certificate authority's terms at install.
-    command = [str(Path(sys.executable).parent / "certbot"), "certonly", "--non-interactive", "--agree-tos",
+    command = [str(home() / "venv/bin/certbot"), "certonly", "--non-interactive", "--agree-tos",
                "--register-unsafely-without-email", "--keep-until-expiring", "--no-directory-hooks",
                "--config-dir", str(certificate_dir()), "--work-dir", str(home() / "certbot-work"),
                "--logs-dir", str(home() / "certbot-logs"), "--manual", "--preferred-challenges", "dns",
