@@ -189,6 +189,10 @@ import {
   handBakeRecord,
 } from "@kiji-kinetics/area-kitchen/server/operations/bake-plan";
 import {
+  bakeAuthorityGive,
+  bakeAuthorityTakeBack,
+} from "@kiji-kinetics/area-kitchen/server/operations/bake-authority";
+import {
   bakeRunPause,
   bakeRunResume,
   bakeRunStop,
@@ -312,6 +316,8 @@ export const AGENT_OPERATIONS = [
   bakeRunPause,
   bakeRunResume,
   bakeRunStop,
+  bakeAuthorityGive,
+  bakeAuthorityTakeBack,
   bakePlanAccept,
   bakePlanDismiss,
   handBakeRecord,

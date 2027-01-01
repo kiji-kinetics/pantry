@@ -10,7 +10,7 @@ import {
   listAppliedWorkflows,
   readAppliedWorkflowHead,
 } from "../bakery/workflow-revisions";
-import { listBakeAuthority } from "./authority";
+import { activeKitchensOf, listBakeAuthority } from "./authority";
 import type { BakeKitchenPorts } from "./commands";
 import { readCounterStock, type CounterStockReadEnv } from "./counter-stock";
 import { bakeParts } from "./parts";
@@ -225,17 +225,8 @@ export async function readBakeBoard(
       readCounterStock(env, scope),
     ]);
   const products = stock?.products ?? [];
-  const kitchenLocations = [
-    ...new Set(
-      gateways
-        .filter((gateway) => gateway.state === "active")
-        .map((gateway) => gateway.locationId),
-    ),
-  ].sort();
-  const authority = await listBakeAuthority(db, organisationId, [
-    ...kitchenLocations,
-    ...levels.filter(isRobotLevel).map((level) => level.kitchenLocation),
-  ]);
+  const kitchenLocations = activeKitchensOf(gateways);
+  const authority = await listBakeAuthority(scope, kitchenLocations, levels);
   const recipes = await Promise.all(
     levels.map((level) => recipeOf(env, scope, level)),
   );
@@ -274,7 +265,7 @@ export async function readBakeBoard(
       title: workflow.title,
       revision: workflow.revision,
     })),
-    kitchenLocations,
+    kitchenLocations: [...kitchenLocations],
     authority: [...authority],
   };
 }

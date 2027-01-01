@@ -1,16 +1,18 @@
 import type {
-  BakeAuthorityInput,
   BakeAuthorityMode,
   BakeAuthorityView,
 } from "@kiji-kinetics/kitchen-control-api";
-import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
-import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { bakeParts, type BakeDevices } from "./parts";
+import {
+  isRobotLevel,
+  listBakeStockLevels,
+  type BakeStockLevel,
+} from "./records";
 
 const DEFAULT_BAKE_AUTHORITY: BakeAuthorityMode = "shadow";
-
-const bakeText = BAKE_TEXTS.text;
 
 type AuthorityRow = Readonly<{
   kitchen_location: string;
@@ -18,11 +20,6 @@ type AuthorityRow = Readonly<{
   revision: number;
   set_by: string;
   set_at: number;
-}>;
-
-export type BakeAuthorityError = Readonly<{
-  code: "bake_authority_stale";
-  message: string;
 }>;
 
 function viewOf(row: AuthorityRow): BakeAuthorityView {
@@ -45,12 +42,31 @@ function defaultOf(kitchenLocation: string): BakeAuthorityView {
   };
 }
 
-export async function listBakeAuthority(
-  db: OrganisationDatabase,
-  organisationId: OrganisationId,
-  locations: readonly string[],
+export function activeKitchensOf(
+  gateways: Awaited<ReturnType<BakeDevices["listGateways"]>>,
+): readonly string[] {
+  const active = gateways.filter(({ state }) => state === "active");
+  return [...new Set(active.map(({ locationId }) => locationId))].sort();
+}
+
+export async function readKitchenAuthority(
+  scope: OrganisationExecutionScope,
+  now: number,
 ): Promise<readonly BakeAuthorityView[]> {
-  const rows = await db
+  const { database, organisationId } = scope;
+  const [gateways, levels] = await Promise.all([
+    bakeParts.use().devices.listGateways(database, organisationId),
+    listBakeStockLevels(database, organisationId, now),
+  ]);
+  return listBakeAuthority(scope, activeKitchensOf(gateways), levels);
+}
+
+export async function listBakeAuthority(
+  { database, organisationId }: OrganisationExecutionScope,
+  kitchens: readonly string[],
+  levels: readonly BakeStockLevel[],
+): Promise<readonly BakeAuthorityView[]> {
+  const rows = await database
     .prepare(
       `SELECT kitchen_location, mode, revision, set_by, set_at
          FROM bake_authority WHERE organisation_id = ?`,
@@ -60,8 +76,12 @@ export async function listBakeAuthority(
   const set = new Map(
     rows.results.map((row) => [row.kitchen_location, viewOf(row)]),
   );
-  const names = [...new Set([...locations, ...set.keys()])].sort();
-  return names.map((name) => set.get(name) ?? defaultOf(name));
+  const names = new Set([
+    ...kitchens,
+    ...levels.filter(isRobotLevel).map((level) => level.kitchenLocation),
+    ...set.keys(),
+  ]);
+  return [...names].sort().map((name) => set.get(name) ?? defaultOf(name));
 }
 
 export async function readBakeAuthority(
@@ -80,48 +100,24 @@ export async function readBakeAuthority(
 }
 
 export async function setBakeAuthority(
-  db: OrganisationDatabase,
-  organisationId: OrganisationId,
-  input: BakeAuthorityInput,
+  { database, organisationId }: OrganisationExecutionScope,
+  {
+    kitchenLocation,
+    mode,
+  }: Pick<BakeAuthorityView, "kitchenLocation" | "mode">,
   setBy: string,
   now: number,
-): Promise<
-  Result<
-    Readonly<{ kind: "written" | "unchanged"; authority: BakeAuthorityView }>,
-    BakeAuthorityError
-  >
-> {
-  const kitchenLocation = input.kitchenLocation.trim();
-  const current = await db
+): Promise<"changed" | "unchanged" | "stale"> {
+  const current = await database
     .prepare(
-      `SELECT kitchen_location, mode, revision, set_by, set_at
-         FROM bake_authority
+      `SELECT mode, revision FROM bake_authority
         WHERE organisation_id = ? AND kitchen_location = ?`,
     )
     .bind(organisationId, kitchenLocation)
-    .first<AuthorityRow>();
-  const stale: Result<never, BakeAuthorityError> = {
-    ok: false,
-    error: {
-      code: "bake_authority_stale",
-      message: bakeText(
-        "Someone changed the authority of this kitchen after you read it. Read it again.",
-      ),
-    },
-  };
-  if ((current?.revision ?? null) !== input.expectedRevision) return stale;
-  if (current !== null && current.mode === input.mode)
-    return {
-      ok: true,
-      value: { kind: "unchanged", authority: viewOf(current) },
-    };
-  if (current === null && input.mode === DEFAULT_BAKE_AUTHORITY)
-    return {
-      ok: true,
-      value: { kind: "unchanged", authority: defaultOf(kitchenLocation) },
-    };
-  const revision = (current?.revision ?? 0) + 1;
-  const written = await db
+    .first<Pick<AuthorityRow, "mode" | "revision">>();
+  if ((current?.mode ?? DEFAULT_BAKE_AUTHORITY) === mode) return "unchanged";
+  const before = current?.revision ?? 0;
+  const written = await database
     .prepare(
       `INSERT INTO bake_authority (organisation_id, kitchen_location, mode,
          revision, set_by, set_at)
@@ -131,28 +127,7 @@ export async function setBakeAuthority(
          set_by = excluded.set_by, set_at = excluded.set_at
        WHERE bake_authority.revision = ?`,
     )
-    .bind(
-      organisationId,
-      kitchenLocation,
-      input.mode,
-      revision,
-      setBy,
-      now,
-      revision - 1,
-    )
+    .bind(organisationId, kitchenLocation, mode, before + 1, setBy, now, before)
     .run();
-  if ((written.meta.changes ?? 0) === 0) return stale;
-  return {
-    ok: true,
-    value: {
-      kind: "written",
-      authority: {
-        kitchenLocation,
-        mode: input.mode,
-        revision,
-        setBy,
-        setAt: now,
-      },
-    },
-  };
+  return (written.meta.changes ?? 0) === 0 ? "stale" : "changed";
 }

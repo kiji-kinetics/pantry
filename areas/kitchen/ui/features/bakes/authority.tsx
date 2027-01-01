@@ -31,11 +31,8 @@ export function BakeAuthorityList(
     ) =>
       saveBakeAuthority(
         organisationId,
-        {
-          kitchenLocation: input.location.kitchenLocation,
-          mode: input.mode,
-          expectedRevision: input.location.revision,
-        },
+        { kitchenLocation: input.location.kitchenLocation },
+        input.mode,
         idempotencyKey,
       ),
     () => saved(),

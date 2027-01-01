@@ -1,5 +1,4 @@
 import {
-  parseBakeAuthorityInput,
   parseBakeDecisionInput,
   parseBakeRunActionInput,
   parseHandBakeInput,
@@ -16,7 +15,6 @@ import type {
   BakeCommandOutcome,
   HandBakeCommand,
 } from "../../bakes/commands";
-import { setBakeAuthority } from "../../bakes/authority";
 import { handRecordView } from "../../bakes/hand-records";
 import { readBakePlanForPage } from "../../bakes/deadline-card";
 import { readSellOutBoard } from "../../bakes/sell-outs";
@@ -53,14 +51,13 @@ export type BakeControlRoute = Readonly<{
     | Readonly<{ kind: "plan" }>
     | Readonly<{ kind: "plan_price_step" }>
     | Readonly<{ kind: "shop_day" }>
-    | Readonly<{ kind: "authority" }>
     | Readonly<{ kind: "decision"; proposalId: string }>
     | Readonly<{ kind: "run"; proposalId: string }>
     | Readonly<{ kind: "hand_record"; recordId: string }>;
 }>;
 
 const BAKES =
-  /^\/v1\/control\/organisations\/([^/]+)\/bakes(?:\/(authority|sell-outs|shop-day|plan|plan\/price-step)|\/proposals\/(bake_[a-f0-9]{24})\/(decision|run)|\/hand-records\/(hand_[a-f0-9]{24}))?$/u;
+  /^\/v1\/control\/organisations\/([^/]+)\/bakes(?:\/(sell-outs|shop-day|plan|plan\/price-step)|\/proposals\/(bake_[a-f0-9]{24})\/(decision|run)|\/hand-records\/(hand_[a-f0-9]{24}))?$/u;
 
 const PLAN_TARGETS = new Map<string, "plan" | "plan_price_step">([
   ["plan", "plan"],
@@ -73,8 +70,6 @@ export function matchBakeControlRoute(
   const match = BAKES.exec(pathname);
   if (match === null) return null;
   const organisationIdRaw = match[1] ?? "";
-  if (match[2] === "authority")
-    return { kind: "bakes", organisationIdRaw, target: { kind: "authority" } };
   if (match[2] === "sell-outs")
     return { kind: "bakes", organisationIdRaw, target: { kind: "sell_outs" } };
   if (match[2] === "shop-day")
@@ -128,8 +123,6 @@ export function handleBakeControlRoute(
         (authorized) => readShopDay(env, authorized),
         "operator",
       );
-    case "authority":
-      return putAuthority(request, env, route.organisationIdRaw);
     case "decision":
       return decide(
         request,
@@ -418,38 +411,6 @@ async function bakeWrite<Input>(
     Date.now(),
   );
   return controlJson(responseBody);
-}
-
-function putAuthority(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  return bakeWrite(request, env, organisationIdRaw, {
-    method: "PUT",
-    role: "admin",
-    path: "authority",
-    parse: parseBakeAuthorityInput,
-    invalid: "bake_authority_invalid",
-    operation: (input) => `kitchen.bake_authority.${input.mode}`,
-    write: async (authorized, input) => {
-      const set = await setBakeAuthority(
-        authorized.executionScope.database,
-        authorized.organisationId,
-        input,
-        authorized.authenticated.session.userId,
-        Date.now(),
-      );
-      return set.ok
-        ? { ok: true, body: { authority: set.value.authority } }
-        : {
-            ok: false,
-            code: set.error.code,
-            message: set.error.message,
-            status: 409,
-          };
-    },
-  });
 }
 
 function runPortalBakeCommand<Input>(

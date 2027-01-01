@@ -165,16 +165,18 @@ Each of these changes is an operation (FND-12): the page sends it with
 by the gate (`organisation_role_insufficient`, 404). The definitions are in
 `areas/kitchen/server/operations/shop-day.ts`, `bake-plan.ts` and `bake-runs.ts`.
 
-| Operation                   | Capability                 | Lowest role | Level | What it does                                                      |
-| --------------------------- | -------------------------- | ----------- | ----: | ----------------------------------------------------------------- |
-| `shop_day.close`            | `cafe.shop_day.close`      | Operator    |     2 | Closes the open day with the cash count. The books post it        |
-| `counter_leftovers.discard` | `commerce.stock.change`    | Operator    |     2 | Records the pieces left on the counter of one product as waste    |
-| `bake_plan.accept`          | `kitchen.bake.propose`     | Admin       |     2 | Accepts a suggested level of one weekday, with its oven partner   |
-| `bake_plan.dismiss`         | `kitchen.bake.propose`     | Admin       |     2 | Keeps the level: the suggestion stays away for 28 days            |
-| `hand_bake.record`          | `kitchen.bake.propose`     | Operator    |     2 | Records one bake that a person made by hand. The stock rises once |
-| `bake_run.pause`            | `kitchen.bake_run.pause`   | Operator    |     1 | Stops the next dispatch and pauses the cobots of the run          |
-| `bake_run.resume`           | `kitchen.bake_run.control` | Operator    |     2 | Lets a paused run go on. Machines move after it                   |
-| `bake_run.stop`             | `kitchen.bake_run.control` | Operator    |     2 | Stops a run for good. The stock does not change                   |
+| Operation                   | Capability                      | Lowest role | Level | What it does                                                      |
+| --------------------------- | ------------------------------- | ----------- | ----: | ----------------------------------------------------------------- |
+| `shop_day.close`            | `cafe.shop_day.close`           | Operator    |     2 | Closes the open day with the cash count. The books post it        |
+| `counter_leftovers.discard` | `commerce.stock.change`         | Operator    |     2 | Records the pieces left on the counter of one product as waste    |
+| `bake_plan.accept`          | `kitchen.bake.propose`          | Admin       |     2 | Accepts a suggested level of one weekday, with its oven partner   |
+| `bake_plan.dismiss`         | `kitchen.bake.propose`          | Admin       |     2 | Keeps the level: the suggestion stays away for 28 days            |
+| `hand_bake.record`          | `kitchen.bake.propose`          | Operator    |     2 | Records one bake that a person made by hand. The stock rises once |
+| `bake_run.pause`            | `kitchen.bake_run.pause`        | Operator    |     1 | Stops the next dispatch and pauses the cobots of the run          |
+| `bake_run.resume`           | `kitchen.bake_run.control`      | Operator    |     2 | Lets a paused run go on. Machines move after it                   |
+| `bake_run.stop`             | `kitchen.bake_run.control`      | Operator    |     2 | Stops a run for good. The stock does not change                   |
+| `bake_authority.give`       | `kitchen.bake_authority.change` | Admin       |     4 | Lets an approved bake start the devices of one kitchen            |
+| `bake_authority.take_back`  | `kitchen.bake_authority.change` | Admin       |     1 | Puts one kitchen back in shadow mode, where it only watches       |
 
 - **The close of the day.** The agent reads the day with `shop_day_read` and gives the
   date and the expected cash from that read with the count of the person. The card shows
@@ -204,6 +206,12 @@ by the gate (`organisation_role_insufficient`, 404). The definitions are in
   `bake_run_not_paused`, `bake_run_ended`, `bake_run_missing` and, for each other,
   `bake_run_refused`. A start, the settle of a hold and the check of the pieces keep the
   route of the run (`proposals/:id/run`): no agent does them.
+- **The authority of a kitchen.** Each kitchen starts in shadow mode: an approved bake
+  watches the devices and sends them nothing. To let it start them, an admin or the owner
+  confirms with a passkey or a Google sign-in (level 4), from the page or after the agent
+  asked. The way back waits for nobody, because it gives the machines less to do. It holds
+  for the next bakes: a run that started before goes on until a person stops it. The
+  refusals are `bake_kitchen_unknown` and `bake_authority_stale`.
 - **Two capabilities.** `kitchen.bake_run.control` is new. It is off for an
   Organisation that exists, until `scripts/capability-policy-backfill-sql.mjs` ran, and
   the agent then asks for it one time. `cafe.shop_day.close` and

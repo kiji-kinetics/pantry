@@ -92,6 +92,7 @@ export const CAPABILITY_KEYS = {
   bakePropose: "kitchen.bake.propose",
   bakeRunPause: "kitchen.bake_run.pause",
   bakeRunControl: "kitchen.bake_run.control",
+  bakeAuthorityChange: "kitchen.bake_authority.change",
   kitchenScheduleRun: "kitchen.schedule.run",
   shopHoursPropose: "organisation.shop_hours.propose",
   booksLedgerRead: "books.ledger.read",
@@ -945,6 +946,17 @@ const CAPABILITY_SEEDS = {
     label: capabilityText("Resume or stop a bake run"),
     description: capabilityText(
       "Resume a paused bake run or stop a bake run for good, as staff do on the Bakes page. The operator, the admin or the owner who asked confirms each step on a card: machines move after a resume. The agent cannot approve, dispatch or settle.",
+    ),
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.bakeAuthorityChange]: {
+    label: capabilityText("Let approved bakes start the devices"),
+    description: capabilityText(
+      "Let an approved bake start the oven and the cobots of a kitchen, or put the kitchen back in shadow mode. An admin or the owner confirms the start of devices with a passkey or a Google sign-in.",
     ),
     category: "commerce",
     risk: "external_effect",

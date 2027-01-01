@@ -7,7 +7,7 @@ one passes the same gate. A **read** (level 0) gives an answer and changes nothi
 **change** (levels 1 to 4) checks the input, the role, the information flow and the
 decision of a person. It then runs and records one line of the activity. The route, the
 agent tool, the decision card, the activity line and the spoken sentence come from the one
-definition. 164 changes are operations. Each other change of Pantry still has its own
+definition. 166 changes are operations. Each other change of Pantry still has its own
 route and its own tool.
 
 ## What it does
@@ -212,7 +212,7 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 - **The names.** The ids do not hold the word "catalogue": the search would then give
   these reads for a question about the products of the shop.
 
-### The 164 changes
+### The 166 changes
 
 | Id                                    | Capability                                | Lowest role                |       Level | Undo                                  | Repeat  | The caller before                                  |
 | ------------------------------------- | ----------------------------------------- | -------------------------- | ----------: | ------------------------------------- | ------- | -------------------------------------------------- |
@@ -270,6 +270,8 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `bake_run.pause`                      | `kitchen.bake_run.pause`                  | Operator                   |           1 | `bake_run.resume`                     | `value` | Bakes, Slack card (KIT-05)                         |
 | `bake_run.resume`                     | `kitchen.bake_run.control`                | Operator                   |           2 | `bake_run.pause`                      | `value` | Bakes (KIT-05)                                     |
 | `bake_run.stop`                       | `kitchen.bake_run.control`                | Operator                   |           2 | Final                                 | `value` | Bakes (KIT-05)                                     |
+| `bake_authority.give`                 | `kitchen.bake_authority.change`           | Admin                      |           4 | `bake_authority.take_back`            | `value` | Bakes: Authority (KIT-05)                          |
+| `bake_authority.take_back`            | `kitchen.bake_authority.change`           | Admin                      |           1 | Its own tap: `bake_authority.give`    | `value` | Bakes: Authority (KIT-05)                          |
 | `sold_out.mark`                       | `commerce.sold_out.mark`                  | Operator                   |           1 | Itself, with the other state          | `value` | Order queue (CAFE-01)                              |
 | `sell_out_ask.record`                 | `commerce.sold_out.mark`                  | Operator                   |           1 | `sell_out_ask.withdraw`               | `value` | Register: Customer asked (KIT-05)                  |
 | `sell_out_ask.withdraw`               | `commerce.sold_out.mark`                  | Operator                   |           1 | `sell_out_ask.record`                 | `value` | Register: Undo (KIT-05)                            |
@@ -1021,8 +1023,8 @@ leaves out the generated layers map and the spec.
 
 `pnpm lint:operations` counts the changes that are not an operation yet and have a route and
 checks of their own: the direct control writes of the Portal and the server routes that
-authorize a change. The baseline is 224 in
-118 files, and a count may only fall (ENG-02). It does not count a page that sends its
+authorize a change. The baseline is 219 in
+119 files, and a count may only fall (ENG-02). It does not count a page that sends its
 change through a transport prop or through the inventory access helper.
 
 ### Limits

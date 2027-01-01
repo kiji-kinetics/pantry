@@ -191,15 +191,11 @@ const authorityMode = Type.Union([
 ]);
 export type BakeAuthorityMode = Static<typeof authorityMode>;
 
-const authorityInputSchema = Type.Object(
-  {
-    kitchenLocation,
-    mode: authorityMode,
-    expectedRevision: Type.Union([PositiveInteger, Type.Null()]),
-  },
+export const bakeKitchenSchema = Type.Object(
+  { kitchenLocation },
   { additionalProperties: false },
 );
-export type BakeAuthorityInput = Static<typeof authorityInputSchema>;
+export type BakeKitchen = Static<typeof bakeKitchenSchema>;
 
 const authoritySchema = Type.Object({
   kitchenLocation: Type.String({ minLength: 1 }),
@@ -363,19 +359,11 @@ const boardSchema = Type.Object({
 export type BakeBoard = Static<typeof boardSchema>;
 export type BakeBoardRecords = Omit<BakeBoard, "access">;
 
-const decodeAuthorityInput = recordParser(authorityInputSchema);
 const decodeDecisionInput = recordParser(decisionInputSchema);
 const decodeBoard = recordParser(boardSchema);
 const decodeHandBakeInput = recordParser(handBakeInputSchema);
 const decodeHandBakeDraft = recordParser(handBakeDraftSchema);
 const decodeHandBakeAnswer = recordParser(handBakeAnswerSchema);
-
-export function parseBakeAuthorityInput(
-  value: unknown,
-): BakeAuthorityInput | null {
-  const result = decodeAuthorityInput(value);
-  return result.ok ? result.value : null;
-}
 
 export function parseBakeDecisionInput(
   value: unknown,

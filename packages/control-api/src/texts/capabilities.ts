@@ -229,6 +229,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Resume or stop a bake run": "焼成の実行を再開または停止する",
   "Resume a paused bake run or stop a bake run for good, as staff do on the Bakes page. The operator, the admin or the owner who asked confirms each step on a card: machines move after a resume. The agent cannot approve, dispatch or settle.":
     "ベイクのページでスタッフが行うように、一時停止中の焼成の実行を再開、または実行を完全に停止します。依頼したオペレーター、管理者、オーナーが、各操作をカードで確認します。再開すると機械が動きます。エージェントは、承認、タスクの送信、結果の確定ができません。",
+  "Let approved bakes start the devices": "承認した焼成でデバイスを動かす",
+  "Let an approved bake start the oven and the cobots of a kitchen, or put the kitchen back in shadow mode. An admin or the owner confirms the start of devices with a passkey or a Google sign-in.":
+    "承認した焼成でキッチンのオーブンと協働ロボットを動かす、またはキッチンをシャドーモードに戻します。デバイスを動かす変更は、管理者またはオーナーがパスキーまたはGoogleログインで確認します。",
   "Plan production in the shared plan": "共有の計画で製造を計画する",
   "Read a location's shared production plan and change the planned quantities of its production requests. A person accepts the plan.":
     "ある場所の共有の製造計画を読み、製造依頼の計画数量を変更します。計画を受け入れるのは人です。",

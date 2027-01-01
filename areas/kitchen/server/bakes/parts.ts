@@ -8,7 +8,7 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 import type { BakeProposal } from "./records";
 import type { BakeRunRunRecord } from "./run";
 
-type BakeDevices = Readonly<{
+export type BakeDevices = Readonly<{
   listGateways(
     db: OrganisationDatabase,
     organisationId: OrganisationId,

@@ -32,6 +32,7 @@ import {
   requireKitchenDevice,
   send,
 } from "./device-fleet-support";
+import { operate } from "./operation-support";
 
 const HOME = "bake-shadow";
 const TIME_SCALE = 60;
@@ -47,7 +48,7 @@ function move(group: number, from: CobotStation, to: CobotStation): CobotTask {
 }
 
 it(
-  "S5: a shadow run watches a bake that the controller runs from its own script, matches each move to its planned task with the time difference, shows a move outside the plan as unmatched, sends the cobots nothing and changes no stock",
+  "S5: only an admin or the owner lets approved bakes start the devices, with a strong sign-in, and takes it back with one press; a shadow run then watches a bake that the controller runs from its own script, matches each move to its planned task with the time difference, shows a move outside the plan as unmatched, sends the cobots nothing and changes no stock",
   { timeout: 300_000 },
   async (): Promise<void> => {
     const { owner, staff, viewer, organisationId, merchantId } =
@@ -73,23 +74,39 @@ it(
         setAt: null,
       },
     ]);
-    const byOperator = await setAuthority(
-      organisationId,
-      staff.session,
-      "approval",
-      null,
+    const modeNow = async () =>
+      (await readBoard(organisationId, owner.session)).authority[0]?.mode;
+    for (const person of [staff, viewer])
+      for (const mode of ["approval", "shadow"] as const)
+        expect(
+          (await setAuthority(organisationId, person.session, mode)).status,
+        ).toBeGreaterThanOrEqual(403);
+    const otherKitchen = await operate(
+      { organisationId },
+      owner,
+      "bake_authority.give",
+      { kitchenLocation: "Nowhere" },
     );
-    const byViewer = await setAuthority(
-      organisationId,
-      viewer.session,
-      "approval",
-      null,
+    expect(otherKitchen.status).toBe(404);
+    const pressed = await operate(
+      { organisationId },
+      owner,
+      "bake_authority.give",
+      { kitchenLocation: KITCHEN },
     );
-    expect(byOperator.status).toBeGreaterThanOrEqual(403);
-    expect(byViewer.status).toBeGreaterThanOrEqual(403);
-    expect(
-      (await readBoard(organisationId, owner.session)).authority[0]?.mode,
-    ).toBe("shadow");
+    expect(pressed.status, JSON.stringify(pressed.body)).toBe(202);
+    expect(pressed.body).toMatchObject({ decision: { needsSignIn: true } });
+    expect(await modeNow()).toBe("shadow");
+    const given = await setAuthority(organisationId, owner.session, "approval");
+    expect(given.status, JSON.stringify(given.body)).toBe(200);
+    expect(await modeNow()).toBe("approval");
+    const takenBack = await setAuthority(
+      organisationId,
+      owner.session,
+      "shadow",
+    );
+    expect(takenBack.status, JSON.stringify(takenBack.body)).toBe(200);
+    expect(await modeNow()).toBe("shadow");
 
     const proposal = await firstProposal(kitchen);
     const stockBefore = productOf(
@@ -293,7 +310,11 @@ it(
     await closeCobotKitchen(kitchen);
     await writeArtifact("plan-24/bake-shadow-journey.json", {
       authority: board.authority,
-      refusedAuthority: { operator: byOperator.body, viewer: byViewer.body },
+      authoritySteps: {
+        pressed: pressed.body,
+        given: given.body,
+        takenBack: takenBack.body,
+      },
       planned,
       scripts,
       run: done.run,

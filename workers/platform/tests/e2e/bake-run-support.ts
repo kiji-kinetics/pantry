@@ -32,6 +32,8 @@ import {
   controllerControl,
 } from "./cobot-gateway-support";
 import { shopGatewayAdapter } from "./gateway-relay-support";
+import { operate } from "./operation-support";
+import { operateSignedIn } from "./passkey-support";
 import {
   connectGateway,
   controlBase,
@@ -126,7 +128,7 @@ export async function equipCobotKitchen(
     expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
   }
   if (input.mode === "approval") {
-    const set = await setAuthority(organisationId, owner, "approval", null);
+    const set = await setAuthority(organisationId, owner, "approval");
     expect(set.status, JSON.stringify(set.body)).toBe(200);
   }
   const level = {
@@ -199,14 +201,16 @@ export function setAuthority(
   organisationId: string,
   session: IssuedControlSession,
   mode: BakeAuthorityMode,
-  expectedRevision: number | null,
 ) {
-  return send(
-    `${controlBase(organisationId)}/bakes/authority`,
-    session,
-    "PUT",
-    { kitchenLocation: KITCHEN, mode, expectedRevision },
-  );
+  const input = { kitchenLocation: KITCHEN };
+  return mode === "approval"
+    ? operateSignedIn(organisationId, { session }, "bake_authority.give", input)
+    : operate(
+        { organisationId },
+        { session },
+        "bake_authority.take_back",
+        input,
+      );
 }
 
 export async function readRun(

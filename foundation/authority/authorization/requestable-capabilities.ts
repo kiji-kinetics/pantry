@@ -169,6 +169,10 @@ const REQUESTABLE = {
   [CAPABILITY_KEYS.bakeRunControl]: {
     when: "When the work resumes or stops a bake run",
   },
+  [CAPABILITY_KEYS.bakeAuthorityChange]: {
+    when: "When the work lets approved bakes start the devices of a kitchen, or puts the kitchen back in shadow mode",
+    note: "; a person still confirms the start of devices",
+  },
   [CAPABILITY_KEYS.kitchenScheduleRun]: {
     when: "When the work runs a Kitchen recipe or workflow schedule to check output or a deadline with no open page",
   },

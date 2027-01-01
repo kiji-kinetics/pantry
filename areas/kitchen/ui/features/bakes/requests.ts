@@ -10,8 +10,9 @@ import {
   type ShopDayCloseInput,
   type ShopDayView,
   parseHandBakeAnswer,
-  type BakeAuthorityInput,
+  type BakeAuthorityMode,
   type BakeBoard,
+  type BakeKitchen,
   type BakePlan,
   type BakePlanAcceptInput,
   type BakePlanDismissInput,
@@ -222,15 +223,15 @@ export async function saveBakeLevel(
 
 export async function saveBakeAuthority(
   organisationId: string,
-  authority: BakeAuthorityInput,
+  { kitchenLocation }: BakeKitchen,
+  mode: BakeAuthorityMode,
   idempotencyKey: string,
 ): Promise<void> {
-  await controlMutation(
-    controlPath(organisationId, "bakes/authority"),
-    "PUT",
-    authority,
-    undefined,
-    { kind: "prepared", idempotencyKey },
+  await requestOperation(
+    organisationId,
+    mode === "approval" ? "bake_authority.give" : "bake_authority.take_back",
+    { kitchenLocation },
+    idempotencyKey,
   );
 }
 
