@@ -10,6 +10,9 @@ particular to this area.
   Portal) and
   `@kiji-kinetics/area-integrations-contract` (`contract/`).
 - **Agent tool families** (`server/agent-tools/`): `integrations`, `jev`.
+- **Operations** (`server/operations/`): `accounts`, `slack`, `models`, `jev`,
+  `google-profile`. A connect, a key and a secret are no operation: a person gives them on
+  the page.
 - **Portal features** (`ui/features/`): `integrations`, `jev-features`, `vault`.
 - **Files, tables and public files:** `node scripts/check-layers.mjs --areas integrations`, or
   [the layers page](../../docs/layers.md).

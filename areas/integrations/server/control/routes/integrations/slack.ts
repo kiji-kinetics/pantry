@@ -7,18 +7,12 @@ import {
   prepareControlMutationReceiptCompletion,
 } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
-  parseChannelId,
   parseSlackInstallationId,
-  parseSlackOrganisationConnectionId,
-  parseOrganisationId,
   parseWorkspaceId,
-  type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
 import { configuredValue } from "@kiji-kinetics/connections/provider-adapters/authorization";
 import { uninstallSlackApplication } from "../../../provider-adapters/slack";
 import {
-  admitControlMutation,
-  admitUserMutation,
   controlMutationIdentity,
   controlMutationScope,
   parseMutationBoundary,
@@ -29,28 +23,16 @@ import {
   controlError,
   controlJson,
   readJsonRecord,
-  type JsonRecord,
 } from "@kiji-kinetics/control/worker/http";
 import {
-  configureSlackChannelDefault,
-  userMayChangeSlackChannelDefault,
   userMayDisconnectSlackInstallation,
   disconnectSlackInstallation,
   listSlackOrganisationRouting,
-  prepareSlackRoutingAuditEvent,
-  slackDmSelection,
-  type SlackChannelDefaultChange,
 } from "@kiji-kinetics/authority/slack/installation-store";
 import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
-import { isPositiveInteger, isRecord } from "@kiji-kinetics/std";
-import {
-  prepareSlackDmSelectionAuditEvent,
-  prepareSlackInstallationDisconnectAuditEvent,
-} from "@kiji-kinetics/authority/data/slack-installation-records";
-import {
-  findSlackInstallationRouting,
-  grantSlackChannelBaseline,
-} from "../../../slack/channel-baseline-grant";
+import { isRecord } from "@kiji-kinetics/std";
+import { prepareSlackInstallationDisconnectAuditEvent } from "@kiji-kinetics/authority/data/slack-installation-records";
+import { findSlackInstallationRouting } from "../../../slack/channel-baseline-grant";
 
 export async function handleSlackRouting(
   request: Request,
@@ -73,197 +55,6 @@ export async function handleSlackRouting(
     authorized.organisationId,
   );
   return controlJson({ ok: true, connections });
-}
-
-export async function handleSlackChannelDefault(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-  installationIdRaw: string,
-  channelIdRaw: string,
-): Promise<Response> {
-  if (request.method !== "PUT") {
-    return controlError("method_not_allowed", 405);
-  }
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    organisationIdRaw,
-    "admin",
-    true,
-  );
-  if (!authorized.ok) return authorized.response;
-  const installationId = parseSlackInstallationId(installationIdRaw);
-  const channelId = parseChannelId(channelIdRaw);
-  if (!installationId.ok || !channelId.ok) {
-    return controlError("slack_channel_default_target_invalid", 404);
-  }
-  const body = await readJsonRecord(request);
-  if (!body.ok) {
-    return controlError("slack_channel_default_request_invalid", 422);
-  }
-  const identity = await resolveMutationUser(
-    env,
-    authorized.authenticated.session.userId,
-  );
-  if (identity instanceof Response) return identity;
-  const change = parseSlackChannelDefaultChange({
-    body: body.value,
-    sourceOrganisationId: authorized.organisationId,
-    installationId: installationId.value,
-    channelId: channelId.value,
-    userId: identity.userId,
-    changedAt: Date.now(),
-  });
-  if (change === null) {
-    return controlError("slack_channel_default_request_invalid", 422);
-  }
-  const admitted = await admitControlMutation({
-    request,
-    authorized,
-    body: body.value,
-    boundary: "unversioned",
-    route: `/v1/control/organisations/${authorized.organisationId}/slack-routing/installations/${installationId.value}/channels/${channelId.value}`,
-    operation: "slack.channel_default.change",
-    db: env.DB,
-  });
-  if (admitted instanceof Response) return admitted;
-  const { boundary, scope } = admitted;
-  if (
-    !(await userMayChangeSlackChannelDefault(env, {
-      userId: identity.userId,
-      change,
-    }))
-  ) {
-    return controlError("slack_channel_default_authority_missing", 403);
-  }
-  const configured = await configureSlackChannelDefault(env.DB, change);
-  if (!configured.ok) return controlError(configured.error.code, 409);
-  if (configured.value.organisationId === authorized.organisationId) {
-    const granted = await grantSlackChannelBaseline(
-      env,
-      authorized.executionScope,
-      configured.value,
-    );
-    if (!granted) return controlError("slack_channel_grant_failed", 409);
-  }
-  const mutationIdentity = await controlMutationIdentity(
-    request,
-    identity,
-    change.changedAt,
-  );
-  const responseBody = {
-    kind: "success",
-    channelDefault: configured.value,
-    receipt: { receiptId: mutationIdentity.receiptId },
-  };
-  await env.DB.batch([
-    prepareControlMutationReceipt(env.DB, {
-      scope,
-      boundary,
-      identity: mutationIdentity,
-      responseStatus: 200,
-      responseBody,
-    }),
-    prepareSlackRoutingAuditEvent(env.DB, {
-      change,
-      revision: configured.value.revision,
-      nextConnectionId: configured.value.connectionId,
-      mutationIdentity,
-    }),
-  ]);
-  return controlJson(responseBody);
-}
-
-export async function handleSlackDmSelection(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-  installationIdRaw: string,
-): Promise<Response> {
-  if (request.method !== "POST") {
-    return controlError("method_not_allowed", 405);
-  }
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    organisationIdRaw,
-    "viewer",
-    true,
-  );
-  if (!authorized.ok) return authorized.response;
-  const installationId = parseSlackInstallationId(installationIdRaw);
-  if (!installationId.ok) {
-    return controlError("slack_installation_not_found", 404);
-  }
-  const body = await readJsonRecord(request);
-  if (!body.ok || Object.keys(body.value).length !== 0) {
-    return controlError("slack_dm_selection_request_invalid", 422);
-  }
-  const admitted = await admitUserMutation({
-    request,
-    env,
-    authorized,
-    body: body.value,
-    boundary: "unversioned",
-    user: "before_replay",
-    route: `/v1/control/organisations/${authorized.organisationId}/slack-routing/installations/${installationId.value}/dm-selection`,
-    operation: "slack.dm_organisation.select",
-    db: env.DB,
-  });
-  if (admitted instanceof Response) return admitted;
-  const { boundary, scope, user: identity } = admitted;
-  const routing = await listSlackOrganisationRouting(
-    env.DB,
-    authorized.organisationId,
-  );
-  const connection = findSlackInstallationRouting(
-    routing,
-    installationId.value,
-  );
-  if (connection === null || connection.lifecycle !== "active") {
-    return controlError("slack_installation_not_found", 404);
-  }
-  const selectedAt = Date.now();
-  const selected = await slackDmSelection.use().selectOrganisation(env, {
-    installationId: installationId.value,
-    destinationConnectionId: connection.connectionId,
-    destinationOrganisationId: authorized.organisationId,
-    userId: identity.userId,
-    selectedAt,
-  });
-  if (!selected.ok) return controlError(selected.error.code, 403);
-  const mutationIdentity = await controlMutationIdentity(
-    request,
-    identity,
-    selectedAt,
-  );
-  const responseBody = {
-    kind: "success",
-    installationId: installationId.value,
-    revision: selected.value.revision,
-    receipt: { receiptId: mutationIdentity.receiptId },
-  };
-  await env.DB.batch([
-    prepareControlMutationReceipt(env.DB, {
-      scope,
-      boundary,
-      identity: mutationIdentity,
-      responseStatus: 200,
-      responseBody,
-    }),
-    prepareSlackDmSelectionAuditEvent(env.DB, {
-      auditEventId: mutationIdentity.auditEventId,
-      installationId: installationId.value,
-      externalUserId: selected.value.externalUserId,
-      connectionId: connection.connectionId,
-      revision: selected.value.revision,
-      actorUserId: identity.userId,
-      receiptId: mutationIdentity.receiptId,
-      occurredAt: selectedAt,
-    }),
-  ]);
-  return controlJson(responseBody);
 }
 
 export async function handleDisconnectSlackInstallation(
@@ -453,52 +244,4 @@ export async function handleDisconnectSlackInstallation(
     }),
   ]);
   return controlJson(responseBody);
-}
-
-function parseSlackChannelDefaultChange(input: {
-  readonly body: JsonRecord;
-  readonly sourceOrganisationId: OrganisationId;
-  readonly installationId: SlackChannelDefaultChange["installationId"];
-  readonly channelId: SlackChannelDefaultChange["channelId"];
-  readonly userId: SlackChannelDefaultChange["boundByUserId"];
-  readonly changedAt: number;
-}): SlackChannelDefaultChange | null {
-  const destinationOrganisationId =
-    typeof input.body.destinationOrganisationId === "string"
-      ? parseOrganisationId(input.body.destinationOrganisationId)
-      : null;
-  const destinationConnectionId =
-    typeof input.body.destinationConnectionId === "string"
-      ? parseSlackOrganisationConnectionId(input.body.destinationConnectionId)
-      : null;
-  if (
-    destinationOrganisationId === null ||
-    !destinationOrganisationId.ok ||
-    destinationConnectionId === null ||
-    !destinationConnectionId.ok
-  ) {
-    return null;
-  }
-  const common = {
-    installationId: input.installationId,
-    channelId: input.channelId,
-    destinationConnectionId: destinationConnectionId.value,
-    destinationOrganisationId: destinationOrganisationId.value,
-    boundByUserId: input.userId,
-    changedAt: input.changedAt,
-  };
-  if (input.body.kind === "bind_unbound") {
-    return destinationOrganisationId.value === input.sourceOrganisationId
-      ? { kind: "bind_unbound", ...common }
-      : null;
-  }
-  return input.body.kind === "replace" &&
-    isPositiveInteger(input.body.expectedRevision)
-    ? {
-        kind: "replace",
-        ...common,
-        sourceOrganisationId: input.sourceOrganisationId,
-        expectedRevision: input.body.expectedRevision,
-      }
-    : null;
 }

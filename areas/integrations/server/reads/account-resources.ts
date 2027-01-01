@@ -18,7 +18,7 @@ export const accountResourcesRead = defineRead({
   id: "account_resources.read",
   title: { en: "Contents of a connected account", ja: "接続先の内容" },
   description:
-    "Read what Pantry found in one connected account: the channels of Slack, the locations and card readers of Square, the address of a mailbox or the number of WhatsApp. accountId comes from integration_list. search finds the resources whose name holds the text; null gives all, in the order of the name. access inaccessible means that Pantry sees the resource and cannot use it, for example a Slack channel that the app did not join. The list is as old as the last refresh of the account on the Integrations page.",
+    "Read what Pantry found in one connected account: the channels of Slack, the locations and card readers of Square, the address of a mailbox or the number of WhatsApp. accountId comes from integration_accounts_read. search finds the resources whose name holds the text; null gives all, in the order of the name. access inaccessible means that Pantry sees the resource and cannot use it, for example a Slack channel that the app did not join. The list is as old as its last refresh. integration_account_resources_refresh reads the list of Slack or Square again.",
   words: {
     en: "Square locations, card readers of Square, which Slack channels can the app see, resources of the account, connected account contents, can the app use this channel",
     ja: "Squareの店舗、Squareの端末、カードリーダー、アプリが見えるSlackチャンネル、接続先の一覧、接続したアカウントの内容、このチャンネルは使えますか",

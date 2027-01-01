@@ -23,6 +23,7 @@ import {
   type MemoryFixture,
 } from "./memory-support";
 import { network } from "./network";
+import { changeFeature } from "./jev-journey-support";
 import { openRouterText } from "./slack-journey-support";
 import { finished, latestUserInput } from "./chat-journey-support";
 
@@ -123,7 +124,7 @@ it(
     expect(switchedOff).toEqual({ kind: "unavailable" });
     expect(typeSafe.requests).toHaveLength(0);
 
-    await turnScreenRelevance(author, paths.organisation, true);
+    await turnScreenRelevance(author, true);
 
     typeSafe.answers.push({ about_screen: 0.92, fits_chat: 0.55 });
     const asked = await check(
@@ -241,7 +242,7 @@ it(
     expect(sharedCheck).toEqual({ kind: "refused", reason: "page_not_shared" });
     expect(typeSafe.requests).toHaveLength(jevCallsBeforeShared);
 
-    await turnScreenRelevance(author, paths.organisation, false);
+    await turnScreenRelevance(author, false);
     const offAgain = await check(
       author,
       paths.chat,
@@ -351,14 +352,13 @@ async function choose(
 
 async function turnScreenRelevance(
   author: Member,
-  organisationPath: string,
   enabled: boolean,
 ): Promise<void> {
-  const response = await post(author, `${organisationPath}/jev-features`, {
+  const changed = await changeFeature(author, author, {
     feature: "screen_relevance",
     enabled,
   });
-  expect(response.status, await response.clone().text()).toBe(200);
+  expect(changed.status, JSON.stringify(changed.body)).toBe(200);
 }
 
 async function relevanceRecords(

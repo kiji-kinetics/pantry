@@ -27,7 +27,6 @@ import type {
   LedgerEntryReverseDraft,
 } from "@kiji-kinetics/area-books-contract/server/books-entries";
 import type { OfferPriceAllowanceCommand } from "@kiji-kinetics/area-commerce-contract/server/offer-price-allowance";
-import { presentJevDraftCommand } from "@kiji-kinetics/area-integrations-contract/server/jev-draft";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 
@@ -44,11 +43,6 @@ export function presentConfigurationCommand(
 ): ConfigurationCommandPresentation {
   if (draft.family === "device_command")
     return presentDeviceCommand(draft.command);
-  if (draft.family === "jev_feature")
-    return {
-      ...presentJevDraftCommand(draft.command),
-      portalSection: "overview",
-    };
   if (draft.family === "workflow_change")
     return presentWorkflowChange(draft.change);
   if (draft.family === "hand_bake") return presentHandBake(draft.bake);

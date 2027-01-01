@@ -9,12 +9,12 @@
     "areas/cafe/ui/features/menu-boards/screens-panel.tsx": 2,
     "areas/commerce/ui/features/commerce/description-draft/control.tsx": 1,
     "areas/commerce/ui/features/commerce/entity-plane/product-sale-details.tsx": 2,
-    "areas/commerce/ui/features/governed-actions/chat-commerce-action-card.tsx": 4,
+    "areas/commerce/ui/features/governed-actions/chat-commerce-action-card.tsx": 3,
     "areas/inbox/ui/features/mail-inbox/agent-sheet.tsx": 2,
     "areas/inbox/ui/features/mail-inbox/relationship.tsx": 1,
     "areas/inbox/ui/features/mail-inbox/whatsapp-conversation.tsx": 4,
     "areas/integrations/ui/features/integrations/claude-connection.tsx": 4,
-    "areas/integrations/ui/features/integrations/slack-reasoning-effort.tsx": 2,
+    "areas/integrations/ui/features/integrations/slack-reasoning-effort.tsx": 1,
     "areas/integrations/ui/features/integrations/typesafe-connection.tsx": 2,
     "areas/integrations/ui/features/vault/onepassword-status.ts": 1,
     "areas/kitchen/ui/features/bakery-surface-effect-bridge.tsx": 2,
@@ -29,7 +29,7 @@
     "surfaces/portal/ui/features/chat/project-sharing.tsx": 2,
     "surfaces/portal/ui/features/chat/screen-relevance.ts": 2,
     "surfaces/portal/ui/pages/home.tsx": 1,
-    "surfaces/portal/ui/portal.tsx": 7,
+    "surfaces/portal/ui/portal.tsx": 6,
     "surfaces/voice/ui/features/voice/approvals.tsx": 1,
     "surfaces/voice/ui/features/voice/control.tsx": 2
   }

@@ -12,6 +12,7 @@ import {
 } from "./chatgpt-subscription-support";
 import { commerceHeaders } from "./commerce-support";
 import { network } from "./network";
+import { operate } from "./operation-support";
 import {
   ORGANISATION_ID,
   SLACK_ACTOR_USER_ID,
@@ -60,7 +61,10 @@ async function slackReasoningEffortJourney(test: TestContext): Promise<void> {
   await setRole("admin");
 
   const chosen = await writeEffort(session, "low");
-  expect(chosen).toMatchObject({ status: 200, body: { effort: "low" } });
+  expect(chosen).toMatchObject({
+    status: 200,
+    body: { outcome: { effort: "low", changed: true, before: null } },
+  });
   expect(await readEffort(session)).toEqual({ status: 200, effort: "low" });
 
   expect(
@@ -74,7 +78,10 @@ async function slackReasoningEffortJourney(test: TestContext): Promise<void> {
   expect(anthropic.requests.map(anthropicTurnEffort)).toEqual(["high", "low"]);
 
   const standard = await writeEffort(session, null);
-  expect(standard).toMatchObject({ status: 200, body: { effort: null } });
+  expect(standard).toMatchObject({
+    status: 200,
+    body: { outcome: { effort: null, changed: true, before: "low" } },
+  });
   expect(
     await sendSlack("Ev_EFFORT_STANDARD_AGAIN", SECOND_THREAD, SECOND_THREAD),
   ).toBe("case_accepted");
@@ -117,18 +124,16 @@ async function readEffort(
   };
 }
 
-async function writeEffort(
+function writeEffort(
   session: IssuedControlSession,
   effort: "low" | "medium" | "high" | null,
-): Promise<{ readonly status: number; readonly body: unknown }> {
-  const request = commerceHeaders(session);
-  request.set("idempotency-key", `e2e-slack-effort-${crypto.randomUUID()}`);
-  const response = await exports.default.fetch(effortUrl(), {
-    method: "PUT",
-    headers: request,
-    body: JSON.stringify({ effort }),
-  });
-  return { status: response.status, body: await response.json() };
+): ReturnType<typeof operate> {
+  return operate(
+    { organisationId: ORGANISATION_ID },
+    { session },
+    "slack_effort.set",
+    { effort },
+  );
 }
 
 function effortUrl(): string {

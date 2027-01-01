@@ -38,12 +38,28 @@ export const API_KEY_SELECTION_PROVIDER: Readonly<
   organisation_google_api_key: "google",
 };
 
-function inferenceSelectionKeyProvider(
-  selection: OrganisationInferenceSelection,
-): ModelKeyProvider | null {
-  return Object.hasOwn(API_KEY_SELECTION_PROVIDER, selection.kind)
-    ? API_KEY_SELECTION_PROVIDER[selection.kind as ApiKeySelectionKind]
-    : null;
+const CLOSED_LIFECYCLES: ReadonlySet<string> = new Set([
+  "activating",
+  "suspended",
+  "archived",
+  "purging",
+  "purged",
+]);
+
+export function modelSelectionIsClosed(lifecycle: unknown): boolean {
+  return typeof lifecycle !== "string" || CLOSED_LIFECYCLES.has(lifecycle);
+}
+
+export function isApiKeySelectionKind(
+  kind: OrganisationInferenceSelection["kind"],
+): kind is ApiKeySelectionKind {
+  return Object.hasOwn(API_KEY_SELECTION_PROVIDER, kind);
+}
+
+function inferenceSelectionKeyProvider({
+  kind,
+}: OrganisationInferenceSelection): ModelKeyProvider | null {
+  return isApiKeySelectionKind(kind) ? API_KEY_SELECTION_PROVIDER[kind] : null;
 }
 
 type OrganisationInferenceSelectionSnapshot = {
@@ -53,7 +69,7 @@ type OrganisationInferenceSelectionSnapshot = {
   readonly configurationVersion: number;
 };
 
-export type OrganisationInferenceSelectionError =
+type OrganisationInferenceSelectionError =
   | { readonly code: "organisation_not_found" }
   | { readonly code: "configuration_version_conflict" }
   | {
@@ -203,13 +219,7 @@ export async function selectOrganisationInferenceSelection(input: {
   if (typeof current.lifecycle !== "string") {
     throw new Error("organisation inference lifecycle is invalid");
   }
-  if (
-    current.lifecycle === "activating" ||
-    current.lifecycle === "suspended" ||
-    current.lifecycle === "archived" ||
-    current.lifecycle === "purging" ||
-    current.lifecycle === "purged"
-  ) {
+  if (modelSelectionIsClosed(current.lifecycle)) {
     return {
       ok: false,
       error: {

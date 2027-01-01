@@ -1,8 +1,28 @@
 import {
-  JEV_FEATURE_SENDS,
+  JEV_FEATURE_WORDS,
+  JEV_MODE_WORDS,
+  type JevFeature,
   type JevRelatedCasesMode,
 } from "@kiji-kinetics/control-api/portal/jev-features";
-import { defineMessages } from "@kiji-kinetics/std/language";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+
+function jevSends(language: Language): Readonly<Record<JevFeature, string>> {
+  return {
+    mail_classification: JEV_FEATURE_WORDS.mail_classification.sends[language],
+    related_cases: JEV_FEATURE_WORDS.related_cases.sends[language],
+    screen_relevance: JEV_FEATURE_WORDS.screen_relevance.sends[language],
+  };
+}
+
+function jevModes(
+  language: Language,
+): Readonly<Record<JevRelatedCasesMode, string>> {
+  return {
+    metadata_only: JEV_MODE_WORDS.metadata_only[language],
+    shadow: JEV_MODE_WORDS.shadow[language],
+    party_context: JEV_MODE_WORDS.party_context[language],
+  };
+}
 
 export const JEV_MESSAGES = defineMessages({
   en: {
@@ -16,25 +36,21 @@ export const JEV_MESSAGES = defineMessages({
     adminOnlySwitches: "Only an admin can change these switches.",
     features: {
       mail_classification: {
-        title: "Mail classification",
+        title: JEV_FEATURE_WORDS.mail_classification.title.en,
         does: "Sorts each new email against your mail rules.",
       },
       related_cases: {
-        title: "Related Cases",
+        title: JEV_FEATURE_WORDS.related_cases.title.en,
         does: "Suggests open Cases that relate to new email.",
       },
       screen_relevance: {
-        title: "Screen relevance",
+        title: JEV_FEATURE_WORDS.screen_relevance.title.en,
         does: "Finds the part of the screen that your chat question is about.",
       },
     },
-    sends: JEV_FEATURE_SENDS,
+    sends: jevSends("en"),
     sendsLabel: "Sends",
-    modes: {
-      metadata_only: "Suggestions",
-      shadow: "Measure only",
-      party_context: "Reply context",
-    } satisfies Readonly<Record<JevRelatedCasesMode, string>>,
+    modes: jevModes("en"),
     mode: "Mode",
     chooseMode: "Choose a mode",
     noMailbox: "No Gmail mailbox is connected.",
@@ -88,14 +104,6 @@ export const JEV_MESSAGES = defineMessages({
     limitStop: (highest: string) =>
       `At the limit, Jev stops until the next month. The highest limit is ${highest}.`,
     ownerOnlyPaidUse: "Only the owner can turn on paid use.",
-    paidUseInvalid: "Enter a spending limit that your plan allows.",
-    paymentSetupRequired: "Set up payment in Settings › Billing first.",
-    settingsUnavailable: "Jev settings are unavailable.",
-    adminOnlySwitch: "Only an admin can change this switch.",
-    keyUnavailable: "Set a TypeSafe key first.",
-    sourceUnavailable: "Connect a Gmail mailbox first.",
-    changeInvalid:
-      "Pantry could not read this change. Reload the page and try again.",
     featuresUnavailable: "Pantry could not reach the Jev settings. Try again.",
     changeFailed: "Pantry could not change this switch. Try again.",
   },
@@ -110,29 +118,21 @@ export const JEV_MESSAGES = defineMessages({
     adminOnlySwitches: "これらのスイッチを変更できるのは管理者だけです。",
     features: {
       mail_classification: {
-        title: "メールの分類",
+        title: JEV_FEATURE_WORDS.mail_classification.title.ja,
         does: "新しいメールを、メールのルールに沿って分類します。",
       },
       related_cases: {
-        title: "関連するケース",
+        title: JEV_FEATURE_WORDS.related_cases.title.ja,
         does: "新しいメールに関連する、未完了のケースを提案します。",
       },
       screen_relevance: {
-        title: "画面の関連箇所",
+        title: JEV_FEATURE_WORDS.screen_relevance.title.ja,
         does: "チャットの質問が指している画面の部分を見つけます。",
       },
     },
-    sends: {
-      mail_classification: "新しいメールの件名、送信者、本文",
-      related_cases: "メールの一部とケースの概要",
-      screen_relevance: "ページのタイトルと、表示中のラベル",
-    },
+    sends: jevSends("ja"),
     sendsLabel: "送信するデータ",
-    modes: {
-      metadata_only: "提案",
-      shadow: "測定のみ",
-      party_context: "返信の文脈",
-    },
+    modes: jevModes("ja"),
     mode: "モード",
     chooseMode: "モードを選択",
     noMailbox: "Gmail のメールボックスが接続されていません。",
@@ -186,14 +186,6 @@ export const JEV_MESSAGES = defineMessages({
     limitStop: (highest) =>
       `上限額に達すると、Jev は来月まで停止します。設定できる上限額は最大 ${highest} です。`,
     ownerOnlyPaidUse: "有料利用をオンにできるのはオーナーだけです。",
-    paidUseInvalid: "プランで設定できる上限額を入力してください。",
-    paymentSetupRequired: "先に 設定 › 請求 で支払いを設定してください。",
-    settingsUnavailable: "Jev の設定を表示できません。",
-    adminOnlySwitch: "このスイッチを変更できるのは管理者だけです。",
-    keyUnavailable: "先に TypeSafe のキーを設定してください。",
-    sourceUnavailable: "先に Gmail のメールボックスを接続してください。",
-    changeInvalid:
-      "Pantry はこの変更を読み取れませんでした。ページを再読み込みして、もう一度お試しください。",
     featuresUnavailable:
       "Pantry は Jev の設定を読み込めませんでした。もう一度お試しください。",
     changeFailed:

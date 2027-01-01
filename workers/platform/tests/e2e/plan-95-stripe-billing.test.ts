@@ -6,7 +6,6 @@ import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/act
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
-import { controlFetch } from "./chat-journey-support";
 import { commerceClient } from "./commerce-support";
 import { runArmedAlarm } from "./durable-object-alarm-support";
 import { PUBLIC_ORIGIN } from "./hibernatable-socket-support";
@@ -20,6 +19,7 @@ import {
   shop,
 } from "./jev-journey-support";
 import { installMemoryFixture } from "./memory-support";
+import { operate } from "./operation-support";
 import { fixtureDatabase } from "./organisation-database";
 import { addOrganisationMember } from "./organisation-fixture";
 import { operateSignedIn } from "./passkey-support";
@@ -97,7 +97,7 @@ async function paidUseJourney(): Promise<void> {
 
   const early = await paidUse(organisationId, owner.session, true, 6);
   expect(early.status).toBe(409);
-  expect(await early.text()).toContain("jev_payment_setup_required");
+  expect(early.body).toMatchObject({ error: "jev_payment_setup_required" });
   for (const page of ["setup", "manage"] as const)
     expect(await paymentPage(organisationId, admin, page)).toMatchObject({
       status: 404,
@@ -158,7 +158,7 @@ async function paidUseJourney(): Promise<void> {
     "active",
   );
   const turnedOn = await paidUse(organisationId, owner.session, true, 6);
-  expect(turnedOn.status, await turnedOn.clone().text()).toBe(200);
+  expect(turnedOn.status, JSON.stringify(turnedOn.body)).toBe(200);
   expect(
     (await paidUse(organisationId, owner.session, true, 1_001)).status,
   ).toBe(422);
@@ -343,8 +343,8 @@ function paidUse(
   session: IssuedControlSession,
   enabled: boolean,
   spendingLimitMinor: number,
-): Promise<Response> {
-  return controlFetch(organisationId, session, "jev-features/paid-use", {
+): ReturnType<typeof operate> {
+  return operate({ organisationId }, { session }, "jev_paid_use.set", {
     enabled,
     spendingLimitMinor,
   });

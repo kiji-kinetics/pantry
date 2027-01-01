@@ -160,31 +160,28 @@ export async function resolveOrClaimSlackThreadRoute(
   return diagnoseRouteFailure(session, request);
 }
 
-export async function selectSlackDmOrganisation(
+type SlackDmPersonInput = Readonly<{
+  installationId: SlackInstallationId;
+  destinationConnectionId: SlackOrganisationConnectionId;
+  destinationOrganisationId: OrganisationId;
+  userId: UserId;
+}>;
+
+type SlackDmPerson = Readonly<{
+  scope: OrganisationExecutionScope;
+  session: GlobalDatabaseSession;
+  externalUserId: SlackUserId;
+}>;
+
+async function resolveSlackDmPerson(
   env: OrganisationPlacementBindings,
-  input: {
-    readonly installationId: SlackInstallationId;
-    readonly destinationConnectionId: SlackOrganisationConnectionId;
-    readonly destinationOrganisationId: OrganisationId;
-    readonly userId: UserId;
-    readonly selectedAt: number;
-  },
-): Promise<
-  Result<
-    { readonly revision: number; readonly externalUserId: SlackUserId },
-    { readonly code: "slack_dm_organisation_selection_unauthorised" }
-  >
-> {
+  input: SlackDmPersonInput,
+): Promise<SlackDmPerson | null> {
   const scope = await OrganisationExecutionScope.resolve(
     env,
     input.destinationOrganisationId,
   );
-  if (!scope.ok) {
-    return {
-      ok: false,
-      error: { code: "slack_dm_organisation_selection_unauthorised" },
-    };
-  }
+  if (!scope.ok) return null;
   const session = env.DB.withSession("first-primary");
   const route = await session
     .prepare(
@@ -214,12 +211,7 @@ export async function selectSlackDmOrganisation(
     typeof route?.workspaceId === "string"
       ? parseWorkspaceId(route.workspaceId)
       : null;
-  if (!accountId?.ok || !workspaceId?.ok) {
-    return {
-      ok: false,
-      error: { code: "slack_dm_organisation_selection_unauthorised" },
-    };
-  }
+  if (!accountId?.ok || !workspaceId?.ok) return null;
   const identity = await scope.value.database
     .prepare(
       `SELECT identity_link.external_user_id AS externalUserId
@@ -245,13 +237,51 @@ export async function selectSlackDmOrganisation(
     typeof identity?.externalUserId === "string"
       ? parseSlackUserId(identity.externalUserId, "external_user_id")
       : null;
-  if (!externalUserId?.ok || !(await scope.value.isActive())) {
+  return externalUserId?.ok && (await scope.value.isActive())
+    ? { scope: scope.value, session, externalUserId: externalUserId.value }
+    : null;
+}
+
+export async function readSlackDmOrganisation(
+  env: OrganisationPlacementBindings,
+  input: SlackDmPersonInput,
+): Promise<"here" | "another_organisation" | "not_chosen" | "not_linked"> {
+  const person = await resolveSlackDmPerson(env, input);
+  if (person === null) return "not_linked";
+  const row = await person.session
+    .prepare(
+      `SELECT connection_id AS connectionId FROM slack_dm_organisation_selection
+     WHERE installation_id = ? AND external_user_id = ?`,
+    )
+    .bind(input.installationId, person.externalUserId)
+    .first<{ readonly connectionId: unknown }>();
+  if (row === null) return "not_chosen";
+  return row.connectionId === input.destinationConnectionId
+    ? "here"
+    : "another_organisation";
+}
+
+export async function selectSlackDmOrganisation(
+  env: OrganisationPlacementBindings,
+  input: SlackDmPersonInput & Readonly<{ selectedAt: number }>,
+): Promise<
+  Result<
+    Readonly<{
+      revision: number;
+      externalUserId: SlackUserId;
+      changed: boolean;
+    }>,
+    { readonly code: "slack_dm_organisation_selection_unauthorised" }
+  >
+> {
+  const person = await resolveSlackDmPerson(env, input);
+  if (person === null)
     return {
       ok: false,
       error: { code: "slack_dm_organisation_selection_unauthorised" },
     };
-  }
-  await session
+  const { scope, session, externalUserId } = person;
+  const written = await session
     .prepare(
       `INSERT INTO slack_dm_organisation_selection (
        installation_id, external_user_id, connection_id, revision, selected_at
@@ -274,15 +304,15 @@ export async function selectSlackDmOrganisation(
      WHERE slack_dm_organisation_selection.connection_id != excluded.connection_id`,
     )
     .bind(
-      externalUserId.value,
+      externalUserId,
       input.selectedAt,
       input.destinationConnectionId,
       input.destinationOrganisationId,
       input.installationId,
       input.destinationOrganisationId,
-      scope.value.placement.placementEpoch,
-      scope.value.placement.placementCellId,
-      scope.value.fenceToken,
+      scope.placement.placementEpoch,
+      scope.placement.placementCellId,
+      scope.fenceToken,
     )
     .run();
   const row = await session
@@ -290,16 +320,12 @@ export async function selectSlackDmOrganisation(
       `SELECT revision FROM slack_dm_organisation_selection
      WHERE installation_id = ? AND external_user_id = ? AND connection_id = ?`,
     )
-    .bind(
-      input.installationId,
-      externalUserId.value,
-      input.destinationConnectionId,
-    )
+    .bind(input.installationId, externalUserId, input.destinationConnectionId)
     .first<{ readonly revision: unknown }>();
   if (
     row === null ||
     !isPositiveInteger(row.revision) ||
-    !(await scope.value.isActive())
+    !(await scope.isActive())
   ) {
     return {
       ok: false,
@@ -308,7 +334,11 @@ export async function selectSlackDmOrganisation(
   }
   return {
     ok: true,
-    value: { revision: row.revision, externalUserId: externalUserId.value },
+    value: {
+      revision: row.revision,
+      externalUserId,
+      changed: written.meta.changes > 0,
+    },
   };
 }
 

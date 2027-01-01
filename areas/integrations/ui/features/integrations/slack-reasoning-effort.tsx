@@ -11,10 +11,11 @@ import {
   type SlackReasoningEffort,
 } from "@kiji-kinetics/control-api";
 
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import {
-  controlMutation,
-  controlRead,
-} from "@kiji-kinetics/control/portal/control-client";
+  operationRefusalWords,
+  requestOperation,
+} from "@kiji-kinetics/control/portal/operation-client";
 import { inferencePath } from "@kiji-kinetics/control/portal/control-paths";
 import { effortLabel } from "@kiji-kinetics/ui/features/chat/effort-labels";
 import type { OrganisationInferenceSelection } from "@kiji-kinetics/control-api/portal/settings";
@@ -229,28 +230,25 @@ async function saveEffort(
   controls.setBusy(true);
   controls.setNotice(null);
   try {
-    const raw = await controlMutation(
-      slackReasoningEffortPath(controls.organisationId),
-      "PUT",
+    await requestOperation(
+      controls.organisationId,
+      "slack_effort.set",
       { effort },
+      crypto.randomUUID(),
     );
-    const view =
-      isRecord(raw) && raw.ok === true
-        ? parseSlackReasoningEffortView(raw)
-        : null;
-    if (view === null) throw new Error("Invalid Slack reasoning effort");
-    controls.setState({ kind: "ready", effort: view.effort });
+    controls.setState({ kind: "ready", effort });
     controls.setNotice({
       kind: "saved",
       message: messages.saved(
-        draftLabel(messages, view.effort ?? "standard", controls.source),
+        draftLabel(messages, controls.draft, controls.source),
       ),
     });
-  } catch {
+  } catch (error) {
     controls.setDraft(controls.saved);
     controls.setNotice({
       kind: "failed",
-      message: messages.notSaved,
+      message:
+        operationRefusalWords(error)?.[portalLanguage()] ?? messages.notSaved,
     });
   } finally {
     controls.setBusy(false);

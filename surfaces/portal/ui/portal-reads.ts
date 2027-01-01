@@ -1,3 +1,4 @@
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import { parseControlMembershipAvailability } from "@kiji-kinetics/control-api";
 import {
   controlRead,
@@ -237,29 +238,15 @@ export async function bindSetupChannel(
   organisationId: string,
   cueTarget: SetupSelection["cueTarget"],
 ): Promise<void> {
-  const connections = await fetchSlackRouting(organisationId);
-  for (const connection of connections) {
-    if (
-      connection.lifecycle !== "active" ||
-      connection.workspaceId !== cueTarget.workspaceId
-    ) {
-      continue;
-    }
-    for (const channel of connection.channelDefaults) {
-      if (channel.channelId === cueTarget.channelId) return;
-    }
-    await controlMutation(
-      `/v1/control/organisations/${encodeURIComponent(organisationId)}/slack-routing/installations/${encodeURIComponent(connection.installationId)}/channels/${encodeURIComponent(cueTarget.channelId)}`,
-      "PUT",
-      {
-        kind: "bind_unbound",
-        destinationOrganisationId: organisationId,
-        destinationConnectionId: connection.connectionId,
-      },
-    );
-    return;
-  }
-  throw new Error("Slack organisation connection is unavailable.");
+  await requestOperation(
+    organisationId,
+    "slack_channel.bind",
+    {
+      workspaceId: cueTarget.workspaceId,
+      channelId: cueTarget.channelId,
+    },
+    crypto.randomUUID(),
+  );
 }
 
 export async function fetchSlackRouting(
@@ -343,18 +330,6 @@ export async function fetchOrganisationInvitations(
     throw new Error(readApiError(raw, portalLanguage()));
   }
   return raw.invitations.map(parseOrganisationInvitation);
-}
-
-export function readConfigurationVersionFromMutation(raw: unknown): number {
-  if (
-    !isRecord(raw) ||
-    raw.kind !== "success" ||
-    !isRecord(raw.projection) ||
-    typeof raw.projection.configuration_version !== "number"
-  ) {
-    throw new Error(readApiError(raw, portalLanguage()));
-  }
-  return raw.projection.configuration_version;
 }
 
 export async function fetchOperatorOrganisationCase(

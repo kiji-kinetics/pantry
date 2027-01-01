@@ -1,9 +1,10 @@
-import { env, exports } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import { expect } from "vitest";
 import { startOrganisationCodexAuthorization } from "@kiji-kinetics/agent/models/codex-connection";
+import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
 import { persistProviderResourceSnapshot } from "@kiji-kinetics/connections/data/provider-resource";
 import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
-import { mutationHeaders } from "../access-route-support";
+import { requireVaultHandle } from "../../test-ids";
 import {
   FakeChatGpt,
   fixtureUser,
@@ -11,6 +12,7 @@ import {
 } from "../chatgpt-subscription-support";
 import { sendAs } from "../gmail-mailbox-support";
 import type { Member, MemoryFixture } from "../memory-support";
+import { operate } from "../operation-support";
 import { fixtureDatabase } from "../organisation-database";
 import {
   CHANNEL_ID,
@@ -28,8 +30,6 @@ export const LOGIN = {
 } as const;
 
 const HOUR = 3_600_000;
-
-const base = `/v1/control/organisations/${ORGANISATION_ID}`;
 
 export async function openSlackWorkspace(
   slack: Awaited<ReturnType<typeof installSlackActorFixture>>,
@@ -61,15 +61,44 @@ export async function openSlackWorkspace(
     }),
     now: Date.now(),
   });
-  const effort = await exports.default.fetch(
-    `https://localhost${base}/inference/slack-reasoning-effort`,
+  const effort = await operate(owner, owner, "slack_effort.set", {
+    effort: "low",
+  });
+  expect(effort.status).toBe(200);
+}
+
+export async function connectSquare(
+  owner: Member,
+  name: string,
+): Promise<string> {
+  const now = Date.now();
+  const subject = `square:${name}`;
+  const { account } = await createActiveConnectedIntegration(
+    fixtureDatabase(),
     {
-      method: "PUT",
-      headers: mutationHeaders(owner.session),
-      body: JSON.stringify({ effort: "low" }),
+      organisationId: owner.organisationId,
+      provider: "square",
+      providerSubjectId: subject,
+      environment: "development",
+      authMode: "api_key",
+      authority: {
+        kind: "connection_credential",
+        credentialRef: requireVaultHandle(
+          "vault:square:integration-operations",
+        ),
+      },
+      grantedScopes: ["read_only"],
+      createdByUserId: owner.userId,
+      providerAccountId: subject,
+      accountKind: "account",
+      displayName: name,
+      capabilities: [],
+      audiencePolicy: { kind: "operator" },
+      retentionPolicy: { kind: "organisation_default" },
+      now,
     },
   );
-  expect(effort.status).toBe(200);
+  return account.integrationAccountId;
 }
 
 export async function connectChatGpt() {

@@ -46,7 +46,6 @@ import {
   createConversation,
   emptyConversation,
   post,
-  postJson,
   workKind,
   type Member,
   type MemoryFixture,
@@ -452,40 +451,6 @@ export function finished(
   return expect
     .poll(workKind.bind(null, person, conversationId), { timeout: 60_000 })
     .toBe("ready");
-}
-
-export type DraftView = Readonly<{
-  draftId: string;
-  summary: string;
-  actionLabel: string;
-  state: string;
-}>;
-
-async function chatDrafts(
-  fixture: MemoryFixture,
-  person: Member,
-  conversationId: ConversationId,
-): Promise<readonly DraftView[]> {
-  const query = new URLSearchParams({ conversation: conversationId });
-  const read = await postJson(person, `${fixture.paths.chat}?${query}`, null);
-  const body = read.body;
-  if (!isRecord(body) || !Array.isArray(body.configurationDrafts))
-    throw new Error(`No drafts: ${JSON.stringify(body).slice(0, 400)}`);
-  return body.configurationDrafts.filter((draft): draft is DraftView =>
-    isRecord(draft),
-  );
-}
-
-export async function onlyDraft(
-  fixture: MemoryFixture,
-  person: Member,
-  conversationId: ConversationId,
-): Promise<DraftView> {
-  const drafts = await chatDrafts(fixture, person, conversationId);
-  expect(drafts).toHaveLength(1);
-  const draft = drafts[0];
-  if (draft === undefined) throw new Error("No draft");
-  return draft;
 }
 
 export function draftAction(

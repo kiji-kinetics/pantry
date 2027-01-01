@@ -7,7 +7,11 @@ import type {
   BillingView,
   PaidPlanId,
 } from "@kiji-kinetics/control-api/portal/billing";
-import type { JevFeaturesView } from "@kiji-kinetics/control-api/portal/jev-features";
+import type {
+  JevFeature,
+  JevFeaturesView,
+  JevPaidUseCommand,
+} from "@kiji-kinetics/control-api/portal/jev-features";
 import "@kiji-kinetics/surface-portal/ui/styles.css";
 import { BillingRoute } from "@kiji-kinetics/area-billing/ui/features/billing/route";
 import { JevFeaturesRoute } from "@kiji-kinetics/area-integrations/ui/features/jev-features/route";
@@ -75,6 +79,7 @@ let view: JevFeaturesView = {
     limitReached: false,
     highestSpendingLimitMinor: 1_000,
     priced: previewCase !== "unpriced" && previewCase !== "own",
+    paymentReady: previewCase !== "unpriced" && previewCase !== "own",
   },
 };
 
@@ -278,38 +283,43 @@ window.fetch = async (input, init) => {
       },
       { status: 409 },
     );
-  const paidUse = path.endsWith("/jev-features/paid-use");
-  if (!paidUse && !path.endsWith("/jev-features"))
-    return realFetch(input, init);
-  await new Promise((resolve) => setTimeout(resolve, 400));
-  if (init?.method !== "POST") return Response.json({ ok: true, value: view });
-  if (paidUse) {
-    if (!owner)
-      return Response.json({ ok: false, error: "not_found" }, { status: 404 });
-    const body = JSON.parse(String(init.body)) as {
-      enabled: boolean;
-      spendingLimitMinor: number;
-    };
-    view = {
-      ...view,
-      paidUse: {
-        ...view.paidUse,
-        enabled: body.enabled,
-        spendingLimitMinor: body.spendingLimitMinor,
-      },
-    };
+  if (path.endsWith("/jev-features")) {
+    await new Promise((resolve) => setTimeout(resolve, 400));
     return Response.json({ ok: true, value: view });
   }
-  if (!admin)
-    return Response.json({ ok: false, error: "forbidden" }, { status: 403 });
-  const body = JSON.parse(String(init.body)) as {
-    feature: "mail_classification" | "related_cases" | "screen_relevance";
+  const paidUse = path.endsWith("/operations/jev_paid_use.set");
+  if (!paidUse && !path.endsWith("/operations/jev_feature.set"))
+    return realFetch(input, init);
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  if (paidUse ? !owner : !admin)
+    return Response.json(
+      { ok: false, error: "organisation_role_insufficient" },
+      { status: 403 },
+    );
+  const sent = JSON.parse(String(init?.body)) as { input: unknown };
+  if (paidUse) {
+    const { enabled, spendingLimitMinor } = sent.input as JevPaidUseCommand;
+    view = {
+      ...view,
+      paidUse: { ...view.paidUse, enabled, spendingLimitMinor },
+    };
+    return Response.json({ ok: true, outcome: sent.input });
+  }
+  const body = sent.input as {
+    feature: JevFeature;
     enabled: boolean;
-    mode?: "shadow" | "metadata_only";
+    mode: "shadow" | "metadata_only" | null;
   };
   if (body.enabled && !view.keyAvailable)
     return Response.json(
-      { ok: false, error: "jev_key_unavailable" },
+      {
+        ok: false,
+        error: "jev_key_unavailable",
+        words: {
+          en: "Set a TypeSafe key that works on the Integrations page first. Nothing changed.",
+          ja: "先に「連携」ページで、使えるTypeSafeのキーを設定してください。変更していません。",
+        },
+      },
       { status: 409 },
     );
   if (body.feature === "mail_classification")
@@ -336,7 +346,7 @@ window.fetch = async (input, init) => {
     };
   if (body.feature === "screen_relevance")
     view = { ...view, screenRelevance: { enabled: body.enabled } };
-  return Response.json({ ok: true, value: view });
+  return Response.json({ ok: true, outcome: body });
 };
 
 function Page(props: {

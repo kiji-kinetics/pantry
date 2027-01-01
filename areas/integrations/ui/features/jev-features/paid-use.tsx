@@ -13,10 +13,7 @@ import {
   type SettingsFact,
 } from "@kiji-kinetics/ui/settings-card";
 import { Switch } from "@kiji-kinetics/ui/toggle-switch";
-import {
-  changeJevPaidUse,
-  jevFeatureErrorMessage,
-} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/api";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
 import {
   JEV_MESSAGES,
   jevSwitchState,
@@ -26,6 +23,7 @@ import {
   JEV_PAID_USE_ID,
   cents,
 } from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/money";
+import { changeJevPaidUse } from "./requests";
 
 export function resetDate(allowance: JevAllowance, language: Language): string {
   const deviceLocale =
@@ -98,7 +96,7 @@ export function PaidUseSection(props: {
   readonly organisationId: string;
   readonly view: JevFeaturesView;
   readonly isOwner: boolean;
-  readonly onView: (view: JevFeaturesView) => void;
+  readonly onChanged: () => Promise<void>;
   readonly switchRef: React.Ref<HTMLDivElement>;
   readonly language: Language;
 }): React.ReactNode {
@@ -129,15 +127,14 @@ export function PaidUseSection(props: {
     setBusy(true);
     setError(null);
     try {
-      props.onView(
-        await changeJevPaidUse(props.organisationId, {
-          enabled,
-          spendingLimitMinor,
-        }),
-      );
+      await changeJevPaidUse(props.organisationId, {
+        enabled,
+        spendingLimitMinor,
+      });
+      await props.onChanged();
       setSaved(true);
     } catch (caught) {
-      setError(jevFeatureErrorMessage(caught, props.language));
+      setError(operationFailure(caught, messages.changeFailed));
     } finally {
       setBusy(false);
     }

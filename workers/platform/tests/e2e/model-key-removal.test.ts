@@ -17,6 +17,7 @@ import { readChat, readWork, sendMessage } from "./chat-model-choice-support";
 import { FakeGemini, type GeminiAnswer } from "./gemini-support";
 import { joinMember } from "./memory-support";
 import { network } from "./network";
+import { operate } from "./operation-support";
 import { fixtureDatabase } from "./organisation-database";
 import { readOnPage } from "./read-journey-support";
 import { connectorOf, readReceipt } from "./slack-follow-up-support";
@@ -124,17 +125,15 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
   if (!keyRoute.ok || keyRoute.value.keySource !== "organisation_byo")
     throw new Error("The organisation is not on its key route");
 
+  const shop = { organisationId: ORGANISATION_ID };
   const operator = await joinMember(
     ORGANISATION_ID,
     "e2e-model-key-removal-operator",
     "operator",
   );
-  const refused = await changeAiAccount(
-    operator.session,
-    ORGANISATION_ID,
-    "key-removal-operator",
-    { selection: { kind: "pantry_platform" } },
-  );
+  const refused = await operate(shop, operator, "ai_model.select", {
+    account: "pantry_platform",
+  });
   expect(refused.status).toBe(404);
   expect(await askInThread(2, "and baguettes?", "Six baguettes.")).toEqual([
     "Twelve croissants.",
@@ -153,12 +152,12 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
   expect(await aiUse()).toMatchObject({ view: { answers: 0 } });
 
   expect(
-    await changeAiAccount(admin, ORGANISATION_ID, "key-removal-to-kiji-ai", {
-      selection: { kind: "pantry_platform" },
+    await operate(shop, { session: admin }, "ai_model.select", {
+      account: "pantry_platform",
     }),
   ).toMatchObject({
     status: 200,
-    body: { selection: { kind: "pantry_platform" } },
+    body: { outcome: { account: "pantry_platform", changed: true } },
   });
   const sessionId = parseSessionId("session_e2e_model_key_removal");
   if (!sessionId.ok) throw new Error(sessionId.error.code);

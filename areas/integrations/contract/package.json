@@ -17,7 +17,6 @@
     "./ui/features/integrations/connection-dialog": "./ui/features/integrations/connection-dialog.tsx"
   },
   "dependencies": {
-    "@kiji-kinetics/actor-runtime": "workspace:*",
     "@kiji-kinetics/agent": "workspace:*",
     "@kiji-kinetics/area-commerce-contract": "workspace:*",
     "@kiji-kinetics/authority": "workspace:*",

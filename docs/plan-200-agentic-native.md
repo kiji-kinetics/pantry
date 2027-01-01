@@ -1124,6 +1124,26 @@ the Integrations page starts it alone when the data is late.
 - To make an Organisation stays a route: an operation runs in an Organisation, and a new
   person has none. To set a logo stays the upload on the page and the attachment of the chat.
 
+**The integrations: ten operations.**
+
+| Operation                                               | Level | Who decides                        |
+| ------------------------------------------------------- | ----: | ---------------------------------- |
+| `integration_account.disable`, `.remove`                |     3 | An admin                           |
+| `integration_account.default_set`, `.resources_refresh` |     2 | An admin                           |
+| `slack_channel.bind`                                    |     3 | An admin                           |
+| `slack_dm.choose`                                       |     2 | The person, for their own messages |
+| `slack_effort.set`                                      |     2 | An admin                           |
+| `ai_model.select`                                       |     3 | An admin                           |
+| `jev_feature.set`                                       |     2 | An admin                           |
+| `jev_paid_use.set`                                      |     3 | The owner                          |
+
+- An owner stops an integration by its name from a chat. The card says what stops to work.
+- The page removes an account in one step. Before, it had to stop the account first.
+- The refresh is level 2, because it has no exact undo. `slack_dm.choose` is level 2 and not
+  3, because it changes only the messages of the person who asks.
+- Each connect, each key and each secret stays with a person on the page, as a route.
+- New reads: `integration_accounts.read` and `slack_direct_messages.read`.
+
 **What stays in the action ledger.** The refund, the cancel of an order, the release of a
 capture, the refund at a provider, the tracking number, the listing, the price and the price
 allowance do not move to an operation. The agent proposes them today, and a person approves

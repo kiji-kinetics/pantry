@@ -10,10 +10,7 @@ import {
 } from "@kiji-kinetics/tenancy/data/control-mutation";
 
 import type { Env } from "@kiji-kinetics/kernel/env";
-import {
-  roleMayConfigure,
-  type ControlRole,
-} from "@kiji-kinetics/tenancy/data/control-plane";
+import { type ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
 import type {
   ControlSessionId,
   OrganisationId,
@@ -52,12 +49,6 @@ import {
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import type { OrganisationPlacementConflict } from "@kiji-kinetics/tenancy/actors/organisation/types";
-import {
-  applyJevDraftCommand,
-  jevDraftOperation,
-  parseJevDraftCommand,
-  type JevDraftCommand,
-} from "@kiji-kinetics/area-integrations-contract/server/jev-draft";
 import {
   applyOfferPriceAllowance,
   offerPriceAllowanceAlreadyApplied,
@@ -591,19 +582,6 @@ async function applyClaimedDraft(
       boundary,
     );
   }
-  if (stored.command.family === "jev_feature") {
-    return applyClaimedJevFeature(
-      env,
-      execution.value,
-      organisationId,
-      stored,
-      stored.command.command,
-      actorRole,
-      now,
-      scope,
-      boundary,
-    );
-  }
   if (stored.command.family === "offer_price_allowance") {
     return applyClaimedAllowance(
       env,
@@ -846,40 +824,6 @@ type DraftReceiptBoundary = Readonly<{
   idempotencyKey: string;
   requestHash: string;
 }>;
-
-async function applyClaimedJevFeature(
-  env: Env,
-  execution: OrganisationExecutionScope,
-  organisationId: OrganisationId,
-  stored: ConfirmedDraft,
-  command: JevDraftCommand,
-  actorRole: ControlRole,
-  now: number,
-  scope: ControlMutationReceiptScope,
-  boundary: DraftReceiptBoundary,
-): Promise<
-  Result<OperatorDraftReceipt, OperatorDraftError | AgentOperationsError>
-> {
-  return settleClaimedChange(
-    execution,
-    organisationId,
-    stored,
-    roleMayConfigure(actorRole)
-      ? await applyJevDraftCommand(
-          env,
-          organisationId,
-          command,
-          stored.actorUserId,
-        )
-      : {
-          ok: false,
-          error: { code: "agent_operation_invalid", field: "role" },
-        },
-    now,
-    scope,
-    boundary,
-  );
-}
 
 export interface OrganisationBakesRpc {
   runBakeCommand(
@@ -1248,28 +1192,26 @@ function draftMutationScope(
         ? "bakery.workflow_change"
         : stored.command.family === "device_command"
           ? `device.${stored.command.command.kind}`
-          : stored.command.family === "jev_feature"
-            ? jevDraftOperation(stored.command.command)
-            : stored.command.family === "hand_bake"
-              ? "kitchen.bake_hand_record.record"
-              : stored.command.family === "ledger_entry_reverse"
-                ? "books.entry.reverse"
-                : stored.command.family === "books_receipt_limit" ||
-                    stored.command.family === "books_office_rule" ||
-                    stored.command.family === "books_fixed_entry" ||
-                    stored.command.family === "books_asset"
-                  ? "books.settings.change"
-                  : stored.command.family === "books_payouts_post"
-                    ? "books.payouts.post"
-                    : stored.command.family === "books_bill_pay"
-                      ? "books.bills.pay"
-                      : stored.command.family === "books_year_close"
-                        ? "books.year.close"
-                        : stored.command.family === "shop_day_close"
-                          ? "kitchen.shop_day.close"
-                          : stored.command.family === "offer_price_allowance"
-                            ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
-                            : `agent.operations.${stored.command.operation.kind}`,
+          : stored.command.family === "hand_bake"
+            ? "kitchen.bake_hand_record.record"
+            : stored.command.family === "ledger_entry_reverse"
+              ? "books.entry.reverse"
+              : stored.command.family === "books_receipt_limit" ||
+                  stored.command.family === "books_office_rule" ||
+                  stored.command.family === "books_fixed_entry" ||
+                  stored.command.family === "books_asset"
+                ? "books.settings.change"
+                : stored.command.family === "books_payouts_post"
+                  ? "books.payouts.post"
+                  : stored.command.family === "books_bill_pay"
+                    ? "books.bills.pay"
+                    : stored.command.family === "books_year_close"
+                      ? "books.year.close"
+                      : stored.command.family === "shop_day_close"
+                        ? "kitchen.shop_day.close"
+                        : stored.command.family === "offer_price_allowance"
+                          ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
+                          : `agent.operations.${stored.command.operation.kind}`,
   };
 }
 
@@ -1299,9 +1241,6 @@ function recordedFailure(
   switch (receiptCode) {
     case "workflow_revision_conflict":
     case "workflow_human_intervention":
-    case "jev_key_unavailable":
-    case "jev_feature_source_unavailable":
-    case "jev_feature_unavailable":
     case "ledger_entry_already_reversed":
       return { code: receiptCode };
     case "agent_operation_conflict":
@@ -1566,15 +1505,6 @@ function parseDraftCommand(
             error: { code: "operator_draft_invalid", field: "change" },
           }
         : { ok: true, value: { family: "books_office_rule", change } };
-    }
-    if (body.family === "jev_feature") {
-      const command = parseJevDraftCommand(body.command);
-      return command === null
-        ? {
-            ok: false,
-            error: { code: "operator_draft_invalid", field: "command" },
-          }
-        : { ok: true, value: { family: "jev_feature", command } };
     }
     if (body.family === "device_command") {
       const command = parseDeviceDraftCommand(body.command);

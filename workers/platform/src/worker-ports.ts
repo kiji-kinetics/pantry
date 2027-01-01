@@ -155,7 +155,10 @@ import { readConversationEmailReviews } from "@kiji-kinetics/area-inbox/server/m
 import { deliverWhatsAppOperatorNotice } from "@kiji-kinetics/surface-slack/server/actors/whatsapp-operator-notice";
 import { registerSupplierOperationalEmailContact } from "@kiji-kinetics/area-inbox/server/data/email-operational";
 import { organisationServices } from "@kiji-kinetics/area-organisation-contract/server/organisation-services";
-import { removeIntegrationAccount } from "@kiji-kinetics/area-organisation/server/data/account-removal";
+import {
+  readAccountRemovalBlocker,
+  removeIntegrationAccount,
+} from "@kiji-kinetics/area-organisation/server/data/account-removal";
 import { readOrganisationOperationsDestination } from "@kiji-kinetics/area-organisation/server/data/operations-destination";
 import { operationsDestinationRead } from "@kiji-kinetics/tenancy/data/operations-destination";
 import { prepareEmailWatchReconciliationRun } from "@kiji-kinetics/area-organisation/server/data/onboarding-reconciliation-run";
@@ -281,6 +284,7 @@ import { nativeChatAudience } from "@kiji-kinetics/agent/context/assembly/native
 import { resolveNativeChatAudience } from "@kiji-kinetics/conversation/chat/information-flow";
 import {
   prepareRevokedDmSelectionRelease,
+  readSlackDmOrganisation,
   selectSlackDmOrganisation,
 } from "@kiji-kinetics/surface-slack/server/organisation-routing";
 import { chatSurfaces } from "@kiji-kinetics/conversation/chat/surface-registry";
@@ -375,6 +379,7 @@ connectionParts.register({
 slackDmSelection.register({
   prepareRevokedSelectionRelease: (...input) =>
     prepareRevokedDmSelectionRelease(...input),
+  readOrganisation: (...input) => readSlackDmOrganisation(...input),
   selectOrganisation: (...input) => selectSlackDmOrganisation(...input),
 });
 
@@ -528,6 +533,7 @@ whatsAppOperatorNoticeRecords.register({
 
 organisationServices.register({
   removeIntegrationAccount: (...input) => removeIntegrationAccount(...input),
+  readAccountRemovalBlocker: (input) => readAccountRemovalBlocker(input),
   readOperatorDraft: (...input) => readOperatorDraft(...input),
   listOperatorDraftsForCase: (input) => listOperatorDraftsForCase(input),
   readPendingOperatorDraft: (input) => readPendingOperatorDraft(input),

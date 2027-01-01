@@ -144,11 +144,16 @@ OpenRouter route of Kiji AI goes direct.
   and a ChatGPT account with the old Codex sign-in shows "Sign in again".
 - In the AI account sheet, a Claude or ChatGPT source whose account is not connected
   has no save button. When an admin chooses it and its sign-in connects the account,
-  the sheet selects the source with the same `PUT` and the same checks.
+  the sheet selects the source.
+- The choice of a connected source is the operation `ai_model.select` (level 3, INT-01).
+  The page and the agent use it. The card names the two sources, and the saved key that the
+  change deletes. The `PUT` route takes only a new key.
 - When an admin changes the inference source, an open Portal chat does not move to the
   new source. Its next message gets HTTP 409 `chat_model_changed`, and a queued message
   becomes a failed turn that the person can retry. Steering needs a stored route that
-  is equal to the current route. A new chat uses the new source.
+  is equal to the current route. A new chat uses the new source. A turn that Pantry
+  starts itself, for example the follow-up of an allowed card, runs on the new source, and
+  the chat then stays on it. So the agent tells the person the end of a change of the source.
 - An open Slack thread keeps the model that its Session pinned, for example through a
   release that changes a default model. A new thread starts on the current route. When
   the pinned model leaves the list, the thread's next message continues on the current
@@ -221,7 +226,7 @@ OpenRouter route of Kiji AI goes direct.
   holds a model key only while its source is selected. An admin who returns to a key
   source saves the key again. No other action removes a model key.
 - The selection and the revocation apply only while the configuration version is the
-  version that the request names. A request with another version changes no row.
+  version that the change read. A change with another version changes no row.
 - In the AI account sheet, the note in the chosen card names the saved key that the
   change removes.
 - After the removal, the key read of a route that pins the removed key fails, and no
@@ -230,8 +235,8 @@ OpenRouter route of Kiji AI goes direct.
   the change still pins the key: it stops with the general failure text of its surface.
 - A source change with no other stored key adds no statement. A key that an
   Organisation kept before this rule goes at its next change of the source.
-- A change of the source names the current configuration version. Another version
-  gets HTTP 409 `configuration_version_conflict`.
+- A new key names the current configuration version. Another version gets HTTP 409
+  `configuration_version_conflict`. The operation reads the version itself.
 - An Organisation that is `activating`, `suspended`, `archived`, `purging` or `purged`
   gets HTTP 409 `organisation_lifecycle_conflict` for a change of the source. The same
   rule applies to `POST` and `DELETE /claude`.
@@ -384,8 +389,8 @@ gives the lowest role. The order is viewer, operator, admin, owner.
 
 | Route                                                  | Role          | Purpose                                                               |
 | ------------------------------------------------------ | ------------- | --------------------------------------------------------------------- |
-| `GET`, `PUT`                                           | Viewer, admin | Read or change the inference source. A key source also takes `apiKey` |
-| `GET`, `PUT` `/slack-reasoning-effort`                 | Viewer, admin | Read or change the effort for Slack answers                           |
+| `GET`, `PUT`                                           | Viewer, admin | Read the inference source, or give a model key with `apiKey`          |
+| `GET /slack-reasoning-effort`                          | Viewer        | Read the effort for Slack answers                                     |
 | `GET /codex`                                           | Viewer        | The ChatGPT connection, the open attempt and the allowance            |
 | `POST /codex/authorizations`, `POST /codex/reconnect`  | Owner         | Start a sign-in, or fence the connection and start one                |
 | `POST /codex/authorizations/:attemptId/complete`       | Owner         | Finish the sign-in with the pasted address (`callbackUrl`)            |
@@ -444,8 +449,10 @@ This subsystem has no event kind, no capability and no agent tool.
 - **Information flow.** A signature stays in the history entry of its block, so the
   labels of that entry cover it. FND-07 owns the check of each answer part before its
   delivery.
-- **Agents.** Sous Chef does not read, add or remove a key or a sign-in, and does not
-  change the inference source. The key is a secret, and the source decides who pays.
+- **Agents.** Sous Chef does not read, add or remove a key or a sign-in. The key is a
+  secret, and a person gives it on the page. Sous Chef can ask for a change to a source that
+  is connected (`ai_model.select`) and for another effort in Slack (`slack_effort.set`). An
+  admin decides, because the source decides who pays.
   A person picks the model and the effort of a Portal chat in the chat menu.
 - **Idle cost.** An idle Organisation writes no row here. The cron reads each regional
   database one time in each run and writes only when a sign-in is older than 7 days.
@@ -512,8 +519,9 @@ Boundaries:
     `slack-model-change.test.ts`, `slack-thread-new-session.test.ts`,
     `slack-reasoning-effort.test.ts` and `chat-model-route-unavailable.test.ts`. The
     fake Gemini API is in `gemini-support.ts`, the fake Anthropic API is in
-    `anthropic-support.ts`, and the `PUT` of the AI account is in
-    `ai-account-support.ts`.
+    `anthropic-support.ts`, and the change of the AI account is in
+    `ai-account-support.ts`. `integration-operations.test.ts` changes the source from a
+    chat.
   - Harness: `pi-sdk-actor.test.ts`, `pi-sdk-effect.test.ts`,
     `pi-sdk-compaction.test.ts`, `pi-native-steering.test.ts`,
     `checkpoint-restart.test.ts` and `checkpoint-atomic-acceptance.test.ts`.

@@ -380,6 +380,48 @@ export async function readFirstProviderResources(
     : position;
 }
 
+export async function providerResourcesAreCurrent(
+  input: Readonly<{
+    db: OrganisationQuerySource;
+    organisationId: OrganisationId;
+    integrationAccountId: IntegrationAccountId;
+    resources: readonly DiscoveredProviderResource[];
+  }>,
+): Promise<boolean> {
+  const position = await latestSnapshotPosition(
+    input.db,
+    input.organisationId,
+    input.integrationAccountId,
+  );
+  if (!position.ok) return false;
+  const { results } = await input.db
+    .prepare(
+      `SELECT canonical_resource_id AS id, display_label AS label,
+            access_state AS access, resource_kind AS kind
+     FROM provider_discovered_resource WHERE snapshot_revision = ?`,
+    )
+    .bind(position.value.snapshotRevision)
+    .all<Readonly<{ id: string; label: string; access: string; kind: string }>>();
+  const known = new Set(
+    results.map(({ id, label, access, kind }) =>
+      JSON.stringify([id, label, access, kind]),
+    ),
+  );
+  return (
+    known.size === input.resources.length &&
+    input.resources.every((resource) =>
+      known.has(
+        JSON.stringify([
+          resource.canonicalResourceId,
+          resource.displayLabel,
+          resource.accessState,
+          resource.resourceKind,
+        ]),
+      ),
+    )
+  );
+}
+
 export async function readProviderResourceNames(
   input: Readonly<{
     db: OrganisationQuerySource;

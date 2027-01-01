@@ -46,7 +46,7 @@ export function defineOutsideAppsRead(
       `A connection ends after ${String(IDLE_CONNECTION_DAYS)} days with no use. Only a person allows outside apps or ends a connection, on the page Settings.`,
     words: {
       en: "connected apps, use Claude Desktop with Pantry, connect ChatGPT, connect Antigravity, MCP address, MCP server, which AI apps can read our data, outside apps, disconnect an app",
-      ja: "接続したアプリ、Claude で Pantry を使いたい、ChatGPT を接続、Antigravity を接続、MCP のアドレス、MCP サーバー、どの AI アプリがデータを読めますか、外部アプリ、アプリの接続を解除",
+      ja: "接続したアプリ、パソコンの Claude で Pantry を使いたい、Claude から売上を聞く、ChatGPT を接続、Antigravity を接続、MCP のアドレス、MCP サーバー、どの AI アプリがデータを読めますか、外部アプリ、アプリの接続を解除",
     },
     role: "viewer",
     readers: "asker",

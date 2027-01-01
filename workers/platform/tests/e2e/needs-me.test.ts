@@ -1,7 +1,9 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
+import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { createOperatorConfigurationDraft } from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
 import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import {
@@ -37,7 +39,8 @@ import {
   joinMember,
   type Member,
 } from "./memory-support";
-import { onlyDraft } from "./chat-journey-support";
+import { waitingOperations } from "./operation-support";
+import type { PlanJourney } from "./production-plan-support";
 import { openReadShop, ReadAgent } from "./read-journey-support";
 import { createBoard, boardOperation } from "./menu-board-journey-support";
 
@@ -69,11 +72,7 @@ it(
     );
     expect(receipt.status, JSON.stringify(receipt.body)).toBe(200);
 
-    await allowInChat(
-      author,
-      CAPABILITY_KEYS.commerceMenuDraftEdit,
-      CAPABILITY_KEYS.jevFeaturesManage,
-    );
+    await allowInChat(author, CAPABILITY_KEYS.commerceMenuDraftEdit);
     const noted = await agent.ask(fixture, author, {
       question: "Leave a comment on the board: Secret note.",
       tool: "menu_board_comment_add",
@@ -86,12 +85,7 @@ it(
       },
     });
     expect(noted.text).toContain("operation_staged");
-    const proposed = await agent.ask(fixture, author, {
-      question: "Turn the screen relevance of Jev off.",
-      tool: "jev_features_manage",
-      input: { feature: "screen_relevance", enabled: false, mode: null },
-    });
-    const card = await onlyDraft(fixture, author, proposed.conversationId);
+    const draftId = await draftPriceAllowance(author, shop);
 
     const owner = await agent.ask(fixture, author, {
       question: QUESTION,
@@ -111,7 +105,7 @@ it(
     ]);
     expect(ids(ownerKinds.order_to_pack)).toEqual([orderId]);
     expect(ids(ownerKinds.failed_payment)).toEqual([declined]);
-    expect(ids(ownerKinds.card_draft)).toEqual([card.draftId]);
+    expect(ids(ownerKinds.card_draft)).toEqual([draftId]);
     expect(ownerKinds.device_fault).toMatchObject({
       page: "devices",
       youMayAct: true,
@@ -190,7 +184,7 @@ it(
       "low_stock",
       "books_draft",
     ]);
-    expect(admin.text).not.toContain(card.draftId);
+    expect(admin.text).not.toContain(draftId);
 
     await enableCapability(
       organisationId,
@@ -231,6 +225,42 @@ it(
     expect(written.status).toBe(200);
   },
 );
+
+async function draftPriceAllowance(
+  owner: Member,
+  shop: PlanJourney,
+): Promise<string> {
+  const [comment] = await waitingOperations(owner, owner);
+  if (comment?.caseId == null) throw new Error("No chat holds the comment");
+  const snapshot = await shop.native.readStockSnapshot(shop.merchantId);
+  const offer = snapshot.ok
+    ? snapshot.value.commerce.resources.offers[0]
+    : undefined;
+  if (offer === undefined) throw new Error("The shop sells nothing");
+  const now = Date.now();
+  const drafted = await createOperatorConfigurationDraft({
+    scope: await requireOrganisationExecutionScope(env, owner.organisationId),
+    authorizeCommit: () => Promise.resolve(),
+    draftId: `draft_needs_me_${now.toString(36)}`,
+    caseId: comment.caseId,
+    actorUserId: owner.userId,
+    actorPersonId: owner.personId,
+    rawCommand: {
+      kind: "set_offer_price_allowance",
+      offerId: commerceCanonicalResourceId(shop.merchantId, offer.id),
+      expectedRevision: null,
+      maxMovementBps: 500,
+      expectedOfferRevision: offer.revision,
+      referencePriceMinor: offer.price.amountMinor,
+      currency: offer.price.currency,
+    },
+    mutationId: `mutation_needs_me_${now.toString(36)}`,
+    now,
+    expiresAt: now + 3_600_000,
+  });
+  if (!drafted.ok) throw new Error(drafted.error.code);
+  return drafted.value.draftId;
+}
 
 async function pairCounterScreen(
   owner: Member,

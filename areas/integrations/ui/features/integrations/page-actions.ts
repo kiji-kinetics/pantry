@@ -12,7 +12,6 @@ import {
   saveEmailReplyDraft,
 } from "@kiji-kinetics/area-inbox-contract/ui/features/email-review/api";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import { assertNever } from "@kiji-kinetics/std";
 import {
   saveInferenceSelection,
   selectSignedInAccount,
@@ -62,6 +61,7 @@ import {
   settingsMessages,
 } from "./settings-messages";
 import type {
+  IntegrationAccountCommand,
   IntegrationsCommand,
   IntegrationsPageActions,
   IntegrationsRouteData,
@@ -354,18 +354,12 @@ async function selectSlackDmOrganisation(
   context: IntegrationsRouteMutationContext,
   event: React.MouseEvent<HTMLButtonElement>,
 ): Promise<void> {
-  const installationId = event.currentTarget.dataset.installationId;
-  const integrationAccountId = event.currentTarget.dataset.accountId;
-  if (installationId === undefined || integrationAccountId === undefined) {
-    return;
-  }
+  const { workspaceId, accountId: integrationAccountId } =
+    event.currentTarget.dataset;
+  if (workspaceId === undefined || integrationAccountId === undefined) return;
   await runIntegrationsCommand(
     context,
-    {
-      kind: "select_slack_dm_organisation",
-      installationId,
-      integrationAccountId,
-    },
+    { kind: "select_slack_dm_organisation", workspaceId },
     { kind: "integration_account", integrationAccountId },
     integrationsRouteMessages().slackDmOrganisation,
   );
@@ -473,13 +467,10 @@ async function disableIntegrationAccount(
   context: IntegrationsRouteMutationContext,
   event: React.MouseEvent<HTMLButtonElement>,
 ): Promise<void> {
-  const data = readyIntegrationsData(context.content);
-  const integrationAccountId = event.currentTarget.dataset.accountId;
-  if (data === null || integrationAccountId === undefined) return;
-  await runIntegrationsCommand(
+  await runIntegrationAccountCommand(
     context,
-    { kind: "disable_account", integrationAccountId },
-    { kind: "integration_account", integrationAccountId },
+    event,
+    "disable_account",
     integrationsRouteMessages().integrationDisabled,
   );
 }
@@ -576,22 +567,16 @@ async function removeIntegrationAccount(
   context: IntegrationsRouteMutationContext,
   event: React.MouseEvent<HTMLButtonElement>,
 ): Promise<void> {
-  const data = readyIntegrationsData(context.content);
   const integrationAccountId = event.currentTarget.dataset.accountId;
-  if (data === null || integrationAccountId === undefined) return;
-  const account = data.accounts.find(
+  if (integrationAccountId === undefined) return;
+  const account = readyIntegrationsData(context.content)?.accounts.find(
     matchesIntegrationAccountId.bind(null, integrationAccountId),
   );
-  if (account === undefined) return;
-  const kind =
-    account.lifecycle.kind === "disabled"
-      ? ("remove_account" as const)
-      : ("remove_connected_account" as const);
-  await runIntegrationsCommand(
+  await runIntegrationAccountCommand(
     context,
-    { kind, integrationAccountId },
-    { kind: "integration_account", integrationAccountId },
-    account.provider === "slack"
+    event,
+    "remove_account",
+    account?.provider === "slack"
       ? integrationsRouteMessages().slackWorkspaceRemoved
       : integrationsRouteMessages().integrationRemoved,
   );
@@ -600,43 +585,24 @@ async function removeIntegrationAccount(
 async function runIntegrationAccountCommand(
   context: IntegrationsRouteMutationContext,
   event: React.MouseEvent<HTMLButtonElement>,
-  kind: IntegrationAccountCommandKind,
+  kind: IntegrationAccountCommand["kind"],
   successMessage: string,
 ): Promise<void> {
   const integrationAccountId = event.currentTarget.dataset.accountId;
   if (integrationAccountId === undefined) return;
   await runIntegrationsCommand(
     context,
-    buildIntegrationAccountCommand(kind, integrationAccountId),
+    { kind, integrationAccountId },
     { kind: "integration_account", integrationAccountId },
     successMessage,
   );
 }
-
-type IntegrationAccountCommandKind =
-  "set_default_account" | "refresh_account_resources" | "remove_account";
 
 function matchesIntegrationAccountId(
   integrationAccountId: string,
   account: IntegrationAccount,
 ): boolean {
   return account.integrationAccountId === integrationAccountId;
-}
-
-function buildIntegrationAccountCommand(
-  kind: IntegrationAccountCommandKind,
-  integrationAccountId: string,
-): Variant<IntegrationsCommand, IntegrationAccountCommandKind> {
-  switch (kind) {
-    case "set_default_account":
-      return { kind, integrationAccountId };
-    case "refresh_account_resources":
-      return { kind, integrationAccountId };
-    case "remove_account":
-      return { kind, integrationAccountId };
-    default:
-      return assertNever(kind, "Unexpected settings state");
-  }
 }
 
 async function activateIntegrationsWorkspace(

@@ -61,8 +61,12 @@ import {
 import { outgoingEmailsRead } from "@kiji-kinetics/area-inbox/server/reads/outgoing-emails";
 import { whatsappAccountsRead } from "@kiji-kinetics/area-inbox/server/reads/whatsapp-accounts";
 import { accountResourcesRead } from "@kiji-kinetics/area-integrations/server/reads/account-resources";
+import { integrationAccountsRead } from "@kiji-kinetics/area-integrations/server/reads/integration-accounts";
 import { aiModelsRead } from "@kiji-kinetics/area-integrations/server/reads/models";
-import { slackRoutingRead } from "@kiji-kinetics/area-integrations/server/reads/slack";
+import {
+  slackDirectMessagesRead,
+  slackRoutingRead,
+} from "@kiji-kinetics/area-integrations/server/reads/slack";
 import {
   vaultEventsRead,
   vaultItemsRead,
@@ -478,8 +482,10 @@ export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
   },
   integrations: {
     reads: [
+      shownBy(integrationAccountsRead, whole),
       shownBy(aiModelsRead, whole),
       shownBy(slackRoutingRead, whole),
+      shownBy(slackDirectMessagesRead, () => null),
       shownBy(accountResourcesRead, ({ record }) =>
         record !== null && parseIntegrationAccountId(record).ok
           ? { accountId: record, search: null }
@@ -488,10 +494,7 @@ export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
       shownBy(commerceSystemRead, whole),
       shownBy(supportReferenceRead, () => null),
     ],
-    tools: [
-      { tool: "integration_list", shows: "The connected accounts" },
-      { tool: "google_profile_read", shows: "The Google Maps profile" },
-    ],
+    tools: [{ tool: "google_profile_read", shows: "The Google Maps profile" }],
   },
   vault: {
     reads: [

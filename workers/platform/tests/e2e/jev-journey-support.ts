@@ -3,6 +3,7 @@ import { http, HttpResponse } from "msw";
 import { expect } from "vitest";
 import {
   parseJevFeaturesView,
+  type JevFeatureCommand,
   type JevFeaturesView,
 } from "@kiji-kinetics/control-api/portal/jev-features";
 import { encodeBase64Url, isRecord, utcMonth } from "@kiji-kinetics/std";
@@ -26,6 +27,7 @@ import { commerceClient } from "./commerce-support";
 import { network } from "./network";
 import { fixtureDatabase } from "./organisation-database";
 import { controlFetch } from "./chat-journey-support";
+import { operate } from "./operation-support";
 
 export const PANTRY_KEY = "typesafe-pantry-e2e-key-0000000000";
 const RULE = {
@@ -312,18 +314,19 @@ export async function features(
 export async function change(
   organisationId: OrganisationId,
   session: IssuedControlSession,
-  body: unknown,
+  command: JevFeatureCommand,
 ): Promise<JevFeaturesView> {
-  const response = await controlFetch(
-    organisationId,
-    session,
-    "jev-features",
-    body,
-  );
-  const raw: unknown = await response.json();
-  expect(response.status, JSON.stringify(raw)).toBe(200);
-  if (!isRecord(raw)) throw new Error("Invalid Jev settings answer");
-  return parseJevFeaturesView(raw.value);
+  const changed = await changeFeature({ organisationId }, { session }, command);
+  expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+  return features(organisationId, session);
+}
+
+export function changeFeature(
+  shop: Parameters<typeof operate>[0],
+  person: Parameters<typeof operate>[1],
+  command: JevFeatureCommand,
+): ReturnType<typeof operate> {
+  return operate(shop, person, "jev_feature.set", { mode: null, ...command });
 }
 
 export function preview(

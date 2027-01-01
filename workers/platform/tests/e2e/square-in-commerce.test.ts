@@ -1,4 +1,4 @@
-import { env, exports } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { http } from "msw";
 import { expect, it, type TestContext } from "vitest";
@@ -19,16 +19,12 @@ import {
 import { network } from "./network";
 import { operate } from "./operation-support";
 import { readOnPage } from "./read-journey-support";
-import {
-  commerceEngine,
-  configurationHeaders,
-} from "./commerce-journey-support";
+import { commerceEngine } from "./commerce-journey-support";
 import {
   CAFE,
   COUNTER,
   DEVICE,
   FakeSquare,
-  PUBLIC_ORIGIN,
   SELLER,
   SQUARE,
   TOKENS,
@@ -241,47 +237,14 @@ async function squareInCommerceJourney({ task }: TestContext): Promise<void> {
     const tokenRows = await rowsHolding(TOKENS);
     expect(tokenRows).toEqual([]);
 
-    const configurationVersion = async () =>
-      String(
-        (
-          await fixtureDatabase()
-            .prepare(
-              "SELECT configuration_version AS version FROM organisation_onboarding WHERE organisation_id = ?",
-            )
-            .bind(organisationId)
-            .first<{ version: number }>()
-        )?.version ?? 1,
-      );
-    await fixtureDatabase()
-      .prepare(
-        "UPDATE organisation_onboarding SET lifecycle = 'configuring', activation_receipt_id = NULL, activated_at = NULL WHERE organisation_id = ?",
-      )
-      .bind(organisationId)
-      .run();
-    const disabled = await exports.default.fetch(
-      `${PUBLIC_ORIGIN}/v1/control/organisations/${organisationId}/accounts/${account}/disable`,
-      {
-        method: "POST",
-        headers: {
-          ...configurationHeaders(owner.session, "square-disable"),
-          "x-pantry-configuration-version": await configurationVersion(),
-        },
-        body: JSON.stringify({}),
-      },
+    const removed = await operate(
+      { organisationId },
+      owner,
+      "integration_account.remove",
+      { accountId: account },
     );
-    expect(disabled.status, await disabled.clone().text()).toBe(200);
-    const removed = await exports.default.fetch(
-      `${PUBLIC_ORIGIN}/v1/control/organisations/${organisationId}/accounts/${account}`,
-      {
-        method: "DELETE",
-        headers: {
-          ...configurationHeaders(owner.session, "square-remove"),
-          "x-pantry-configuration-version": await configurationVersion(),
-        },
-        body: JSON.stringify({}),
-      },
-    );
-    expect(removed.status, await removed.clone().text()).toBe(200);
+    expect(removed.status, JSON.stringify(removed.body)).toBe(200);
+    expect(removed.body).toMatchObject({ outcome: { changed: true } });
     await reconcileProviderAccountCleanup({
       env,
       organisationId: requireOrganisation(organisationId),

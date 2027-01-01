@@ -27,7 +27,7 @@ type OperationMutation<Kind extends ControlMutationBoundary["kind"]> =
     identity: ControlMutationIdentity;
   }>;
 
-async function operationMutation(
+export async function operationMutation(
   step: OperationStep,
   operation: string,
   input: unknown,

@@ -68,6 +68,18 @@ const REQUESTABLE = {
     when: "When the work chooses the location of the connected Google Business Profile or ends that connection",
     note: "; a person still confirms each change",
   },
+  [CAPABILITY_KEYS.integrationAccountChange]: {
+    when: "When the work turns off or removes a connected account, chooses the main account of a service, or reads the contents of a Slack or Square account again",
+    note: "; a person still confirms each change",
+  },
+  [CAPABILITY_KEYS.slackRoutingChange]: {
+    when: "When the work adds a Slack channel to the shop, sets the effort of the Slack answers, or chooses who answers a person's direct messages in Slack",
+    note: "; a person still confirms each change",
+  },
+  [CAPABILITY_KEYS.aiModelSelect]: {
+    when: "When the work changes which AI account answers for the shop",
+    note: "; a person still confirms each change",
+  },
   [CAPABILITY_KEYS.commerceSoldOutMark]: {
     when: "When the work marks a menu item sold out today",
     note: ' and name "product"',
@@ -147,7 +159,8 @@ const REQUESTABLE = {
     when: "When the work reads the Jev settings or who pays for Jev",
   },
   [CAPABILITY_KEYS.jevFeaturesManage]: {
-    when: "When the work turns a Jev switch on or off",
+    when: "When the work turns a Jev switch or the paid use of Jev on or off",
+    note: "; a person still confirms each change",
   },
   [CAPABILITY_KEYS.billingAccountRead]: {
     when: "When the work reads the plan, the payment state, the Jev use of the month or the spending limit",
