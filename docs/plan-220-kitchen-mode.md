@@ -273,14 +273,14 @@ session of its own. FND-06, FND-12 and PRT-01 give the rules. In short:
 A size is the count of added and removed lines, without tests and documents, as in
 Plan 200. Each size is a first estimate, not a measurement.
 
-| Phase | Content                                                                                           | Size  | Needs   |
-| ----- | ------------------------------------------------------------------------------------------------- | ----- | ------- |
-| 1     | The screen by tap: quiet, one decision, the outcome, Later, the level and `written` rules, 320 px | 1,180 | Built   |
-| 2     | The signal: the decisions socket, the sound, the timed read, Today current                        | 330   | Built   |
-| 3     | Voice on the screen: the hold button, the answer in place, the phrase line                        | 1,448 | Built   |
-| 4     | The subject and the picture: the contract field, the photo, the live facts of a bake decision     | 743   | Built   |
-| 5     | The shared screen sign-in: the marked session, the level limit in the gate                        | 2,644 | Built   |
-| 6     | The bench button: two keys of a Bluetooth pad answer the decision on screen                       | 200   | Phase 1 |
+| Phase | Content                                                                                           | Size  | Needs |
+| ----- | ------------------------------------------------------------------------------------------------- | ----- | ----- |
+| 1     | The screen by tap: quiet, one decision, the outcome, Later, the level and `written` rules, 320 px | 1,180 | Built |
+| 2     | The signal: the decisions socket, the sound, the timed read, Today current                        | 330   | Built |
+| 3     | Voice on the screen: the hold button, the answer in place, the phrase line                        | 1,448 | Built |
+| 4     | The subject and the picture: the contract field, the photo, the live facts of a bake decision     | 743   | Built |
+| 5     | The shared screen sign-in: the marked session, the level limit in the gate                        | 2,644 | Built |
+| 6     | The bench button: two keys of a Bluetooth pad answer the decision on screen                       | 87    | Built |
 
 The sizes of phases 1 and 2 are measured: 1,512 lines together, where the estimate was
 2,100. The size of phase 3 is measured too: 1,448 lines, about twice its estimate. The chat turn with
@@ -389,7 +389,10 @@ preview, and the browser answers the decisions and the socket.
 7. At 320 px the photo, the facts and one column of answers fit with no scroll.
 8. **Undo** takes no tap at first, and then sends the undo of that card. An undo that Pantry
    refuses shows the reason, and the outcome stays. A change with no undo shows no button.
-9. **Exit** goes back to Today, where the decision is a card.
+9. The first key of a pad answers nothing, and the buttons then name the keys. The left key
+   allows, the right key refuses, and a key that stays down answers one time. No key
+   answers a level 3 decision, undoes a change or answers a decision that just arrived.
+10. **Exit** goes back to Today, where the decision is a card.
 
 **The page of the shared screen**, the same command (`kitchen-screen-results.json`).
 
@@ -421,7 +424,7 @@ The server side of the phrase and the transcript is in `voice-control.test.ts`.
 to 6 pieces while the card waits, and the allow still runs. In
 `mail-reply-operation.test.ts`, a person who may not read the facts gets no subject.
 
-Not proved yet: a photo of a real shop on a real tablet, the button on a real tablet with a finger, a real voice with a mixer on,
+Not proved yet: a real pad, a photo of a real shop on a real tablet, the button on a real tablet with a finger, a real voice with a mixer on,
 the wake phrase on this screen, a member with the role of a viewer on the wall, the screen
 in Japanese. The first real check is one shift in a kitchen: count the
 touches and the walks.
@@ -458,6 +461,7 @@ touches and the walks.
 4. **D4, the quiet screen.** Recommendation: the tiles and the counter, as in the mock.
    Later, the decision can take the kitchen order screen and the Bakes board too, as one
    shared layer (about 400 lines). Default: the tiles and the counter only.
-5. **D5, the bench button.** Recommendation: build phase 6 after one shift with the
-   screen, if the baker still walks to the wall. Cost: 200 lines, and a two-key Bluetooth
-   pad for each bench. Default: not built.
+5. **D5, the bench button.** Decided, 1 January 2027: the owner asked for it with the
+   other open phases. Built: kitchen mode takes the two keys of any Bluetooth page turner
+   or foot pedal. Pantry has no set-up for it, and the pad stays optional. Cost for the
+   shop: one pad for each bench, if it wants one.

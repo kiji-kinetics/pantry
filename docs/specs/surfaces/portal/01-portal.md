@@ -460,6 +460,13 @@ Rules:
   the bar is on the quiet screen only, and a tap opens the voice dialog. Each step of
   kitchen mode has a tap, so it works with voice off. The bar also says why a command did
   not go.
+- **A pad or a foot pedal** can answer the decision on the screen (`useAnswerPad`). A
+  Bluetooth page turner sends the keys of a keyboard, so it needs no set-up in Pantry. The
+  left key (left, up or page up) is **Change it**, and the right key (right, down or page
+  down) is **Don't change it**. The first key after kitchen mode opens answers nothing:
+  the two buttons then name their keys. A key that stays down answers one time. A key
+  waits for the same 0.7 seconds as a tap. It answers level 2 at most, and it does not
+  press **Later**, **Undo** or **Next decision**.
 - **The phrase** of a decision of level 1 or 2 stands in the bar, under the buttons, while
   voice listens for English commands.
 - **Kitchen mode loads when a person opens it.** The code of the chat is not a part of

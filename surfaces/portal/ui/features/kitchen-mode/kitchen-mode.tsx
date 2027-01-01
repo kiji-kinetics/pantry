@@ -38,6 +38,7 @@ import { OutcomeScreen, type Outcome } from "./outcome-screen";
 import { ProductPhoto } from "./product-photo";
 import { SpokenScreen } from "./spoken-screen";
 import { useKitchenVoice } from "./use-kitchen-voice";
+import { useAnswerPad, type AnswerPad } from "./use-answer-pad";
 import { useSettled } from "./use-settled";
 import { closeOf, type KitchenViewer } from "./viewer";
 import { VoiceBar } from "./voice-bar";
@@ -78,6 +79,7 @@ export function KitchenMode(
   }> | null>(null);
 
   const photos = usePagePhotos();
+  const pad = useAnswerPad(dialog);
   const voice = useKitchenVoice(
     organisationId,
     viewer.kind === "person" ? "questions" : "short_commands",
@@ -205,6 +207,7 @@ export function KitchenMode(
               photos={photos}
               bakeFacts={props.blocks.bakeFacts}
               phrase={phrase}
+              pad={pad}
               status={waitingWords(queue, text)}
               problem={problem?.id === current.id ? problem.text : null}
               close={close}
@@ -352,6 +355,7 @@ function DecisionScreen(
     photos: ProductPhotoIndex;
     bakeFacts: KitchenModeBlocks["bakeFacts"];
     phrase: HTMLElement | null;
+    pad: AnswerPad;
     status: string;
     problem: string | null;
     close: (() => void) | null;
@@ -376,6 +380,14 @@ function DecisionScreen(
   );
   const answers = card.level <= HIGHEST_SPOKEN_LEVEL;
   const failure = problem ?? props.problem;
+  const { used: padUsed, takes } = props.pad;
+  React.useEffect(() => {
+    if (!answers) return undefined;
+    takes((given) => {
+      if (!busy && settled) void answer(given, false);
+    });
+    return () => takes(null);
+  });
   return (
     <>
       <Header status={props.status} close={props.close} />
@@ -416,12 +428,14 @@ function DecisionScreen(
               onClick={() => void answer("allow", false)}
             >
               {text.change}
+              {padUsed ? <kbd>{text.leftKey}</kbd> : null}
             </Button>
             <Button
               disabled={busy || !settled}
               onClick={() => void answer("refuse", false)}
             >
               {text.refuse}
+              {padUsed ? <kbd>{text.rightKey}</kbd> : null}
             </Button>
           </>
         ) : null}
