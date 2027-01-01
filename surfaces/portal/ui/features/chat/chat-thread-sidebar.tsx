@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import { ChatOrganizer } from "./organizer";
 import { ProjectCases } from "./project-cases";
-import { isBackdropClick } from "@kiji-kinetics/ui/dialog";
 import { createProjectChat, readChat } from "./api";
 import { makeDefaultProject } from "./chat-changes";
 import type {
@@ -195,13 +194,6 @@ export const chatThreadSidebar = {
   finishHistoryClose(this: ChatPage): void {
     if (this.mounted && this.state.history === "closing")
       this.setState({ history: "closed" });
-  },
-
-  dismissHistoryBackdrop(
-    this: ChatPage,
-    event: React.MouseEvent<HTMLDialogElement>,
-  ): void {
-    if (isBackdropClick(event)) this.closeHistory();
   },
 
   toggleThreads(this: ChatPage): void {

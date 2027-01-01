@@ -1101,6 +1101,10 @@ React state and says when to render its content. An Escape during an exit
 belongs to the modal below: the closing modal closes at once, and the modal
 below gets the Escape.
 
+Spread `backdropDismiss(close)` on a `<dialog>` that a click outside closes.
+It closes only when the press also starts outside, so text that a person
+selects past the edge does not close the modal.
+
 Two attributes opt out. `data-own-motion` is for a dialog that moves its own
 way: `SideDrawer` slides in from its edge, and the workspace search opens
 many times a day, so it only fades in over 150ms. `data-own-resize` is for a

@@ -2,10 +2,10 @@ import React from "react";
 import { X } from "lucide-react";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import {
+  backdropDismiss,
   cancelDialog,
   closeDialog,
   closeDialogNow,
-  isBackdropClick,
   registerSheet,
   showDialog,
   themeSpring,
@@ -59,7 +59,7 @@ export function ConnectionDialog(
       aria-labelledby={titleId}
       aria-describedby={description === null ? undefined : summaryId}
       onCancel={cancelDialog.bind(null, props.close)}
-      onClick={closeConnectionBackdrop.bind(null, props.close)}
+      {...backdropDismiss(props.close)}
     >
       <button
         type="button"
@@ -322,11 +322,4 @@ class SheetMotion {
     this.body.style.removeProperty("width");
     delete this.dialog.dataset.resizing;
   }
-}
-
-function closeConnectionBackdrop(
-  close: () => void,
-  event: React.MouseEvent<HTMLDialogElement>,
-): void {
-  if (isBackdropClick(event)) close();
 }

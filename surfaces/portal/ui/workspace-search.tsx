@@ -7,6 +7,7 @@ import {
   type WorkspaceDetailPage,
   type WorkspaceNavigationEntry,
 } from "@kiji-kinetics/ui/route";
+import { backdropDismiss } from "@kiji-kinetics/ui/dialog";
 import { workspaceNavigationIcon } from "@kiji-kinetics/ui/page-icons";
 import {
   workspaceEntryLabel,
@@ -209,7 +210,7 @@ export function WorkspaceSearchDialog(props: {
       data-own-motion=""
       aria-label={messages.searchWorkspacePages}
       onCancel={handleCommandDialogCancel.bind(null, props.close)}
-      onClick={closeCommandDialogFromBackdrop.bind(null, props.close)}
+      {...backdropDismiss(props.close)}
       ref={dialog}
     >
       <div className="workspace-command-search">
@@ -492,13 +493,6 @@ function handleCommandDialogCancel(
 ): void {
   event.preventDefault();
   close();
-}
-
-function closeCommandDialogFromBackdrop(
-  close: () => void,
-  event: React.MouseEvent<HTMLDialogElement>,
-): void {
-  if (event.target === event.currentTarget) close();
 }
 
 function handleCommandQueryChange(

@@ -53,7 +53,12 @@ import { ComposerGlow, ComposerVoiceBeam } from "./composer-glow";
 import { ChatPermissionPrompt } from "./permission-prompt";
 import { ChatHeldStepPrompt } from "@kiji-kinetics/area-organisation/ui/features/access/chat-held-step-prompt";
 import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
-import { DialogHeading, syncDialog, cancelDialog } from "@kiji-kinetics/ui/dialog";
+import {
+  backdropDismiss,
+  cancelDialog,
+  DialogHeading,
+  syncDialog,
+} from "@kiji-kinetics/ui/dialog";
 import type { VoiceCommand } from "@kiji-kinetics/surface-voice/ui/features/voice/command";
 import {
   lastAssistantEvent,
@@ -1317,12 +1322,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     chatThreadSidebar.finishHistoryClose.call(this);
   };
 
-  private dismissHistoryBackdrop(
-    ...args: Parameters<typeof chatThreadSidebar.dismissHistoryBackdrop>
-  ) {
-    return chatThreadSidebar.dismissHistoryBackdrop.apply(this, args);
-  }
-
   toggleThreads(...args: Parameters<typeof chatThreadSidebar.toggleThreads>) {
     return chatThreadSidebar.toggleThreads.apply(this, args);
   }
@@ -1567,7 +1566,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
           id="chat-history"
           className="chat-history-dialog"
           data-own-motion=""
-          onClick={this.dismissHistoryBackdrop.bind(this)}
+          {...backdropDismiss(this.closeHistory.bind(this))}
           aria-labelledby="chat-history-title"
           ref={this.historyDialog}
           onCancel={cancelDialog.bind(null, this.closeHistory.bind(this))}
