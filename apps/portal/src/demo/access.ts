@@ -640,14 +640,14 @@ export const accessArea: DemoArea = (request) => {
     case "/access-control/ai-budget":
       return ok({
         budget: {
-          limits: { maxTokens: 500_000, maxWallMs: 900_000, maxToolCalls: 120 },
+          limits: { maxTokens: 500_000, maxWallMs: 300_000, maxToolCalls: 120 },
           revision: 1,
           activation: "active",
         },
         maximum: {
-          maxTokens: 2_000_000,
-          maxWallMs: 3_600_000,
-          maxToolCalls: 400,
+          maxTokens: 1_000_000,
+          maxWallMs: 600_000,
+          maxToolCalls: 200,
         },
         canManage: true,
       });
