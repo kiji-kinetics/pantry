@@ -136,6 +136,12 @@ Each file starts a new workerd, and Vitest sends it every module of the Worker.
 `tests/e2e/module-pack-client.ts` reads them with one request, so a later file starts in
 about 2 seconds and not in 10. Each file still evaluates every module itself.
 
+Vitest gives one promise to all callers that load the same lazy file at the same time.
+In workerd, that promise continues each caller in the Durable Object that asked first, and
+the other callers stop. The setup file `tests/e2e/own-context-imports.ts` lets each caller
+wait in its own Durable Object. The production bundle makes a new promise for each call,
+so it does not need this.
+
 **Traces of a journey.** `node scripts/traces/run-journeys.mjs <journey>` runs a journey
 with the traces on, and `node scripts/traces/report.mjs` shows the time of each component
 ([ENG-05](05-traces.md)). `tests/trace-tails.ts` adds the tail Workers only when

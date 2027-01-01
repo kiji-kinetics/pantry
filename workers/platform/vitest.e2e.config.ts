@@ -153,7 +153,11 @@ export default defineConfig({
   test: {
     include: lane.include,
     exclude: [...configDefaults.exclude, ...lane.exclude],
-    setupFiles: ["./tests/e2e/module-pack-client.ts", "./tests/e2e/setup.ts"],
+    setupFiles: [
+      "./tests/e2e/module-pack-client.ts",
+      "./tests/e2e/own-context-imports.ts",
+      "./tests/e2e/setup.ts",
+    ],
     sequence: { setupFiles: "list", sequencer: ShardByTime },
     reporters:
       process.env.CI === undefined
