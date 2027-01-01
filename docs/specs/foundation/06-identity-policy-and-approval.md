@@ -137,14 +137,14 @@ owner can read and restore it. A D1 fault answers `authority_unavailable`.
 
 ### Capabilities, policy and grants
 
-- **Catalogue.** `CAPABILITY_CATALOGUE` has 109 capabilities, each at version 1. A
+- **Catalogue.** `CAPABILITY_CATALOGUE` lists the capabilities, each at version 1. A
   capability has a label, a description, a category, a risk (`read`, `propose` or
   `external_effect`), a target kind, a provider dependency and its policy modes.
 - **Policy mode.** Each Organisation has one `organisation_capability_policy` row for
   each capability: `enabled`, `approval_required` or `disabled`. The catalogue gives the
-  modes that a capability accepts (`access_mode_unsupported`). 39
-  capabilities accept `enabled` or `disabled`, 7 accept `approval_required` or
-  `disabled`, and 63 accept each mode. The capability of an operation accepts each mode:
+  modes that a capability accepts (`access_mode_unsupported`). Most
+  accept each mode. Some accept only `enabled` or `disabled`, and a few only
+  `approval_required` or `disabled`. The capability of an operation accepts each mode:
   `approval_required` raises its operations to level 3 (FND-12).
 - **A change of the access.** `access.change` (level 4) takes one list of policy modes,
   new grants and revokes, so that one save needs one sign-in. The card names each
@@ -403,27 +403,27 @@ remove a passkey.
 
 The control routes are under `/v1/control`. `…` is `/v1/control/organisations/:id`.
 
-| Route                                                                                           | Role                                  | Purpose                                             |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------- | --------------------------------------------------- |
-| `GET /auth/google/start`, `GET /auth/google/callback`                                           | None. Operator for `purpose=approval` | Sign-in and a new sign-in                           |
-| `GET`, `POST /passkeys`, `DELETE /passkeys/:id`                                                 | A session                             | The passkeys of the person                          |
-| `POST …/strong-sign-in`                                                                         | Operator, and who decides             | Ask for the passkey of one step                     |
-| `GET /session`, `POST /session/rotate`, `POST /logout`                                          | A session                             | Read, rotate and end the session                    |
-| `POST /shared-screen/pairings`, `POST /shared-screen/pairings/:id/session`                      | None; the secret of the pairing       | Open a pairing, collect the session of a screen     |
-| `GET`, `POST /organisations`                                                                    | A session                             | The memberships of the person; make an Organisation |
-| `GET …/members`                                                                                 | Viewer                                | The members                                         |
-| `GET …/invitations` | Viewer | List the open invitations |
-| `POST …/invitations/:id/link` | Admin | Make a new link of an open invitation |
-| `POST …/invitations/:id/accept`                                                                 | A session, no role                    | Accept with the token                               |
-| `GET …/access-control`, `GET …/access-control/options`, `POST …/access-control/explain`         | Viewer                                | The Access page and the reason of a decision        |
-| `POST …/access-control/grants`, `…/capabilities/:id` | Admin | One grant or one mode, for the mailbox setup |
-| `GET …/access-control/ai-budget` | Viewer | Read the AI budget |
-| `GET …/access-control/permission-requests`, `GET …/access-control/permission-requests/:id`      | Viewer                                | Permission requests and held outputs                |
-| `POST …/access-control/permission-requests/:id/decision`                                        | Admin                                 | Allow or deny a permission request                  |
-| `GET …/decisions`                                                                               | Viewer                                | The one read of the decisions                       |
-| `POST …/operation-decisions/:id/allow`, `/refuse`                                               | Operator, and who decides (FND-12)    | Answer an operation that waits                      |
-| `POST …/commerce/actions/:nonce/approval`, `/rejection`, `/execute`                             | Admin                                 | Decide and run a commerce action                    |
-| `GET`, `POST /v1/admin/person-roles`                                                            | The bearer `ORGANISATION_ADMIN_TOKEN` | Give or remove the `approve` role of a person       |
+| Route                                                                                      | Role                                  | Purpose                                             |
+| ------------------------------------------------------------------------------------------ | ------------------------------------- | --------------------------------------------------- |
+| `GET /auth/google/start`, `GET /auth/google/callback`                                      | None. Operator for `purpose=approval` | Sign-in and a new sign-in                           |
+| `GET`, `POST /passkeys`, `DELETE /passkeys/:id`                                            | A session                             | The passkeys of the person                          |
+| `POST …/strong-sign-in`                                                                    | Operator, and who decides             | Ask for the passkey of one step                     |
+| `GET /session`, `POST /session/rotate`, `POST /logout`                                     | A session                             | Read, rotate and end the session                    |
+| `POST /shared-screen/pairings`, `POST /shared-screen/pairings/:id/session`                 | None; the secret of the pairing       | Open a pairing, collect the session of a screen     |
+| `GET`, `POST /organisations`                                                               | A session                             | The memberships of the person; make an Organisation |
+| `GET …/members`                                                                            | Viewer                                | The members                                         |
+| `GET …/invitations`                                                                        | Viewer                                | List the open invitations                           |
+| `POST …/invitations/:id/link`                                                              | Admin                                 | Make a new link of an open invitation               |
+| `POST …/invitations/:id/accept`                                                            | A session, no role                    | Accept with the token                               |
+| `GET …/access-control`, `GET …/access-control/options`, `POST …/access-control/explain`    | Viewer                                | The Access page and the reason of a decision        |
+| `POST …/access-control/grants`, `…/capabilities/:id`                                       | Admin                                 | One grant or one mode, for the mailbox setup        |
+| `GET …/access-control/ai-budget`                                                           | Viewer                                | Read the AI budget                                  |
+| `GET …/access-control/permission-requests`, `GET …/access-control/permission-requests/:id` | Viewer                                | Permission requests and held outputs                |
+| `POST …/access-control/permission-requests/:id/decision`                                   | Admin                                 | Allow or deny a permission request                  |
+| `GET …/decisions`                                                                          | Viewer                                | The one read of the decisions                       |
+| `POST …/operation-decisions/:id/allow`, `/refuse`                                          | Operator, and who decides (FND-12)    | Answer an operation that waits                      |
+| `POST …/commerce/actions/:nonce/approval`, `/rejection`, `/execute`                        | Admin                                 | Decide and run a commerce action                    |
+| `GET`, `POST /v1/admin/person-roles`                                                       | The bearer `ORGANISATION_ADMIN_TOKEN` | Give or remove the `approve` role of a person       |
 
 The main files, under `workers/platform/src/`:
 
@@ -471,7 +471,7 @@ prompts), `features/integrations/workspace.tsx` (members and invitations),
 | Limit                                                                      | Value                                                                               | Constant                                                                                  |
 | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Session: from its last extension, from its sign-in, renewal step           | 7 days, 30 days, 1 hour                                                             | `CONTROL_SESSION_TTL_MS`, `CONTROL_SESSION_MAX_AGE_MS`, `CONTROL_SESSION_RENEWAL_STEP_MS` |
-| Session of a kitchen screen: from its last extension; its pairing          | 30 days; 10 minutes                                                                 | `SHARED_SCREEN_SESSION_TTL_MS`, `PAIRING_MS`                                               |
+| Session of a kitchen screen: from its last extension; its pairing          | 30 days; 10 minutes                                                                 | `SHARED_SCREEN_SESSION_TTL_MS`, `PAIRING_MS`                                              |
 | OIDC state; clock difference of an ID token                                | 10 minutes; 60 s                                                                    | `OIDC_STATE_TTL_MS`, `CLOCK_SKEW_SECONDS`                                                 |
 | Row kept after its end: session, OIDC state                                | 30 days, 1 day                                                                      | `ENDED_SESSION_RETENTION_MS`, `ENDED_OIDC_STATE_RETENTION_MS`                             |
 | Step-up sign-in and its challenge; Slack approval                          | 10 minutes; 60 s                                                                    | `APPROVAL_STEP_UP_MAX_AGE_MS`, `SLACK_APPROVAL_WINDOW_MS`                                 |

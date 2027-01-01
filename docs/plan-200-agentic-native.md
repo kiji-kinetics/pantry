@@ -1181,6 +1181,24 @@ the Integrations page starts it alone when the data is late.
 ships abroad an export coordinator agent, its lists and its four permissions, with one
 sign-in. No step takes them away yet.
 
+**The chats, the projects and the personal settings: 20 operations.**
+
+| Operation                                                                              | Level |
+| -------------------------------------------------------------------------------------- | ----: |
+| `chat.rename`, `.set_archived`, `.set_pinned`, `.move`; `chat_goal.pause`; `case.move` |     1 |
+| `preferences.set`                                                                      |     1 |
+| `chat.fork`, `.delete`, `.share`; `chat_goal.set`, `.resume`, `.clear`, `.complete`    |     2 |
+| `project.create`, `.edit`, `.delete`, `.set_default`, `.share`; `project_member.set`   |     2 |
+
+- The person who asked decides each of them. The members of a project are level 2 and not 3,
+  because the owner of the project answers for its readers. The card names the person and the
+  role.
+- A private chat or project has the read role `asker`: no other member sees its title, in a card
+  or in the activity.
+- The start of a side Case stays as it is: the agent proposes it, and the press of the person is
+  the decision. Voice on the Mac needs a code and the Mac of the person. The order of the
+  sidebar is a view of one person. No step stops a share, because the product has none yet.
+
 **What stays in the action ledger.** The refund, the cancel of an order, the release of a
 capture, the refund at a provider, the tracking number, the listing, the price and the price
 allowance do not move to an operation. The agent proposes them today, and a person approves
