@@ -25,7 +25,6 @@ import {
 } from "./commerce/catalog";
 import {
   handleCommerceBoardPresence,
-  handleCommerceExportPreset,
   handleCommerceGraph,
   handleCommerceGraphActivity,
   handleCommerceGraphChanges,
@@ -49,7 +48,6 @@ export type CommerceControlRoute =
   | Readonly<{ kind: "commerceSystemSync"; organisationIdRaw: string }>
   | Readonly<{ kind: "commerceCueRefresh"; organisationIdRaw: string }>
   | Readonly<{ kind: "commercePublishedResources"; organisationIdRaw: string }>
-  | Readonly<{ kind: "commerceExportPreset"; organisationIdRaw: string }>
   | Readonly<{ kind: "commerceGraph"; organisationIdRaw: string }>
   | Readonly<{ kind: "commerceGraphChanges"; organisationIdRaw: string }>
   | Readonly<{ kind: "commerceGraphActivity"; organisationIdRaw: string }>
@@ -185,9 +183,6 @@ export function matchCommerceControlRoute(
   const presence = organisationPath(pathname, "commerce/board-presence");
   if (presence !== null)
     return { kind: "commerceBoardPresence", organisationIdRaw: presence };
-  const exportPreset = organisationPath(pathname, "commerce/export-preset");
-  if (exportPreset !== null)
-    return { kind: "commerceExportPreset", organisationIdRaw: exportPreset };
   const graphChanges = organisationPath(pathname, "commerce/graph/changes");
   if (graphChanges !== null)
     return { kind: "commerceGraphChanges", organisationIdRaw: graphChanges };
@@ -341,8 +336,6 @@ export function handleCommerceControlRoute(
         env,
         route.organisationIdRaw,
       );
-    case "commerceExportPreset":
-      return handleCommerceExportPreset(request, env, route.organisationIdRaw);
     case "commerceGraph":
       return handleCommerceGraph(request, env, route.organisationIdRaw);
     case "commerceGraphChanges":

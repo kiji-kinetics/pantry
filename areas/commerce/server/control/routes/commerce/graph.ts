@@ -69,11 +69,6 @@ import {
   type User,
 } from "@kiji-kinetics/tenancy/data/control-plane";
 import { type UnversionedControlMutationBoundary } from "@kiji-kinetics/tenancy/data/control-mutation";
-import {
-  parseCommerceExportPresetPublishRequest,
-  publishCommerceExportPreset,
-  type CommerceExportPresetError,
-} from "../../../data/export-preset";
 import { prepareTurnAuthority } from "@kiji-kinetics/agent/context/turn-context";
 import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import {
@@ -86,7 +81,6 @@ import {
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
 import {
-  compilePublishAndActivateOrganisationPolicy,
   loadOrganisationPolicyOrDefaultDeny,
   readCurrentOrganisationPolicySnapshot,
 } from "@kiji-kinetics/authority/policy-snapshot";
@@ -103,7 +97,6 @@ import { buildControlAuthority } from "@kiji-kinetics/authority/request-authorit
 import { resolveOrganisationModelRoute } from "@kiji-kinetics/agent/models/route";
 import {
   admitUserMutation,
-  controlMutationIdentity,
   resolveMutationUser,
 } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import { resolveMerchantBinding } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
@@ -128,126 +121,6 @@ import {
   capabilitySwitchedOffRefusal,
   commerceActionLedgerError,
 } from "./support";
-
-export async function handleCommerceExportPreset(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  const started = await authorizeOrganisationJsonPost(
-    request,
-    env,
-    organisationIdRaw,
-    "admin",
-    true,
-    "commerce_export_preset_invalid",
-  );
-  if (!started.ok) return started.response;
-  const { authorized, body } = started;
-  const parsed = parseCommerceExportPresetPublishRequest(body);
-  if (!parsed.ok) return controlError(parsed.error.code, 422);
-  const admitted = await admitUserMutation({
-    request,
-    env,
-    authorized,
-    body,
-    boundary: "configuration_versioned",
-    user: "after_replay",
-    route: `/v1/control/organisations/${authorized.organisationId}/commerce/export-preset`,
-    operation: "commerce_export_preset.publish",
-  });
-  if (admitted instanceof Response) return admitted;
-  const { boundary, scope, user: identity } = admitted;
-  const binding = await resolveMerchantBinding(authorized);
-  if (binding instanceof Response) return binding;
-  if (
-    env.COMMERCE_BASE_URL === undefined ||
-    env.COMMERCE_SERVICE_TOKEN === undefined
-  ) {
-    return controlError("commerce_unavailable", 503);
-  }
-  let client: CommerceEntityPlaneClient;
-  try {
-    client = new CommerceEntityPlaneClient({
-      baseUrl: env.COMMERCE_BASE_URL,
-      ...pantryCommerceAccess(
-        env.COMMERCE_SERVICE_TOKEN,
-        String(authorized.organisationId),
-        env.COMMERCE.fetch.bind(env.COMMERCE),
-        String(authorized.membership.personId),
-      ),
-    });
-  } catch {
-    return controlError("commerce_unavailable", 503);
-  }
-  const now = Date.now();
-  const mutationIdentity = await controlMutationIdentity(
-    request,
-    identity,
-    now,
-  );
-  const execution = await OrganisationExecutionScope.resolve(
-    env,
-    authorized.organisationId,
-  );
-  if (!execution.ok) return controlError(execution.error.code, 409);
-  const published = await publishCommerceExportPreset({
-    scope: execution.value,
-    environment: binding.environment,
-    merchantId: binding.merchantId,
-    request: parsed.value,
-    expectedConfigurationVersion: boundary.expectedConfigurationVersion,
-    controlMutation: {
-      scope,
-      boundary,
-      identity: mutationIdentity,
-    },
-    client,
-  });
-  if (!published.ok) return commerceExportPresetErrorResponse(published.error);
-  let organisation: OrganisationActorStub;
-  try {
-    organisation = await requireActiveOrganisationActor({
-      env,
-      organisationId: authorized.organisationId,
-      now,
-    });
-  } catch {
-    return controlError("policy_activation_failed", 503);
-  }
-  const policy = await compilePublishAndActivateOrganisationPolicy({
-    bindings: { db: authorized.executionScope.database, kv: env.POLICY_KV },
-    organisationId: authorized.organisationId,
-    organisation,
-    now,
-  });
-  if (!policy.ok) return controlError(policy.error.code, 503);
-  const responseBody = { ok: true, publication: published.value };
-  return controlJson(responseBody);
-}
-
-function commerceExportPresetErrorResponse(
-  error: CommerceExportPresetError,
-): Response {
-  switch (error.code) {
-    case "commerce_export_preset_invalid":
-      return controlError(error.code, 422);
-    case "commerce_export_preset_organisation_not_found":
-      return controlError(error.code, 404);
-    case "organisation_placement_conflict":
-    case "commerce_export_preset_configuration_conflict":
-    case "commerce_export_preset_owner_conflict":
-    case "commerce_export_preset_drift":
-      return controlError(error.code, 409);
-    case "commerce_export_preset_commerce_mismatch":
-      return controlError(error.code, 502);
-    case "commerce_export_preset_commerce_unavailable":
-    case "commerce_export_preset_persistence_failed":
-      return controlError(error.code, 503);
-    default:
-      return assertNever(error);
-  }
-}
 
 export async function handleCommerceGraph(
   request: Request,

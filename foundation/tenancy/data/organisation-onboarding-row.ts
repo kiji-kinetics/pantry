@@ -253,22 +253,6 @@ export function preparePublicationRevision(
     );
 }
 
-export function prepareGuardedConfigurationVersionFence(
-  db: Database,
-  input: Readonly<{
-    organisationId: string;
-    version: number;
-    guard: Readonly<{ condition: string; bindings: readonly unknown[] }>;
-  }>,
-): D1PreparedStatement {
-  return db
-    .prepare(
-      `UPDATE organisation_onboarding SET updated_at = updated_at
-        WHERE organisation_id = ? AND configuration_version = ? AND ${input.guard.condition}`,
-    )
-    .bind(input.organisationId, input.version, ...input.guard.bindings);
-}
-
 export function prepareUnfencedConfigurationBump(
   db: Database,
   organisationId: string,

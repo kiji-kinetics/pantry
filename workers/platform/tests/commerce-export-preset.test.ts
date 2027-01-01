@@ -14,10 +14,7 @@ import {
   parseEntityPlaneExportPresetPublishResponse,
 } from "@kiji-kinetics/commerce-client";
 
-import {
-  parseCommerceExportPresetPublishRequest,
-  publishCommerceExportPreset,
-} from "@kiji-kinetics/area-commerce/server/data/export-preset";
+import { publishCommerceExportPreset } from "@kiji-kinetics/area-commerce/server/data/export-preset";
 import { SqliteD1Database } from "./sqlite-d1";
 import { startCommerceWorker } from "./commerce-fixture-worker";
 import { requireUserId, requireOrganisationId } from "./test-ids";
@@ -241,30 +238,12 @@ describe("Platform export preset publication", () => {
     expect(retried.ok).toBe(true);
     database.sqlite.close();
   });
-
-  it("rejects request fields outside the closed preset envelope", () => {
-    expect(
-      parseCommerceExportPresetPublishRequest({
-        presetId: "export_coordination",
-        version: 1,
-        extra: true,
-      }),
-    ).toEqual({
-      ok: false,
-      error: { code: "commerce_export_preset_invalid", field: "request" },
-    });
-  });
 });
 
 async function publish(
   db: SingleDatabase,
   client: Pick<CommerceEntityPlaneClient, "publishExportPreset">,
 ) {
-  const request = parseCommerceExportPresetPublishRequest({
-    presetId: "export_coordination",
-    version: 1,
-  });
-  if (!request.ok) throw new Error("preset request fixture is invalid");
   return publishCommerceExportPreset({
     scope: await requireOrganisationExecutionScope(
       {
@@ -277,15 +256,12 @@ async function publish(
 
     environment: "development",
     merchantId: MERCHANT,
-    request: request.value,
-    expectedConfigurationVersion: 3,
-    controlMutation: {
+    mutation: {
       scope: {
         userId: CONTROL_IDENTITY,
         organisationScope: ORGANISATION,
-        route:
-          "/v1/control/organisations/organisation_export_preset/commerce/export-preset",
-        operation: "commerce_export_preset.publish",
+        route: "operation:export_tools.add",
+        operation: "export_tools.add",
       },
       boundary: {
         kind: "configuration_versioned",

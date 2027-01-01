@@ -204,12 +204,7 @@ async function grantWritersJourney({ task }: TestContext): Promise<void> {
         merchantId,
       );
       expect(await invokeWriter(repeated)).toMatchObject({ ok: true });
-      expect(await receiptOf(repeated)).toMatchObject({ kind: "replay" });
-      const after = await grantRows(ORGANISATION_ID);
-      const { receipts: previousReceipts, ...previousRows } = accepted;
-      const { receipts: currentReceipts, ...currentRows } = after;
-      expect(currentRows).toEqual(previousRows);
-      expect(currentReceipts).toHaveLength(previousReceipts.length + 1);
+      expect(await grantRows(ORGANISATION_ID)).toEqual(accepted);
     }
     evidence.push({
       operation,
@@ -379,9 +374,7 @@ async function invokeWriter(request: GrantWriterRequest) {
         scope: request.scope,
         environment: "development",
         merchantId: request.merchantId,
-        request: { presetId: "export_coordination", version: 1 },
-        expectedConfigurationVersion: request.configurationVersion,
-        controlMutation: {
+        mutation: {
           scope: mutationScope(request),
           boundary: versionedBoundary(request),
           identity: request.identity,
@@ -452,15 +445,14 @@ const MUTATION_OPERATIONS: Readonly<Record<Operation, string>> = {
   capability: "access.change",
   defaults: "access_defaults.apply",
   setup: "setup.save",
-  export: "commerce_export_preset.publish",
+  export: "export_tools.add",
   whatsapp: "whatsapp.assign",
 };
 function mutationScope({ operation, userId }: GrantWriterRequest) {
-  const route = operation === "setup" ? "setup" : "commerce/export-preset";
   return {
     userId,
     organisationScope: ORGANISATION_ID,
-    route: `/v1/control/organisations/${ORGANISATION_ID}/${route}`,
+    route: `operation:${MUTATION_OPERATIONS[operation]}`,
     operation: MUTATION_OPERATIONS[operation],
   };
 }

@@ -11,10 +11,10 @@ import {
 } from "@kiji-kinetics/agent/data/agent-operations";
 import type { PublishedResourceBoundaryError } from "@kiji-kinetics/agent/data/agent-operations/scope-commerce";
 import {
-  CAPABILITY_CATALOGUE,
   CAPABILITY_KEYS,
+  findCapability,
 } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
+import { capabilityWords } from "@kiji-kinetics/authority/authorization/capability-words";
 import {
   runAgentOperation,
   type AgentOperationEnd,
@@ -541,15 +541,6 @@ export function watchedRecords(
         .map(({ scopeId }) => scopeId);
 }
 
-const PERMISSION_LABELS: ReadonlyMap<string, string> = new Map(
-  CAPABILITY_CATALOGUE.map(({ capabilityId, label }) => [capabilityId, label]),
-);
-
-export function permissionWords(permission: string): Words {
-  const label = PERMISSION_LABELS.get(permission) ?? permission;
-  return { en: label, ja: CAPABILITY_TEXTS.in("ja", label) };
-}
-
 export type PermissionChange = Readonly<{
   added: readonly string[];
   facts: readonly OperationFact[];
@@ -561,7 +552,7 @@ export function permissionChange(
 ): PermissionChange | Refused {
   const added = after.filter((permission) => !before.includes(permission));
   const unknown = added.filter(
-    (permission) => !PERMISSION_LABELS.has(permission),
+    (permission) => findCapability(permission) === undefined,
   );
   if (unknown.length > 0)
     return refused("permission_unknown", { permissions: unknown });
@@ -571,13 +562,13 @@ export function permissionChange(
       ...added.map((permission) => ({
         label: LABELS.newPermission,
         before: null,
-        after: permissionWords(permission),
+        after: capabilityWords(permission),
       })),
       ...before
         .filter((permission) => !after.includes(permission))
         .map((permission) => ({
           label: LABELS.removedPermission,
-          before: permissionWords(permission),
+          before: capabilityWords(permission),
           after: null,
         })),
     ],

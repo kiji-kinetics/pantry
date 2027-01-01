@@ -7,7 +7,7 @@ one passes the same gate. A **read** (level 0) gives an answer and changes nothi
 **change** (levels 1 to 4) checks the input, the role, the information flow and the
 decision of a person. It then runs and records one line of the activity. The route, the
 agent tool, the decision card, the activity line and the spoken sentence come from the one
-definition. 210 changes are operations. Each other change of Pantry still has its own
+definition. 211 changes are operations. Each other change of Pantry still has its own
 route and its own tool.
 
 ## What it does
@@ -212,7 +212,7 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 - **The names.** The ids do not hold the word "catalogue": the search would then give
   these reads for a question about the products of the shop.
 
-### The 210 changes
+### The 211 changes
 
 | Id                                      | Capability                                | Lowest role                |       Level | Undo                                  | Repeat  | The caller before                                  |
 | --------------------------------------- | ----------------------------------------- | -------------------------- | ----------: | ------------------------------------- | ------- | -------------------------------------------------- |
@@ -420,6 +420,7 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `agent.version_use`                     | `organisation.agent.manage`               | Admin                      |           3 | Itself, with the version before       | `value` | Agents: Versions (COM-05)                          |
 | `agent.budget_set`                      | `organisation.agent.manage`               | Admin                      |           3 | Itself, when a limit was set before   | `value` | Agents: Limits (COM-05)                            |
 | `agent.run_now`                         | `organisation.agent.manage`               | Admin                      |           2 | Final                                 | `key`   | Agents: Run now (COM-05)                           |
+| `export_tools.add`                      | `organisation.agent.manage`               | Admin                      |           4 | Final                                 | `value` | Integrations: Add export tools (COM-01)            |
 | `agent_schedule.set`                    | `organisation.agent.manage`               | Admin                      |           2 | Itself, with the state before         | `value` | Agents: Triggers (COM-05)                          |
 | `agent_cue.set`                         | `organisation.agent.manage`               | Admin                      |           2 | Itself, with the state before         | `value` | Agents: Triggers (COM-05)                          |
 | `agent_proposal.accept`                 | `organisation.agent.manage`               | Admin                      |           3 | Final                                 | `value` | Agents: Suggested changes (COM-05)                 |

@@ -413,21 +413,6 @@ export async function fetchCommerceSystem(
   );
 }
 
-export async function publishExportCoordination(
-  organisationId: string,
-  configurationVersion: number,
-): Promise<void> {
-  const raw = await controlMutation(
-    `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/export-preset`,
-    "POST",
-    { presetId: "export_coordination", version: 1 },
-    configurationVersion,
-  );
-  if (!isRecord(raw) || raw.ok !== true || !isRecord(raw.publication)) {
-    throw new Error(readApiError(raw, portalLanguage()));
-  }
-}
-
 export async function queueCommerceSystemSync(organisationId: string): Promise<void> {
   const raw = await controlMutation(
     `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce-system/sync`,

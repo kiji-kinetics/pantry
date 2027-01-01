@@ -1381,10 +1381,18 @@ export function compileCapabilityCatalogue(
 export function capabilityDefinitionById(
   capabilityId: ActiveCapabilityId,
 ): CapabilityDefinition {
-  for (const definition of CAPABILITY_CATALOGUE) {
-    if (definition.capabilityId === capabilityId) return definition;
-  }
-  throw new Error(`Capability definition is missing: ${capabilityId}`);
+  const definition = findCapability(capabilityId);
+  if (definition === undefined)
+    throw new Error(`Capability definition is missing: ${capabilityId}`);
+  return definition;
+}
+
+export function findCapability(
+  capabilityId: string,
+): CapabilityDefinition | undefined {
+  return CAPABILITY_CATALOGUE.find(
+    (definition) => definition.capabilityId === capabilityId,
+  );
 }
 
 function buildCapabilityDefinitions(): CapabilityDefinition[] {

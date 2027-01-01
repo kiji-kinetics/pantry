@@ -13,10 +13,8 @@ import {
 import { readAccessControlView } from "@kiji-kinetics/authority/access-control/read-model";
 import type { AccessControlView } from "@kiji-kinetics/authority/access-control/view";
 import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
-import {
-  CAPABILITY_CATALOGUE,
-  CAPABILITY_KEYS,
-} from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { capabilityWords } from "@kiji-kinetics/authority/authorization/capability-words";
 import { readCurrentOrganisationPolicySnapshot } from "@kiji-kinetics/authority/policy-snapshot";
 import { publishOrganisationPolicy } from "@kiji-kinetics/authority/publish-policy";
 import { operationMutation } from "@kiji-kinetics/control/worker/admission/operation-mutation";
@@ -26,7 +24,6 @@ import {
   accessChangeSchema,
 } from "@kiji-kinetics/control-api/portal/access-changes";
 import { ACCESS_TEXTS } from "@kiji-kinetics/control-api/texts/access";
-import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   defineOperation,
@@ -171,13 +168,6 @@ const ACCESS_STEP = {
   repeat: "value",
 } as const;
 
-function capabilityName(capabilityId: string): Words {
-  const en =
-    CAPABILITY_CATALOGUE.find((each) => each.capabilityId === capabilityId)
-      ?.label ?? capabilityId;
-  return { en, ja: CAPABILITY_TEXTS.in("ja", en) };
-}
-
 function holderEffect(holder: Words, mode: CapabilityMode): Words {
   switch (mode) {
     case "enabled":
@@ -315,13 +305,13 @@ async function factsOf(
         ? { en: label, ja: ACCESS_TEXTS.in("ja", label) }
         : ONE_HOLDER;
     return [
-      { label: capabilityName(grant.target.capabilityId), ...words(holder) },
+      { label: capabilityWords(grant.target.capabilityId), ...words(holder) },
       ...placeFacts(shown, grant),
     ];
   };
   return [
     ...plan.modes.map(({ capabilityId, policy, mode }) => ({
-      label: capabilityName(capabilityId),
+      label: capabilityWords(capabilityId),
       before: policy.mode === mode ? null : MODE_NAMES[policy.mode],
       after: MODE_EFFECTS[mode],
     })),
@@ -347,7 +337,7 @@ function countWords({ modes, grants, revoked }: AccessChangeResult): Words {
   const count = modes.length + grants.length + revoked.length;
   const [mode] = modes;
   if (count === 1 && mode !== undefined) {
-    const name = capabilityName(mode.capabilityId);
+    const name = capabilityWords(mode.capabilityId);
     return {
       en: `${name.en}: ${MODE_NAMES[mode.mode].en}.`,
       ja: `${name.ja}：${MODE_NAMES[mode.mode].ja}。`,
@@ -478,12 +468,12 @@ function defaultsFacts({
 }: AccessDefaultsPlan): readonly OperationFact[] {
   const facts = [
     ...modes.map(({ capabilityId, mode }) => ({
-      label: capabilityName(capabilityId),
+      label: capabilityWords(capabilityId),
       before: null,
       after: MODE_EFFECTS[mode],
     })),
     ...grants.map(({ role, capabilityId }) => ({
-      label: capabilityName(capabilityId),
+      label: capabilityWords(capabilityId),
       before: null,
       after: holderEffect(ROLE_HOLDERS[role], "enabled"),
     })),

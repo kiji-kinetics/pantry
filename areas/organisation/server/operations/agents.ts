@@ -3,6 +3,7 @@ import {
   type AgentOperationsSnapshot,
 } from "@kiji-kinetics/agent/data/agent-operations";
 import { readAgentDefinitionRevisions } from "@kiji-kinetics/agent/data/agent-operations/revisions";
+import { capabilityWords } from "@kiji-kinetics/authority/authorization/capability-words";
 import type { AgentSkillRef } from "@kiji-kinetics/control-api";
 import { longTextFacts } from "@kiji-kinetics/operations/draft-change";
 import {
@@ -28,7 +29,6 @@ import {
   PAGE_VERSION,
   permissionChange,
   PERMISSIONS,
-  permissionWords,
   PLACE,
   sameName,
   SKILL_NAME,
@@ -431,7 +431,7 @@ function planStart(
     ...kept.map((permission) => ({
       label: AGENT_LABELS.permission,
       before: null,
-      after: permissionWords(permission),
+      after: capabilityWords(permission),
     })),
     ...(granted.length === 0
       ? [

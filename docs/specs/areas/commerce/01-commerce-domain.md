@@ -30,6 +30,10 @@ receipts. Two storefront configurations prove the model through the public API.
   profile `cafe_patisserie`. It then binds the merchant, selects Kiji Checkout and queues
   a read. A second press changes nothing. A set-up that stopped in the middle continues
   with the next press.
+- **Add export tools** is the operation `export_tools.add` (FND-12, level 4), for a shop
+  that ships abroad. It makes an export coordinator agent with its area and its lists, and
+  it turns on the four permissions that this agent needs. The card names each of them. A
+  second press changes nothing, and no step takes the tools away.
 - The card shows a sync state. It comes from the engine: the cursor of Pantry's feed
   consumer `pantry` and the first event after it (`readCommerceSystemSyncStatus`).
   `syncing` ("Syncing") means that Pantry has read no event of the shop yet and an event

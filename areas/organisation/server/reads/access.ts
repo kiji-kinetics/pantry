@@ -3,7 +3,10 @@ import { explainAccessDecision } from "@kiji-kinetics/authority/access-control/d
 import { readAccessControlView } from "@kiji-kinetics/authority/access-control/read-model";
 import { opaqueSubjectReference } from "@kiji-kinetics/authority/access-control/references";
 import type { AccessControlView } from "@kiji-kinetics/authority/access-control/view";
-import { CAPABILITY_CATALOGUE } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import {
+  CAPABILITY_CATALOGUE,
+  findCapability,
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type { CapabilityDefinition } from "@kiji-kinetics/contracts";
 import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -196,9 +199,7 @@ export const accessReasonRead = defineRead({
     { env, scope, member, now }: ReadContext<Env>,
     { capabilityId, personId },
   ) => {
-    const definition = CAPABILITY_CATALOGUE.find(
-      (candidate) => candidate.capabilityId === capabilityId,
-    );
+    const definition = findCapability(capabilityId);
     const person = await findMember(scope, personId ?? member.personId);
     if (definition === undefined || person === undefined)
       return { kind: "missing" };

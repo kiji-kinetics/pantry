@@ -85,64 +85,6 @@ describe("Café settings page ownership", () => {
     expect(assign).toHaveBeenCalledWith("https://connect.example/authorize");
   });
 
-  it("publishes export coordination through the versioned control boundary", async () => {
-    const storage = new Map<string, string>();
-    const requests: Array<{
-      readonly input: string;
-      readonly init: RequestInit | undefined;
-    }> = [];
-    const fetchMock = vi.fn(
-      async (
-        input: RequestInfo | URL,
-        init?: RequestInit,
-      ): Promise<Response> => {
-        requests.push({ input: String(input), init });
-        return new Response(
-          JSON.stringify({
-            ok: true,
-            publication: { kind: "export_preset_published" },
-          }),
-          {
-            status: 200,
-            headers: { "content-type": "application/json" },
-          },
-        );
-      },
-    );
-    vi.stubGlobal("document", { cookie: "pantry_csrf=csrf" });
-    vi.stubGlobal("sessionStorage", {
-      getItem: (key: string) => storage.get(key) ?? null,
-      setItem: (key: string, value: string) => {
-        storage.set(key, value);
-      },
-      removeItem: (key: string) => {
-        storage.delete(key);
-      },
-    });
-    vi.stubGlobal("crypto", { randomUUID: () => "mutation-id" });
-    vi.stubGlobal("fetch", fetchMock);
-
-    await executeIntegrationsRoute("organisation_cafe", "cafe", "central", 7, {
-      kind: "publish_export_coordination",
-    });
-
-    expect(requests).toHaveLength(1);
-    const request = requests[0];
-    expect(request).toBeDefined();
-    if (request === undefined)
-      throw new Error("export coordination request was not sent");
-    expect(request.input).toBe(
-      "/v1/control/organisations/organisation_cafe/commerce/export-preset",
-    );
-    expect(request.init?.method).toBe("POST");
-    expect(request.init?.body).toBe(
-      JSON.stringify({ presetId: "export_coordination", version: 1 }),
-    );
-    expect(
-      new Headers(request.init?.headers).get("x-pantry-configuration-version"),
-    ).toBe("7");
-  });
-
   it("sends organisation OpenAI keys without storing them", async () => {
     const storage = new Map<string, string>();
     const storedMutationValues: string[] = [];

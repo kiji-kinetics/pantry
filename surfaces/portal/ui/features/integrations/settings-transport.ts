@@ -43,7 +43,6 @@ import {
   fetchSlackDestinations,
   fetchSlackRouting,
   fetchSupportDiagnostics,
-  publishExportCoordination,
   queueCommerceSystemSync,
 } from "../../portal-reads";
 import {
@@ -279,7 +278,12 @@ export async function executeIntegrationsRoute(
       );
       return { kind: "completed" };
     case "publish_export_coordination":
-      await publishExportCoordination(organisationId, configurationVersion);
+      await requestOperation(
+        organisationId,
+        "export_tools.add",
+        {},
+        crypto.randomUUID(),
+      );
       return { kind: "completed" };
     case "connect_slack":
       return connect("slack", {});

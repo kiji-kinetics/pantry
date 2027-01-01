@@ -5,7 +5,7 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import type { ControlMutation } from "@kiji-kinetics/tenancy/data/control-mutation";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { AccessGrant } from "../authorization/access-grants/types";
-import { CAPABILITY_CATALOGUE } from "../authorization/capability-catalogue";
+import { findCapability } from "../authorization/capability-catalogue";
 import { parseActiveCapabilityId } from "../data/capability-policy";
 import { publishOrganisationPolicy } from "../publish-policy";
 import {
@@ -105,9 +105,7 @@ async function resolveChange(
 ): Promise<Result<AccessChange, AccessRequestError>> {
   if (request.kind === "revoke") return { ok: true, value: request };
   const capabilityId = parseActiveCapabilityId(request.capabilityId);
-  const definition = CAPABILITY_CATALOGUE.find(
-    (each) => each.capabilityId === capabilityId,
-  );
+  const definition = findCapability(request.capabilityId);
   if (capabilityId === null || definition === undefined)
     return { ok: false, error: "permission_not_found" };
   if (request.kind === "mode")

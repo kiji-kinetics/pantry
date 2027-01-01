@@ -1,5 +1,5 @@
 {
-  "total": {"copies":440,"lines":6983},
+  "total": {"copies":439,"lines":6959},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -28,7 +28,7 @@
     "areas/commerce/server/cafe-menu-action.ts = areas/commerce/server/menu-price-action.ts": {"copies":1,"lines":15},
     "areas/commerce/server/control/commerce-graph.ts = areas/commerce/server/control/routes/commerce/graph.ts": {"copies":1,"lines":15},
     "areas/commerce/server/control/routes/commerce/catalog.ts = areas/commerce/server/control/routes/commerce/catalog.ts": {"copies":1,"lines":18},
-    "areas/commerce/server/control/routes/commerce/graph.ts = areas/commerce/server/control/routes/commerce/graph.ts": {"copies":5,"lines":110},
+    "areas/commerce/server/control/routes/commerce/graph.ts = areas/commerce/server/control/routes/commerce/graph.ts": {"copies":4,"lines":86},
     "areas/commerce/server/control/routes/failed-payments.ts = areas/commerce/server/control/routes/payments.ts": {"copies":1,"lines":14},
     "areas/commerce/server/control/routes/product-photos.ts = areas/commerce/server/control/routes/product-photos.ts": {"copies":2,"lines":32},
     "areas/commerce/server/data/commerce-capability-activation.ts = areas/commerce/server/data/commerce-capability-activation.ts": {"copies":2,"lines":33},

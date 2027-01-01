@@ -1177,6 +1177,10 @@ the Integrations page starts it alone when the data is late.
 - New read: `agent_skill.read`. The draft tool of the configuration proposes only a price
   allowance now.
 
+**The export tools: one operation.** `export_tools.add` (level 4, admin) gives a shop that
+ships abroad an export coordinator agent, its lists and its four permissions, with one
+sign-in. No step takes them away yet.
+
 **What stays in the action ledger.** The refund, the cancel of an order, the release of a
 capture, the refund at a provider, the tracking number, the listing, the price and the price
 allowance do not move to an operation. The agent proposes them today, and a person approves

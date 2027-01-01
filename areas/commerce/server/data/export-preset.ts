@@ -25,11 +25,8 @@ import {
 import type { CommerceReadGrantScope } from "@kiji-kinetics/authority/authorization/access-grants/types";
 import {
   prepareControlMutationReceiptAfterWrite,
-  readControlMutationReplay,
   prepareOnboardingAuditEventAfterWrite,
-  type ControlMutationBoundary,
-  type ControlMutationIdentity,
-  type ControlMutationReceiptScope,
+  type ControlMutation,
 } from "@kiji-kinetics/tenancy/data/control-mutation";
 import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -40,20 +37,15 @@ import {
   capabilityPolicyAdmission,
   type CapabilityPolicyAdmission,
 } from "@kiji-kinetics/authority/data/capability-policy";
-import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   prepareExportCoordinationArea,
   prepareExportCoordinatorInstallation,
   prepareExportResponsibilityScope,
 } from "@kiji-kinetics/agent/data/agent-operations/export-coordinator-rows";
 import { prepareGuardedFirstGrant } from "@kiji-kinetics/authority/data/access-grants";
-import {
-  prepareGuardedConfigurationVersionFence,
-  preparePublicationRevision,
-} from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
+import { preparePublicationRevision } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 import {
   assertNever,
-  isRecord,
   nonNegativeIntegerOrNull,
   positiveIntegerOrNull,
   sha256Hex,
@@ -65,20 +57,21 @@ const EXPORT_AGENT_ID = "agent_export_coordination_v1";
 const EXPORT_INSTALLATION_ID = "installation_export_coordination_v1";
 const EXPORT_CUE_BINDING_ID = "cue_export_coordination_v1";
 const EXPORT_CAPABILITY_ID = CAPABILITY_KEYS.commerceEntityPlaneContext;
-const EXPORT_READ_CAPABILITY_ID = CAPABILITY_KEYS.commerceEntityRead;
-const EXPORT_OPERATOR_PATCH_CAPABILITY_ID =
-  CAPABILITY_KEYS.commerceListEntryPatch;
-const EXPORT_VIEW_PUBLISH_CAPABILITY_ID =
-  CAPABILITY_KEYS.commerceSavedViewPublish;
+
+export const EXPORT_TOOL_MODES = [
+  { capabilityId: EXPORT_CAPABILITY_ID, mode: "enabled" },
+  { capabilityId: CAPABILITY_KEYS.commerceEntityRead, mode: "enabled" },
+  {
+    capabilityId: CAPABILITY_KEYS.commerceListEntryPatch,
+    mode: "approval_required",
+  },
+  { capabilityId: CAPABILITY_KEYS.commerceSavedViewPublish, mode: "enabled" },
+] as const;
+
 const EXPORT_CUE_SOURCE = "commerce";
 const EXPORT_CUE_EVENT_TYPE = "entity_plane_changed";
 const EXPORT_SKILL_BODY =
   "Coordinate export documents, shipment handoffs, and trade-partner follow-up using the published commerce entity plane.";
-
-type CommerceExportPresetPublishRequest = Readonly<{
-  readonly presetId: typeof EXPORT_COORDINATION_PRESET_ID;
-  readonly version: typeof EXPORT_COORDINATION_PRESET_VERSION;
-}>;
 
 type CommerceExportPresetPublication = Readonly<{
   readonly kind: "export_preset_published";
@@ -123,16 +116,7 @@ type CommerceExportPresetPublishInput = Readonly<{
   readonly scope: OrganisationExecutionScope;
   readonly environment: OrganisationEnvironment;
   readonly merchantId: string;
-  readonly request: CommerceExportPresetPublishRequest;
-  readonly expectedConfigurationVersion: number;
-  readonly controlMutation: Readonly<{
-    readonly scope: ControlMutationReceiptScope;
-    readonly boundary: Variant<
-      ControlMutationBoundary,
-      "configuration_versioned"
-    >;
-    readonly identity: ControlMutationIdentity;
-  }>;
+  readonly mutation: ControlMutation<"configuration_versioned">;
   readonly client: Pick<CommerceEntityPlaneClient, "publishExportPreset">;
 }>;
 
@@ -174,27 +158,6 @@ type ExportScope =
       }>;
     }>;
 
-export function parseCommerceExportPresetPublishRequest(
-  raw: unknown,
-): Result<CommerceExportPresetPublishRequest, CommerceExportPresetError> {
-  if (!isRecord(raw) || Object.keys(raw).length !== 2) {
-    return invalid("request");
-  }
-  if (raw.presetId !== EXPORT_COORDINATION_PRESET_ID) {
-    return invalid("presetId");
-  }
-  if (raw.version !== EXPORT_COORDINATION_PRESET_VERSION) {
-    return invalid("version");
-  }
-  return {
-    ok: true,
-    value: {
-      presetId: EXPORT_COORDINATION_PRESET_ID,
-      version: EXPORT_COORDINATION_PRESET_VERSION,
-    },
-  };
-}
-
 export async function publishCommerceExportPreset(
   input: CommerceExportPresetPublishInput,
 ): Promise<Result<CommerceExportPresetPublication, CommerceExportPresetError>> {
@@ -209,19 +172,6 @@ export async function publishCommerceExportPreset(
       error: { code: "commerce_export_preset_invalid", field: "environment" },
     };
   }
-  if (
-    !Number.isSafeInteger(input.expectedConfigurationVersion) ||
-    input.expectedConfigurationVersion < 1
-  ) {
-    return {
-      ok: false,
-      error: {
-        code: "commerce_export_preset_invalid",
-        field: "configurationVersion",
-      },
-    };
-  }
-
   const authoritative = await readAuthoritativePreset(input);
   if (!authoritative.ok) return authoritative;
 
@@ -229,12 +179,8 @@ export async function publishCommerceExportPreset(
     input.scope.database,
     input.scope.organisationId,
   );
-  if (existing !== null) {
-    const publication = replayOrDrift(input, existing, authoritative.value);
-    return publication.ok
-      ? settleExportReplay(input, publication.value)
-      : publication;
-  }
+  if (existing !== null)
+    return replayOrDrift(input, existing, authoritative.value);
 
   const onboarding = await input.scope.database
     .prepare(
@@ -269,7 +215,8 @@ export async function publishCommerceExportPreset(
   if (
     configurationVersion === null ||
     projectionRevision === null ||
-    configurationVersion !== input.expectedConfigurationVersion
+    configurationVersion !==
+      input.mutation.boundary.expectedConfigurationVersion
   ) {
     return {
       ok: false,
@@ -308,16 +255,16 @@ export async function publishCommerceExportPreset(
   const admission: CapabilityPolicyAdmission = {
     kind: "accepted_mutation",
     scope: input.scope,
-    auditEventId: input.controlMutation.identity.auditEventId,
+    auditEventId: input.mutation.identity.auditEventId,
     configurationVersion: configurationVersion + 1,
   };
   const guard = capabilityPolicyAdmission(admission);
   const records = await buildPublicationRecords(
     {
       organisationId: input.scope.organisationId,
-      userId: input.controlMutation.scope.userId,
-      mutationReceiptId: input.controlMutation.identity.receiptId,
-      now: input.controlMutation.identity.createdAt,
+      userId: input.mutation.scope.userId,
+      mutationReceiptId: input.mutation.identity.receiptId,
+      now: input.mutation.identity.createdAt,
       evidence: authoritative.value,
       policyVersion,
     },
@@ -342,7 +289,7 @@ export async function publishCommerceExportPreset(
     preparePublicationRevision(session, {
       nextConfigurationVersion: publication.configurationVersion,
       nextProjectionRevision: publication.projectionRevision,
-      now: input.controlMutation.identity.createdAt,
+      now: input.mutation.identity.createdAt,
       organisationId: input.scope.organisationId,
       configurationVersion,
       projectionRevision,
@@ -353,29 +300,25 @@ export async function publishCommerceExportPreset(
       },
     }),
     prepareControlMutationReceiptAfterWrite(session, {
-      scope: input.controlMutation.scope,
-      boundary: input.controlMutation.boundary,
-      identity: input.controlMutation.identity,
+      scope: input.mutation.scope,
+      boundary: input.mutation.boundary,
+      identity: input.mutation.identity,
       responseStatus: 200,
       responseBody: { ok: true, publication },
     }),
-    prepareOnboardingAuditEventAfterWrite(
-      session,
-      input.controlMutation.identity,
-      {
-        organisationId: input.scope.organisationId,
-        environment: input.environment,
-        actorUserId: input.controlMutation.scope.userId,
-        operation: input.controlMutation.scope.operation,
-        targetKind: "commerce_export_preset",
-        targetId: publication.presetId,
-        oldLifecycle: null,
-        newLifecycle: "published",
-        configurationVersion: publication.configurationVersion,
-        projectionRevision: publication.projectionRevision,
-        reasonCode: "operator_published_export_preset",
-      },
-    ),
+    prepareOnboardingAuditEventAfterWrite(session, input.mutation.identity, {
+      organisationId: input.scope.organisationId,
+      environment: input.environment,
+      actorUserId: input.mutation.scope.userId,
+      operation: input.mutation.scope.operation,
+      targetKind: "commerce_export_preset",
+      targetId: publication.presetId,
+      oldLifecycle: null,
+      newLifecycle: "published",
+      configurationVersion: publication.configurationVersion,
+      projectionRevision: publication.projectionRevision,
+      reasonCode: "operator_published_export_preset",
+    }),
     session
       .prepare(
         `INSERT INTO commerce_export_preset_publication (
@@ -393,7 +336,7 @@ export async function publishCommerceExportPreset(
         publication.digest,
         publication.configurationVersion,
         publication.projectionRevision,
-        input.controlMutation.identity.createdAt,
+        input.mutation.identity.createdAt,
         ...guard.bindings,
       ),
     ...records.value,
@@ -421,100 +364,24 @@ export async function publishCommerceExportPreset(
   return { ok: true, value: publication };
 }
 
-async function settleExportReplay(
-  input: CommerceExportPresetPublishInput,
-  publication: CommerceExportPresetPublication,
-): Promise<Result<CommerceExportPresetPublication, CommerceExportPresetError>> {
-  const replay = await readControlMutationReplay({
-    db: input.scope.database,
-    scope: input.controlMutation.scope,
-    boundary: input.controlMutation.boundary,
-  });
-  if (replay.kind === "replay") return { ok: true, value: publication };
-  if (replay.kind === "conflict")
-    return {
-      ok: false,
-      error: { code: "commerce_export_preset_configuration_conflict" },
-    };
-  const session = input.scope.database.withSession("first-primary");
-  const guard = capabilityPolicyAdmission({
-    kind: "organisation_execution",
-    scope: input.scope,
-  });
-  try {
-    const [admission] = await session.batch([
-      prepareGuardedConfigurationVersionFence(session, {
-        organisationId: input.scope.organisationId,
-        version: input.expectedConfigurationVersion,
-        guard,
-      }),
-      prepareControlMutationReceiptAfterWrite(session, {
-        scope: input.controlMutation.scope,
-        boundary: input.controlMutation.boundary,
-        identity: input.controlMutation.identity,
-        responseStatus: 200,
-        responseBody: { ok: true, publication },
-      }),
-    ]);
-    if (admission?.meta.changes !== 1)
-      return {
-        ok: false,
-        error: {
-          code: (await input.scope.isActive())
-            ? "commerce_export_preset_configuration_conflict"
-            : "organisation_placement_conflict",
-        },
-      };
-  } catch {
-    return {
-      ok: false,
-      error: { code: "commerce_export_preset_persistence_failed" },
-    };
-  }
-  return { ok: true, value: publication };
-}
-
 function exportCapabilityPolicyStatements(
   source: Pick<OrganisationDatabase, "prepare">,
-  input: CommerceExportPresetPublishInput,
+  { mutation }: Pick<CommerceExportPresetPublishInput, "mutation">,
   admission: CapabilityPolicyAdmission,
 ): readonly D1PreparedStatement[] {
-  const provenance = {
-    kind: "operator" as const,
-    userId: input.controlMutation.scope.userId,
-    mutationReceiptId: input.controlMutation.identity.receiptId,
-  };
-  const now = input.controlMutation.identity.createdAt;
-  return [
+  return EXPORT_TOOL_MODES.map(({ capabilityId, mode }) =>
     prepareCapabilityPolicyWrite(source, admission, {
       kind: "replace",
-      capabilityId: EXPORT_CAPABILITY_ID,
-      mode: "enabled",
-      provenance,
-      now,
+      capabilityId,
+      mode,
+      provenance: {
+        kind: "operator",
+        userId: mutation.scope.userId,
+        mutationReceiptId: mutation.identity.receiptId,
+      },
+      now: mutation.identity.createdAt,
     }),
-    prepareCapabilityPolicyWrite(source, admission, {
-      kind: "replace",
-      capabilityId: EXPORT_READ_CAPABILITY_ID,
-      mode: "enabled",
-      provenance,
-      now,
-    }),
-    prepareCapabilityPolicyWrite(source, admission, {
-      kind: "replace",
-      capabilityId: EXPORT_OPERATOR_PATCH_CAPABILITY_ID,
-      mode: "approval_required",
-      provenance,
-      now,
-    }),
-    prepareCapabilityPolicyWrite(source, admission, {
-      kind: "replace",
-      capabilityId: EXPORT_VIEW_PUBLISH_CAPABILITY_ID,
-      mode: "enabled",
-      provenance,
-      now,
-    }),
-  ];
+  );
 }
 
 async function readAuthoritativePreset(
@@ -528,8 +395,8 @@ async function readAuthoritativePreset(
   const request: CommerceEntityPlaneExportPresetPublishRequest = {
     organisationId: String(input.scope.organisationId),
     merchantId: input.merchantId,
-    presetId: input.request.presetId,
-    presetVersion: input.request.version,
+    presetId: EXPORT_COORDINATION_PRESET_ID,
+    presetVersion: EXPORT_COORDINATION_PRESET_VERSION,
   };
   let result: Awaited<
     ReturnType<CommerceEntityPlaneClient["publishExportPreset"]>
@@ -590,6 +457,16 @@ async function readAuthoritativePreset(
       },
     };
   }
+}
+
+export async function exportToolsAddedAt(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+): Promise<number | null> {
+  const publication = await readPublication(db, organisationId);
+  return publication === null
+    ? null
+    : nonNegativeIntegerOrNull(publication.publishedAt);
 }
 
 async function readPublication(
@@ -867,7 +744,7 @@ function accessGrantStatement(
     }),
     targetJson: JSON.stringify({
       kind: "commerce_read",
-      capabilityId: EXPORT_READ_CAPABILITY_ID,
+      capabilityId: CAPABILITY_KEYS.commerceEntityRead,
       capabilityVersion: 1,
       scope,
     }),
@@ -944,11 +821,4 @@ function grantScope(scope: ExportScope): CommerceReadGrantScope {
     default:
       return assertNever(scope, "unexpected export preset value");
   }
-}
-
-function invalid(field: string): Result<never, CommerceExportPresetError> {
-  return {
-    ok: false,
-    error: { code: "commerce_export_preset_invalid", field },
-  };
 }

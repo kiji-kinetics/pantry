@@ -200,6 +200,7 @@ import {
   productDescriptionDraftEditUndo,
 } from "@kiji-kinetics/area-commerce/server/operations/description-draft";
 import { builtinCommerceSetUp } from "@kiji-kinetics/area-commerce/server/operations/commerce-setup";
+import { exportToolsAdd } from "@kiji-kinetics/area-commerce/server/operations/export-tools";
 import {
   deliveryScheduleSet,
   shopLocationSet,
@@ -361,6 +362,7 @@ export const AGENT_OPERATIONS = [
   agentScheduleSet,
   agentCueSet,
   agentRunNow,
+  exportToolsAdd,
   agentProposalAccept,
   agentProposalDismiss,
   discountCreate,
