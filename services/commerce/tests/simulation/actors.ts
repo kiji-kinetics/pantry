@@ -5,7 +5,7 @@ import type {
   CommerceOrderV1,
 } from "@kiji-kinetics/commerce-client";
 import { UNANSWERED_REFUND_REASON } from "@kiji-kinetics/commerce-contracts/records/api-unplaced-captures";
-import type { SeededRandom } from "@kiji-kinetics/std/simulation";
+import type { SimulatedActor } from "@kiji-kinetics/std/simulation";
 
 import { clientInput } from "../command-input.ts";
 import {
@@ -43,12 +43,8 @@ export type Workload = Readonly<{
 
 type RefundCommand = ReturnType<typeof refundOf>;
 
-type Actor = Readonly<{
-  cafe: SimulatedCafe;
-  name: string;
-  random: SeededRandom;
-  workload: Workload;
-}>;
+type Actor = SimulatedActor &
+  Readonly<{ cafe: SimulatedCafe; workload: Workload }>;
 
 async function ask<Value>(
   actor: Actor,
@@ -509,36 +505,23 @@ async function reviewItems(actor: Actor): Promise<void> {
   }
 }
 
-export function startWorkload(cafe: SimulatedCafe): Readonly<{
-  actors: readonly string[];
-  workload: Workload;
-}> {
+export function startWorkload(cafe: SimulatedCafe): Workload {
   const { simulation } = cafe;
   const shape = simulation.random("shape");
   const workload: Workload = { applied: [] };
-  const actors: string[] = [];
   const start = (
     kind: string,
     amount: number,
     run: (actor: Actor) => Promise<void>,
     longestDelayMs: number,
-  ) => {
-    for (let index = 1; index <= amount; index += 1) {
-      const name = `${kind}_${index}`;
-      const random = simulation.random(name);
-      actors.push(name);
-      if (!simulation.omits(name))
-        simulation.spawn(
-          name,
-          () => run({ cafe, name, random, workload }),
-          random.between(0, longestDelayMs),
-        );
-    }
-  };
+  ) =>
+    simulation.start(kind, amount, longestDelayMs, (actor) =>
+      run({ ...actor, cafe, workload }),
+    );
   start("buyer", shape.between(1, 9), buy, 30 * MINUTE);
   start("staff", shape.between(1, 3), serve, HOUR);
   start("pantry", 1, readFeed, HOUR);
   start("komoju", 1, loseAnswers, DAY);
   start("manager", 1, reviewItems, DAY);
-  return { actors, workload };
+  return workload;
 }

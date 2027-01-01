@@ -1,0 +1,69 @@
+[
+  {
+    "seed": "28",
+    "keep": [
+      "east_certifier_1",
+      "east_clerk_1",
+      "east_clerk_2",
+      "east_approver_1",
+      "east_sender_1",
+      "east_writer_1",
+      "worker east_approver_1:15:statement_lost:4",
+      "worker east_sender_1:7:crash_after_commit:3"
+    ],
+    "found": "a stop right after the dispatch leaves a payout that recovery can end"
+  },
+  {
+    "seed": "8",
+    "keep": [
+      "east_certifier_1",
+      "east_clerk_1",
+      "east_clerk_2",
+      "east_clerk_3",
+      "east_approver_1",
+      "east_sender_1"
+    ],
+    "found": "a payout with an expired rate is refused before its state changes"
+  },
+  {
+    "seed": "35",
+    "keep": [
+      "west_certifier_1",
+      "west_clerk_1",
+      "west_clerk_2",
+      "west_approver_1",
+      "west_approver_2",
+      "west_sender_1",
+      "west_clerk_1:drop_request:1",
+      "worker west_clerk_1:1:statement_unanswered:1",
+      "worker west_clerk_1:2:statement_unanswered:4",
+      "worker west_approver_2:5:statement_unanswered:4"
+    ],
+    "found": "a late report does not undo a newer one of the same kind"
+  },
+  {
+    "seed": "22",
+    "keep": [
+      "west_certifier_1",
+      "west_clerk_2",
+      "west_approver_1",
+      "west_sender_1",
+      "worker west_approver_1:6:crash_after_commit:2",
+      "worker west_approver_1:7:crash_after_commit:5",
+      "worker west_approver_1:10:crash_after_commit:4"
+    ],
+    "found": "two recovery runs at once do not turn a true report into a conflict"
+  },
+  {
+    "seed": "3",
+    "keep": [
+      "east_certifier_1",
+      "east_clerk_2",
+      "east_approver_2",
+      "east_sender_1",
+      "east_funder_1",
+      "east_funder_1:duplicate:2"
+    ],
+    "found": "funding that a contradiction stops is an answer and no error"
+  }
+]

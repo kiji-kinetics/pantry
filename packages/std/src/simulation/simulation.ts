@@ -1,6 +1,6 @@
 import { SeededRandom } from "./random.ts";
 
-export const FAULT_KINDS = [
+const FAULT_KINDS = [
   "drop_request",
   "drop_reply",
   "delay",
@@ -8,6 +8,8 @@ export const FAULT_KINDS = [
   "crash_before_commit",
   "crash_after_commit",
   "crash_after_send",
+  "statement_lost",
+  "statement_unanswered",
 ] as const;
 
 export type FaultKind = (typeof FAULT_KINDS)[number];
@@ -27,6 +29,8 @@ type SimulatedEvent = Readonly<{
   run: () => void;
 }>;
 
+export type SimulatedActor = Readonly<{ name: string; random: SeededRandom }>;
+
 type TurnListener = Readonly<{ endTurn: () => void }>;
 
 export type RunLimits = Readonly<{
@@ -45,6 +49,7 @@ export class Simulation {
   readonly seed: string;
   readonly log: string[] = [];
   readonly injected: string[] = [];
+  readonly actors: string[] = [];
   readonly #settle: () => Promise<void>;
   readonly #startAtMs: number;
   readonly #faultRates: Partial<Record<FaultKind, number>>;
@@ -124,6 +129,25 @@ export class Simulation {
     });
   }
 
+  start(
+    kind: string,
+    amount: number,
+    longestDelayMs: number,
+    run: (actor: SimulatedActor) => Promise<void>,
+  ): void {
+    for (let index = 1; index <= amount; index += 1) {
+      const name = `${kind}_${index}`;
+      const random = this.random(name);
+      this.actors.push(name);
+      if (!this.omits(name))
+        this.spawn(
+          name,
+          () => run({ name, random }),
+          random.between(0, longestDelayMs),
+        );
+    }
+  }
+
   fail(error: unknown): void {
     this.#failure ??= { error };
   }
@@ -174,20 +198,20 @@ export class Simulation {
         lost(reject, "request");
         return;
       }
-      this.schedule(this.#latency(channel, id), `${id} arrives`, () => {
+      this.schedule(this.latency(channel, id), `${id} arrives`, () => {
         deliver().then(
           (answer) => {
             if (this.fault(channel, "drop_reply")) lost(reject, "reply");
             else
               this.schedule(
-                this.#latency(channel, `${id}:reply`),
+                this.latency(channel, `${id}:reply`),
                 `${id} answered`,
                 () => resolve(answer),
               );
           },
           (error: unknown) => {
             this.schedule(
-              this.#latency(channel, `${id}:error`),
+              this.latency(channel, `${id}:error`),
               `${id} broken`,
               () => reject(error),
             );
@@ -196,7 +220,7 @@ export class Simulation {
       });
       if (this.fault(channel, "duplicate"))
         this.schedule(
-          this.#latency(channel, `${id}:copy`),
+          this.latency(channel, `${id}:copy`),
           `${id} arrives again`,
           () => {
             deliver().catch(() => undefined);
@@ -205,7 +229,7 @@ export class Simulation {
     });
   }
 
-  #latency(channel: string, id: string): number {
+  latency(channel: string, id: string): number {
     const longest = this.fault(channel, "delay")
       ? LONG_LATENCY_MS
       : SHORT_LATENCY_MS;

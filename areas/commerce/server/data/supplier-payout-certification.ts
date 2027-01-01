@@ -1,6 +1,6 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
-import { isNonEmptyString, isNonNegativeInteger } from "@kiji-kinetics/std";
+import type { SupplierPayoutRow } from "@kiji-kinetics/area-commerce-contract/server/supplier-payouts";
 
 export const SUPPLIER_PAYOUT_ADAPTER_VERSIONS = {
   gmo_aozora_private: "gmo_aozora_private@unreleased",
@@ -143,142 +143,32 @@ export async function payoutIsCertified(
   input: Readonly<{
     db: OrganisationDatabase;
     organisationId: OrganisationId;
-    rail: SupplierPayoutRail;
-    integrationAccountId: string;
+    payout: SupplierPayoutRow;
     sourceReference: string;
-    fundingMode: "balance";
     environment: "development" | "production";
-    currency: string;
-    amountMinor: number;
   }>,
 ): Promise<boolean> {
+  const { payout } = input;
   const row = await input.db
     .prepare(
       `SELECT 1 AS certified
      FROM supplier_payout_certification
      WHERE organisation_id = ? AND rail = ? AND integration_account_id = ? AND source_reference = ?
-       AND funding_mode = ? AND environment = ? AND adapter_version = ?
+       AND funding_mode = 'balance' AND environment = ? AND adapter_version = ?
        AND matrix_version = 1 AND certified_currency = ?
        AND certified_maximum_minor >= ?
      LIMIT 1`,
     )
     .bind(
       input.organisationId,
-      input.rail,
-      input.integrationAccountId,
+      payout.rail,
+      payout.integrationAccountId,
       input.sourceReference,
-      input.fundingMode,
       input.environment,
-      SUPPLIER_PAYOUT_ADAPTER_VERSIONS[input.rail],
-      input.currency,
-      input.amountMinor,
+      SUPPLIER_PAYOUT_ADAPTER_VERSIONS[payout.rail],
+      payout.currency,
+      payout.recipientAmountMinor,
     )
     .first<{ readonly certified: unknown }>();
   return row?.certified === 1;
-}
-
-export async function listSupplierPayoutCertifications(
-  db: OrganisationDatabase,
-  organisationId: OrganisationId,
-): Promise<readonly SupplierPayoutCertification[]> {
-  const result = await db
-    .prepare(
-      `SELECT test_run_id AS testRunId, rail,
-            integration_account_id AS integrationAccountId,
-            source_reference AS sourceReference, funding_mode AS fundingMode,
-            environment, adapter_version AS adapterVersion,
-            evidence_source AS evidenceSource, checks_json AS checksJson,
-            certified_currency AS certifiedCurrency,
-            certified_maximum_minor AS certifiedMaximumMinor,
-            evidence_digest AS evidenceDigest, certified_at AS certifiedAt
-     FROM supplier_payout_certification
-     WHERE organisation_id = ?
-     ORDER BY certified_at DESC, test_run_id ASC`,
-    )
-    .bind(organisationId)
-    .all<Record<string, unknown>>();
-  return (result.results ?? []).flatMap((row) => {
-    const certification = parseCertificationRow(row);
-    return certification ? [certification] : [];
-  });
-}
-
-function parseCertificationRow(
-  row: Record<string, unknown>,
-): SupplierPayoutCertification | null {
-  const checks = parseCertificationChecks(row.checksJson);
-  const source = PAYOUT_EVIDENCE_SOURCES.find(
-    (known) => known === row.evidenceSource,
-  );
-  const {
-    testRunId,
-    rail,
-    integrationAccountId,
-    sourceReference,
-    fundingMode,
-    environment,
-    adapterVersion,
-    certifiedCurrency,
-    certifiedMaximumMinor,
-    evidenceDigest,
-    certifiedAt,
-  } = row;
-  if (
-    !isNonEmptyString(testRunId) ||
-    !isSupplierPayoutRail(rail) ||
-    !isNonEmptyString(integrationAccountId) ||
-    !isNonEmptyString(sourceReference) ||
-    fundingMode !== "balance" ||
-    (environment !== "development" && environment !== "production") ||
-    !isNonEmptyString(adapterVersion) ||
-    source === undefined ||
-    checks === null ||
-    !isNonEmptyString(certifiedCurrency) ||
-    !isNonNegativeInteger(certifiedMaximumMinor) ||
-    !isNonEmptyString(evidenceDigest) ||
-    !isNonNegativeInteger(certifiedAt)
-  )
-    return null;
-  return {
-    testRunId,
-    rail,
-    integrationAccountId,
-    sourceReference,
-    fundingMode,
-    environment,
-    adapterVersion,
-    evidenceSource: source,
-    checks,
-    certifiedCurrency,
-    certifiedMaximumMinor,
-    evidenceDigest,
-    certifiedAt,
-  };
-}
-
-function isSupplierPayoutRail(raw: unknown): raw is SupplierPayoutRail {
-  return (
-    typeof raw === "string" &&
-    Object.hasOwn(SUPPLIER_PAYOUT_ADAPTER_VERSIONS, raw)
-  );
-}
-
-function parseCertificationChecks(
-  raw: unknown,
-): readonly PayoutCertificationCheck[] | null {
-  if (typeof raw !== "string") return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (!Array.isArray(parsed)) return null;
-  const checks: PayoutCertificationCheck[] = [];
-  for (const value of parsed) {
-    const check = PAYOUT_CERTIFICATION_CHECKS.find((known) => known === value);
-    if (check === undefined) return null;
-    checks.push(check);
-  }
-  return checks;
 }

@@ -1,21 +1,17 @@
 import type { CommerceMutationReceiptV1 } from "@kiji-kinetics/commerce-client";
 import {
-  FAULT_KINDS,
-  shrinkFailure,
-  type FaultKind,
-  type SeededRandom,
+  playSeed,
+  type FaultRates,
+  type SimulationTarget,
 } from "@kiji-kinetics/std/simulation";
 
 import { DAY } from "../komoju-desk.ts";
 import { startWorkload } from "./actors.ts";
+import { CafeInvariants, hold } from "./invariants.ts";
 import {
-  CafeInvariants,
-  InvariantError,
-  type InvariantName,
-} from "./invariants.ts";
-import {
+  createCafeTemplate,
+  removeCafeTemplate,
   withSimulatedCafe,
-  type CafeTemplate,
   type SimulatedCafe,
 } from "./world.ts";
 
@@ -23,101 +19,79 @@ const FAULTY_DAYS = 4;
 const HEALED_DAYS = 45;
 const IDLE_DAYS = 3;
 const MAX_STEPS = 60_000;
-const MAX_SHRINK_RUNS = 120;
 
-export type SeedRun = Readonly<{
-  seed: string;
-  failure: Readonly<{ kind: InvariantName | "error"; message: string }> | null;
-  steps: number;
-  actors: readonly string[];
-  injected: readonly string[];
-  outcomes: ReadonlyMap<string, number>;
-  log: readonly string[];
-}>;
+const MESSAGE_RATES = [0, 0, 0.02, 0.1, 0.25];
+const CRASH_RATES = [0, 0, 0.01, 0.05];
+const RATES: FaultRates = {
+  drop_request: MESSAGE_RATES,
+  drop_reply: MESSAGE_RATES,
+  delay: MESSAGE_RATES,
+  duplicate: MESSAGE_RATES,
+  crash_before_commit: CRASH_RATES,
+  crash_after_commit: CRASH_RATES,
+  crash_after_send: CRASH_RATES,
+};
 
-function chooseFaults(
-  random: SeededRandom,
-): Partial<Record<FaultKind, number>> {
-  if (random.chance(0.1)) return {};
-  return Object.fromEntries(
-    FAULT_KINDS.map((kind) => {
-      const rates = kind.startsWith("crash")
-        ? [0, 0, 0.01, 0.05]
-        : [0, 0, 0.02, 0.1, 0.25];
-      return [kind, random.pick(rates)];
-    }),
-  );
+export async function openOrdersSimulation(): Promise<SimulationTarget> {
+  const template = await createCafeTemplate();
+  return {
+    command: "pnpm commerce:simulate",
+    play: (seed, keep) =>
+      withSimulatedCafe(template, { seed, keep }, RATES, (cafe) =>
+        playSeed({
+          simulation: cafe.simulation,
+          report: cafe.report,
+          play: () => play(cafe, template.startAtMs),
+          outcomes: () => countOutcomes(cafe),
+        }),
+      ),
+    close: () => removeCafeTemplate(template),
+  };
 }
 
-export async function runSeed(
-  template: CafeTemplate,
-  seed: string,
-  keep?: ReadonlySet<string>,
-): Promise<SeedRun> {
-  let actors: readonly string[] = [];
-  return withSimulatedCafe(template, { seed, keep }, chooseFaults, (cafe) =>
-    withRecordedConsole(cafe, async () => {
-      const { simulation } = cafe;
-      const invariants = new CafeInvariants(cafe);
-      const until = (days: number) =>
-        simulation.run({
-          untilMs: template.startAtMs + days * DAY,
-          maxSteps: MAX_STEPS,
-          afterStep: () => invariants.afterStep(),
-        });
-      let failure: SeedRun["failure"] = null;
-      try {
-        const started = startWorkload(cafe);
-        ({ actors } = started);
-        await until(FAULTY_DAYS);
-        simulation.heal();
-        await until(HEALED_DAYS);
-        invariants.converged();
-        const writes = invariants.writes();
-        const { alarms } = cafe.object;
-        await until(HEALED_DAYS + IDLE_DAYS);
-        if (invariants.writes() !== writes || cafe.object.alarms !== alarms)
-          throw new InvariantError(
-            "idle_costs_nothing",
-            `${invariants.writes() - writes} writes, ${cafe.object.alarms - alarms} alarms`,
-          );
-        simulation.spawn("the repeats", async () => {
-          for (const { key, receipt, send } of started.workload.applied) {
-            const repeated = await send();
-            const same =
-              repeated.ok &&
-              repeated.value.outcome === "replayed" &&
-              isReceiptOf(receipt, repeated.value.receipt);
-            if (!same || invariants.writes() !== writes)
-              throw new InvariantError(
-                "repeat_changes_nothing",
-                JSON.stringify({
-                  key,
-                  writes: invariants.writes() - writes,
-                  receipt,
-                  repeated,
-                }),
-              );
-          }
-        });
-        await until(HEALED_DAYS + IDLE_DAYS + 1);
-      } catch (error) {
-        failure =
-          error instanceof InvariantError
-            ? { kind: error.invariant, message: error.message }
-            : { kind: "error", message: String((error as Error).stack) };
-      }
-      return {
-        seed,
-        failure,
-        steps: simulation.tick,
-        actors,
-        injected: simulation.injected,
-        outcomes: countOutcomes(cafe),
-        log: simulation.log,
-      };
-    }),
+async function play(cafe: SimulatedCafe, startAtMs: number): Promise<void> {
+  const { simulation } = cafe;
+  const invariants = new CafeInvariants(cafe);
+  const until = (days: number) =>
+    simulation.run({
+      untilMs: startAtMs + days * DAY,
+      maxSteps: MAX_STEPS,
+      afterStep: () => invariants.afterStep(),
+    });
+  const { applied } = startWorkload(cafe);
+  await until(FAULTY_DAYS);
+  simulation.heal();
+  await until(HEALED_DAYS);
+  invariants.converged();
+  const writes = invariants.writes();
+  const { alarms } = cafe.object;
+  await until(HEALED_DAYS + IDLE_DAYS);
+  hold(
+    invariants.writes() === writes && cafe.object.alarms === alarms,
+    "idle_costs_nothing",
+    () =>
+      `${invariants.writes() - writes} writes, ${cafe.object.alarms - alarms} alarms`,
   );
+  simulation.spawn("the repeats", async () => {
+    for (const { key, receipt, send } of applied) {
+      const repeated = await send();
+      const same =
+        repeated.ok &&
+        repeated.value.outcome === "replayed" &&
+        isReceiptOf(receipt, repeated.value.receipt);
+      hold(
+        same && invariants.writes() === writes,
+        "repeat_changes_nothing",
+        () => ({
+          key,
+          writes: invariants.writes() - writes,
+          receipt,
+          repeated,
+        }),
+      );
+    }
+  });
+  await until(HEALED_DAYS + IDLE_DAYS + 1);
 }
 
 function isReceiptOf(
@@ -133,34 +107,6 @@ function isReceiptOf(
     first.resource.id === resource.id &&
     first.resource.revision < resource.revision
   );
-}
-
-export async function shrinkSeed(
-  template: CafeTemplate,
-  failed: SeedRun,
-): Promise<Readonly<{ keep: readonly string[]; run: SeedRun }>> {
-  const keep = await shrinkFailure(
-    [...failed.actors, ...failed.injected],
-    async (attempt) => {
-      const run = await runSeed(template, failed.seed, attempt);
-      return run.failure?.kind === failed.failure?.kind
-        ? [...run.actors, ...run.injected]
-        : undefined;
-    },
-    MAX_SHRINK_RUNS,
-  );
-  return { keep, run: await runSeed(template, failed.seed, new Set(keep)) };
-}
-
-export function describeFailure({
-  keep,
-  run,
-}: Awaited<ReturnType<typeof shrinkSeed>>): string {
-  return [
-    ...run.log,
-    `Seed ${run.seed} failed: ${run.failure?.message ?? "not again"}`,
-    `Run it again: pnpm commerce:simulate --seed ${run.seed} --keep '${keep.join(",")}'`,
-  ].join("\n");
 }
 
 function countOutcomes(cafe: SimulatedCafe): ReadonlyMap<string, number> {
@@ -182,30 +128,4 @@ function countOutcomes(cafe: SimulatedCafe): ReadonlyMap<string, number> {
       .all())
       counted.set(`${name} ${String(row.state)}`, Number(row.amount));
   return counted;
-}
-
-async function withRecordedConsole<Value>(
-  cafe: SimulatedCafe,
-  use: () => Promise<Value>,
-): Promise<Value> {
-  const { log, info, warn, error } = console;
-  const { simulation } = cafe;
-  const record = (...parts: unknown[]) => {
-    const text = parts.map(String).join(" ");
-    simulation.record(text);
-    return text;
-  };
-  const fail = (...parts: unknown[]) =>
-    cafe.report(record(...parts), simulation.nowMs());
-  Object.assign(console, {
-    log: record,
-    info: record,
-    warn: fail,
-    error: fail,
-  });
-  try {
-    return await use();
-  } finally {
-    Object.assign(console, { log, info, warn, error });
-  }
 }

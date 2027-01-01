@@ -12,7 +12,8 @@ import {
   SimulatedDurableObject,
   SeededRandom,
   Simulation,
-  type FaultKind,
+  chooseFaults,
+  type FaultRates,
   type SimulatedObjectMemory,
 } from "@kiji-kinetics/std/simulation";
 
@@ -334,7 +335,7 @@ export function removeCafeTemplate(template: CafeTemplate): void {
 export async function withSimulatedCafe<Value>(
   template: CafeTemplate,
   options: Readonly<{ seed: string; keep: ReadonlySet<string> | undefined }>,
-  chooseFaults: (random: SeededRandom) => Partial<Record<FaultKind, number>>,
+  rates: FaultRates,
   use: (cafe: SimulatedCafe) => Promise<Value>,
 ): Promise<Value> {
   const directory = mkdtempSync(join(template.directory, "run-"));
@@ -349,7 +350,10 @@ export async function withSimulatedCafe<Value>(
           ...options,
           startAtMs: template.startAtMs,
           settle,
-          faultRates: chooseFaults(new SeededRandom(`${options.seed}/faults`)),
+          faultRates: chooseFaults(
+            new SeededRandom(`${options.seed}/faults`),
+            rates,
+          ),
         }),
         database,
         template.memory,

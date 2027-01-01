@@ -1,5 +1,5 @@
 {
-  "total": {"copies":432,"lines":6860},
+  "total": {"copies":431,"lines":6844},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -39,7 +39,7 @@
     "areas/commerce/server/entity-plane/proposals.ts = areas/commerce/server/entity-plane/proposals.ts": {"copies":1,"lines":8},
     "areas/commerce/server/entity-plane/published-resources.ts = areas/commerce/server/entity-plane/published-resources.ts": {"copies":1,"lines":10},
     "areas/commerce/server/order-refund-action.ts = areas/kitchen/contract/server/stock-action.ts": {"copies":1,"lines":13},
-    "areas/commerce/server/payouts/supplier-payout-service.ts = areas/commerce/server/payouts/supplier-payout-service.ts": {"copies":2,"lines":30},
+    "areas/commerce/server/payouts/supplier-payout-service.ts = areas/commerce/server/payouts/supplier-payout-service.ts": {"copies":1,"lines":14},
     "areas/commerce/server/provider-execution.ts = areas/commerce/server/provider-execution.ts": {"copies":9,"lines":163},
     "areas/commerce/server/provider.ts = services/commerce/src/commerce-authority/after-sale-cancellation.ts": {"copies":1,"lines":13},
     "areas/commerce/ui/features/commerce/inventory-production.tsx = areas/commerce/ui/features/commerce/inventory-receipt.tsx": {"copies":1,"lines":14},

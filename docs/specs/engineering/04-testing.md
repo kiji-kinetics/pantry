@@ -206,13 +206,22 @@ simulated world. One seed decides everything in that world: the people, the orde
 messages, the time and the faults. The same seed always gives the same log. A run checks
 rules after each step, and after the faults stop it checks that the work ends.
 
-| Part            | Where                                                                                                                                                                            |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shared harness  | `packages/std/src/simulation/` (`@kiji-kinetics/std/simulation`): seeded random data, the clock, the scheduler, the faults, a Durable Object, and the search for a short failure |
-| First target    | `services/commerce/tests/simulation/`: checkouts, KOMOJU payments, webhooks, orders, refunds and stock of one café                                                               |
-| Rules           | `INVARIANTS` in `services/commerce/tests/simulation/invariants.ts`. Each rule names its section of the commerce spec                                                             |
-| Regression list | `services/commerce/tests/simulation/regressions.json`. Each run plays it first                                                                                                   |
-| Static check    | `pnpm lint:simulated-core`                                                                                                                                                       |
+| Part            | Where                                                                                                                                                                                                                                                           |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared harness  | `packages/std/src/simulation/` (`@kiji-kinetics/std/simulation`): seeded random data, the clock, the scheduler, the faults, a Durable Object (`SimulatedDurableObject`), a Worker that writes D1 (`SimulatedWorker`), the rules, the command line and the suite |
+| Orders          | `services/commerce/tests/simulation/`: checkouts, KOMOJU payments, webhooks, orders, refunds and stock of one café                                                                                                                                              |
+| Payouts         | `workers/platform/tests/simulation/payouts/`: supplier payouts, bank accounts, certifications and bank reports of two Organisations that use the same ids                                                                                                       |
+| Rules           | `INVARIANTS` in `invariants.ts` of the orders and in `ledger.ts` of the payouts                                                                                                                                                                                 |
+| Regression list | `regressions.json` of each target. Each run plays it first                                                                                                                                                                                                      |
+| Static check    | `pnpm lint:simulated-core`                                                                                                                                                                                                                                      |
+
+A target is a folder with its people, its outside services, its model of the correct
+result and a `run.ts`. The harness gives it the same three tests (`simulationSuite`): each
+stored seed, one log for one seed in each process, and a number of new seeds. The suite
+also names the states that the seeds must reach, so that a target cannot pass because
+nothing happens.
+
+#### The orders target
 
 - The target runs through its real entry: the Worker's `fetch`, the KOMOJU webhook route
   and `CommerceMerchantDO` with its alarm. Its SQL runs on real SQLite. There is no second
@@ -237,7 +246,29 @@ rules after each step, and after the faults stop it checks that the work ends.
   more seeds by hand: one seed takes about one second, and one with a long outage takes
   20 to 40.
 
+#### The Platform targets
+
+The Platform suite (`tests/<target>.simulation.test.ts`) runs each target in less than one
+minute. A target of the Platform calls the domain functions of an area or of the
+foundation, below the routes. Each call runs in its own Worker. Each D1 statement, or each
+batch, is one step, so two calls can meet between any two statements. People wake at the
+same half hours, and many requests go out two times at the same moment.
+
+- More faults are possible here: a statement that did not run, a statement that ran and
+  gave no answer, and a stop of the Worker before or after a statement, or after a call to
+  an outside service.
+- The model keeps a snapshot of the tables after each write. A refusal is valid only if its
+  reason was true at some moment of the call. An accepted command is a fault if a reason
+  to refuse it was true for the whole call.
+- **Payouts.** The bank of the simulation rejects, returns and reverses transfers. It loses
+  answers, reports late and in the wrong order, and in some seeds contradicts itself. Other
+  people send false reports. An operator edits rows by hand, and the schema must refuse
+  each edit that breaks a rule of the money. The rules are that the payable adds up, that
+  the bank gets one request for one approved plan, that a contradiction stops the money,
+  and that each payout ends with the answer of the bank.
+
 ```bash
+pnpm platform:simulate payouts --seed 12
 pnpm commerce:simulate --from 1000 --seeds 500
 pnpm commerce:simulate --seed 1234
 pnpm commerce:simulate --seed 1234 --keep buyer_8,buyer_8:drop_reply:3
@@ -246,13 +277,18 @@ pnpm commerce:simulate --seed 1234 --keep buyer_8,buyer_8:drop_reply:3
 A failure prints the seed, the shortest log that it found and the command that runs it
 again. `--keep` runs only these people and faults, by their name in the log.
 
-When a seed fails:
+#### When a seed fails
 
 1. Decide if the product, the rule or the simulated world is wrong. The spec decides.
 2. Do not weaken a rule to make a run pass.
 3. If the product was wrong, add the seed and its `keep` list to `regressions.json`. A
    change of the actors or of the harness gives each seed another run. So confirm that
    each entry still fails without its fix, or find a new seed.
+
+**Prove a target.** Before a target replaces a test file, break the product code in each
+place that the file guards, one place at a time. The target must fail for each break.
+Delete the file only then. Two guards for the same rule can hide each other. Then break
+both.
 
 Add or extend a simulation when a change is about money, orders, stock or a machine, and
 its result depends on the order of messages, a retry, a second delivery or time. Extend

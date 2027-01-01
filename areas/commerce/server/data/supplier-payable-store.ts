@@ -76,6 +76,14 @@ export async function writeSupplierPayable(
   return (updated.meta?.changes ?? 0) > 0;
 }
 
+export const SUPPLIER_PAYABLE_SELECT = `
+  SELECT payable_id AS payableId, merchant_id AS merchantId,
+         supplier_id AS supplierId, purchase_request_id AS purchaseRequestId,
+         currency, gross_amount_minor AS grossAmountMinor,
+         in_flight_minor AS inFlightMinor, settled_minor AS settledMinor,
+         lifecycle, revision, payable_json AS payableJson
+  FROM supplier_payable`;
+
 export async function readSupplierPayable(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -83,13 +91,7 @@ export async function readSupplierPayable(
 ): Promise<SupplierPayableRow | undefined> {
   const row = await db
     .prepare(
-      `SELECT payable_id AS payableId, merchant_id AS merchantId,
-            supplier_id AS supplierId, purchase_request_id AS purchaseRequestId,
-            currency, gross_amount_minor AS grossAmountMinor,
-            in_flight_minor AS inFlightMinor, settled_minor AS settledMinor,
-            lifecycle, revision, payable_json AS payableJson
-     FROM supplier_payable
-     WHERE organisation_id = ? AND payable_id = ?`,
+      `${SUPPLIER_PAYABLE_SELECT} WHERE organisation_id = ? AND payable_id = ?`,
     )
     .bind(organisationId, payableId)
     .first<SupplierPayableRow>();

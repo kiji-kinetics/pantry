@@ -3,6 +3,11 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { SupplierPayoutStateKind } from "@kiji-kinetics/control-api";
 import type { SupplierPayoutRow } from "@kiji-kinetics/area-commerce-contract/server/supplier-payouts";
 
+import {
+  SUPPLIER_PAYABLE_SELECT,
+  type SupplierPayableRow,
+} from "./supplier-payable-store";
+
 export type { SupplierPayoutRow } from "@kiji-kinetics/area-commerce-contract/server/supplier-payouts";
 
 const UNRESOLVED_STATES: readonly SupplierPayoutStateKind[] = [
@@ -14,81 +19,31 @@ const UNRESOLVED_STATES: readonly SupplierPayoutStateKind[] = [
   "indeterminate",
 ];
 
-type SupplierPayoutWriteResult =
+export type SupplierPayoutWriteResult =
   | Readonly<{ ok: true; revision: number }>
-  | Readonly<{
-      ok: false;
-      error: "revision_conflict" | "idempotency_conflict";
-    }>;
+  | Readonly<{ ok: false; error: "revision_conflict" }>;
 
-export async function createSupplierPayout(
-  input: Readonly<{
-    db: OrganisationDatabase;
-    organisationId: OrganisationId;
-    payout: SupplierPayoutRow;
-    now: number;
-  }>,
-): Promise<SupplierPayoutWriteResult> {
-  const { payout } = input;
-  try {
-    const inserted = await input.db
-      .prepare(
-        `INSERT INTO supplier_payout (
-         organisation_id, payout_id, payable_id, supplier_id, purchase_request_id,
-         rail, integration_account_id, destination_revision_id, currency,
-         recipient_amount_minor, fee_ceiling_minor, idempotency_key,
-         state_kind, approval_digest, payout_json, revision, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-       ON CONFLICT (organisation_id, payout_id) DO NOTHING`,
-      )
-      .bind(
-        input.organisationId,
-        payout.payoutId,
-        payout.payableId,
-        payout.supplierId,
-        payout.purchaseRequestId,
-        payout.rail,
-        payout.integrationAccountId,
-        payout.destinationRevisionId,
-        payout.currency,
-        payout.recipientAmountMinor,
-        payout.feeCeilingMinor,
-        payout.idempotencyKey,
-        payout.stateKind,
-        payout.approvalDigest,
-        payout.payoutJson,
-        input.now,
-        input.now,
-      )
-      .run();
-    return (inserted.meta?.changes ?? 0) > 0
-      ? { ok: true, revision: 1 }
-      : { ok: false, error: "idempotency_conflict" };
-  } catch (cause) {
-    const existing = await readSupplierPayoutByIdempotencyKey(
-      input.db,
-      input.organisationId,
-      payout.idempotencyKey,
-    );
-    if (existing === undefined) throw cause;
-    return { ok: false, error: "idempotency_conflict" };
-  }
-}
+export type SupplierPayoutAdvance = Readonly<{
+  db: OrganisationDatabase;
+  organisationId: OrganisationId;
+  payoutId: string;
+  expectedRevision: number;
+  stateKind: SupplierPayoutStateKind;
+  approvalDigest: string;
+  payoutJson: string;
+  now: number;
+}>;
 
 export async function advanceSupplierPayout(
-  input: Readonly<{
-    db: OrganisationDatabase;
-    organisationId: OrganisationId;
-    payoutId: string;
-    expectedRevision: number;
-    stateKind: SupplierPayoutStateKind;
-    approvalDigest: string | null;
-    payoutJson: string;
-    now: number;
-  }>,
+  input: SupplierPayoutAdvance,
 ): Promise<SupplierPayoutWriteResult> {
-  const next = input.expectedRevision + 1;
-  const updated = await input.db
+  return payoutWriteResult(input, await supplierPayoutAdvance(input).run());
+}
+
+export function supplierPayoutAdvance(
+  input: SupplierPayoutAdvance,
+): D1PreparedStatement {
+  return input.db
     .prepare(
       `UPDATE supplier_payout
      SET state_kind = ?, approval_digest = ?, payout_json = ?,
@@ -99,15 +54,20 @@ export async function advanceSupplierPayout(
       input.stateKind,
       input.approvalDigest,
       input.payoutJson,
-      next,
+      input.expectedRevision + 1,
       input.now,
       input.organisationId,
       input.payoutId,
       input.expectedRevision,
-    )
-    .run();
-  return (updated.meta?.changes ?? 0) > 0
-    ? { ok: true, revision: next }
+    );
+}
+
+export function payoutWriteResult(
+  { expectedRevision }: SupplierPayoutAdvance,
+  written: D1Result | undefined,
+): SupplierPayoutWriteResult {
+  return (written?.meta.changes ?? 0) > 0
+    ? { ok: true, revision: expectedRevision + 1 }
     : { ok: false, error: "revision_conflict" };
 }
 
@@ -121,6 +81,34 @@ export async function readSupplierPayout(
     .bind(organisationId, payoutId)
     .first<SupplierPayoutRow>();
   return row ?? undefined;
+}
+
+export async function readSupplierPayoutWithPayable(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  payoutId: string,
+): Promise<
+  | Readonly<{ payout: SupplierPayoutRow; payable: SupplierPayableRow }>
+  | undefined
+> {
+  const [payouts, payables] = await db.batch([
+    db
+      .prepare(`${PAYOUT_SELECT} WHERE organisation_id = ? AND payout_id = ?`)
+      .bind(organisationId, payoutId),
+    db
+      .prepare(
+        `${SUPPLIER_PAYABLE_SELECT}
+         WHERE organisation_id = ? AND payable_id = (
+           SELECT payable_id FROM supplier_payout
+           WHERE organisation_id = ? AND payout_id = ?)`,
+      )
+      .bind(organisationId, organisationId, payoutId),
+  ]);
+  const payout = payouts?.results[0] as SupplierPayoutRow | undefined;
+  const payable = payables?.results[0] as SupplierPayableRow | undefined;
+  return payout === undefined || payable === undefined
+    ? undefined
+    : { payout, payable };
 }
 
 export async function readSupplierPayoutByIdempotencyKey(

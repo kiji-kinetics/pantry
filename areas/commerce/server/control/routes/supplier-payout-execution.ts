@@ -14,7 +14,6 @@ import {
   resumeSupplierPayoutFunding,
   submitSupplierPayout,
 } from "../../payouts/supplier-payout-service";
-import { validateSupplierPayoutPlanWithLexicon } from "../../commerce-wasm";
 import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
 import {
   readSealedPayoutPlan,
@@ -89,13 +88,9 @@ export async function executeApprovedSupplierPayout(
   const certified = await payoutIsCertified({
     db: input.authorized.executionScope.database,
     organisationId: input.authorized.organisationId,
-    rail: payout.rail,
-    integrationAccountId: payout.integrationAccountId,
+    payout,
     sourceReference: payoutSourceReference(plan),
-    fundingMode: "balance",
     environment,
-    currency: payout.currency,
-    amountMinor: payout.recipientAmountMinor,
   });
   if (!certified)
     return payoutRefusal("supplier_payout_rail_uncertified", payout.revision);
@@ -120,7 +115,6 @@ export async function executeApprovedSupplierPayout(
           now,
           provider,
           store,
-          validate: validateSupplierPayoutPlanWithLexicon,
         })
       : await resumeSupplierPayoutFunding({
           db: input.authorized.executionScope.database,
@@ -134,7 +128,6 @@ export async function executeApprovedSupplierPayout(
           now,
           provider,
           store,
-          validate: validateSupplierPayoutPlanWithLexicon,
         });
   if (!executed.ok)
     return payoutRefusal(`supplier_payout_${executed.error}`, payout.revision);

@@ -2,6 +2,12 @@ import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handle
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { PayoutAttemptStore } from "../payouts/executor";
 import { PAYOUT_EVENT_ATTEMPT_MATCH } from "./supplier-payout-event-inbox";
+import {
+  payoutWriteResult,
+  supplierPayoutAdvance,
+  type SupplierPayoutAdvance,
+  type SupplierPayoutWriteResult,
+} from "./supplier-payout-store";
 
 type SupplierPayoutAttemptRecord = Readonly<{
   payoutId: string;
@@ -29,30 +35,6 @@ export function createSupplierPayoutAttemptStore(
   }>,
 ): PayoutAttemptStore {
   return {
-    async recordDispatch(dispatch) {
-      const at = input.now();
-      const written = await input.db
-        .prepare(
-          `INSERT INTO supplier_payout_attempt (
-           organisation_id, payout_id, attempt_id, approval_digest, request_identity,
-           provider_transfer_id, funding_operation_id, dispatched_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?)
-         ON CONFLICT (organisation_id, attempt_id) DO NOTHING`,
-        )
-        .bind(
-          input.organisationId,
-          dispatch.payoutId,
-          dispatch.attemptId,
-          dispatch.approvalDigest,
-          dispatch.requestIdentity,
-          at,
-          at,
-        )
-        .run();
-      if ((written.meta.changes ?? 0) !== 1)
-        throw new Error("payout_attempt_already_dispatched");
-    },
-
     async recordFundingDispatch(funding) {
       const written = await input.db
         .prepare(
@@ -81,8 +63,7 @@ export function createSupplierPayoutAttemptStore(
           funding.payoutId,
         )
         .run();
-      if ((written.meta.changes ?? 0) !== 1)
-        throw new Error("payout_funding_dispatch_conflict");
+      return written.meta.changes === 1;
     },
 
     async recordProviderTransfer(transfer) {
@@ -115,6 +96,32 @@ export function createSupplierPayoutAttemptStore(
       }
     },
   };
+}
+
+export async function dispatchSupplierPayout(
+  input: SupplierPayoutAdvance &
+    Readonly<{ attemptId: string; requestIdentity: string }>,
+): Promise<SupplierPayoutWriteResult> {
+  const [advanced] = await input.db.batch([
+    supplierPayoutAdvance(input),
+    input.db
+      .prepare(
+        `INSERT INTO supplier_payout_attempt (
+         organisation_id, payout_id, attempt_id, approval_digest, request_identity,
+         provider_transfer_id, funding_operation_id, dispatched_at, updated_at
+       ) SELECT ?, ?, ?, ?, ?, NULL, NULL, ?, ? WHERE changes() = 1`,
+      )
+      .bind(
+        input.organisationId,
+        input.payoutId,
+        input.attemptId,
+        input.approvalDigest,
+        input.requestIdentity,
+        input.now,
+        input.now,
+      ),
+  ]);
+  return payoutWriteResult(input, advanced);
 }
 
 export async function readSupplierPayoutAttempt(

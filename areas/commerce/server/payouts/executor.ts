@@ -26,14 +26,6 @@ export interface SupplierPayoutProvider {
 }
 
 export interface PayoutAttemptStore {
-  recordDispatch(
-    input: Readonly<{
-      payoutId: string;
-      attemptId: string;
-      approvalDigest: string;
-      requestIdentity: string;
-    }>,
-  ): Promise<void>;
   recordProviderTransfer(
     input: Readonly<{
       payoutId: string;
@@ -48,7 +40,7 @@ export interface PayoutAttemptStore {
       providerTransferId: string;
       fundingOperationId: string;
     }>,
-  ): Promise<void>;
+  ): Promise<boolean>;
 }
 
 export type PayoutExecutionResult =
@@ -59,80 +51,38 @@ export type PayoutExecutionResult =
       actionCode: "funding_required" | "funding_rejected";
     }>
   | Readonly<{ kind: "rejected"; reason: string }>
-  | Readonly<{ kind: "indeterminate"; operation: PayoutIndeterminateOperation }>
-  | Readonly<{ kind: "not_executable"; reason: PayoutRefusal }>;
-
-type PayoutRefusal =
-  | "approval_expired"
-  | "approval_digest_mismatch"
-  | "plan_invalid"
-  | "economics_changed";
-
-export type SupplierPayoutPlanValidator = (
-  plan: SupplierPayoutExecutionPlan,
-) =>
   | Readonly<{
-      ok: true;
-      value: Readonly<{ economicsDigest: string; matchesApproval: boolean }>;
-    }>
-  | Readonly<{ ok: false }>;
+      kind: "indeterminate";
+      operation: PayoutIndeterminateOperation;
+    }>;
 
 type PayoutExecutionInput = Readonly<{
   plan: SupplierPayoutExecutionPlan;
   attemptId: string;
-  payoutApprovalDigest: string;
-  now: string;
   provider: SupplierPayoutProvider;
   store: PayoutAttemptStore;
-  validate: SupplierPayoutPlanValidator;
 }>;
 
-type PayoutFundingInput = Readonly<{
-  plan: Variant<SupplierPayoutExecutionPlan, "wise">;
-  attemptId: string;
-  providerTransferId: string;
-  payoutApprovalDigest: string;
-  now: string;
-  provider: SupplierPayoutProvider;
-  store: PayoutAttemptStore;
-  validate: SupplierPayoutPlanValidator;
-}>;
+type PayoutFundingInput = PayoutExecutionInput &
+  Readonly<{
+    plan: Variant<SupplierPayoutExecutionPlan, "wise">;
+    providerTransferId: string;
+  }>;
 
-function executionRefusal(
-  input: Pick<
-    PayoutExecutionInput,
-    "plan" | "payoutApprovalDigest" | "now" | "validate"
-  >,
-): PayoutRefusal | null {
-  const validated = input.validate(input.plan);
-  if (!validated.ok) return "plan_invalid";
-  if (!validated.value.matchesApproval) return "economics_changed";
-  if (validated.value.economicsDigest !== input.payoutApprovalDigest)
-    return "approval_digest_mismatch";
-  const deadline = Date.parse(input.plan.seal.executionDeadline);
-  const now = Date.parse(input.now);
-  if (!Number.isFinite(deadline) || !Number.isFinite(now) || deadline <= now)
-    return "approval_expired";
-  if (input.plan.kind === "wise") {
-    const rateExpiresAt = Date.parse(input.plan.rateExpiresAt);
-    if (!Number.isFinite(rateExpiresAt) || rateExpiresAt <= now)
-      return "approval_expired";
-  }
-  return null;
+export function payoutPlanIsInTime(
+  plan: SupplierPayoutExecutionPlan,
+  now: number,
+): boolean {
+  return (
+    Date.parse(plan.seal.executionDeadline) > now &&
+    (plan.kind !== "wise" || Date.parse(plan.rateExpiresAt) > now)
+  );
 }
 
 export async function executeSupplierPayout(
   input: PayoutExecutionInput,
 ): Promise<PayoutExecutionResult> {
-  const refusal = executionRefusal(input);
-  if (refusal !== null) return { kind: "not_executable", reason: refusal };
   const requestIdentity = input.plan.seal.idempotencyKey;
-  await input.store.recordDispatch({
-    payoutId: input.plan.subject.payoutId,
-    attemptId: input.attemptId,
-    approvalDigest: input.payoutApprovalDigest,
-    requestIdentity,
-  });
   let created: PayoutProviderOutcome;
   try {
     created = await input.provider.createTransfer(input.plan);
@@ -150,41 +100,39 @@ export async function executeSupplierPayout(
       operation: { kind: "transfer_creation", requestIdentity },
     };
   }
+  const { providerTransferId } = created;
   await input.store.recordProviderTransfer({
     payoutId: input.plan.subject.payoutId,
     attemptId: input.attemptId,
-    providerTransferId: created.providerTransferId,
+    providerTransferId,
   });
-  if (input.plan.kind === "gmo_aozora") {
-    return {
-      kind: "provider_pending",
-      providerTransferId: created.providerTransferId,
-    };
-  }
-  return fundSupplierPayoutTransfer({
+  if (input.plan.kind === "gmo_aozora")
+    return { kind: "provider_pending", providerTransferId };
+  const funded = await fundSupplierPayoutTransfer({
+    ...input,
     plan: input.plan,
-    attemptId: input.attemptId,
-    providerTransferId: created.providerTransferId,
-    payoutApprovalDigest: input.payoutApprovalDigest,
-    now: input.now,
-    provider: input.provider,
-    store: input.store,
-    validate: input.validate,
+    providerTransferId,
   });
+  return (
+    funded ?? {
+      kind: "provider_action_required",
+      providerTransferId,
+      actionCode: "funding_required",
+    }
+  );
 }
 
 export async function fundSupplierPayoutTransfer(
   input: PayoutFundingInput,
-): Promise<PayoutExecutionResult> {
-  const refusal = executionRefusal(input);
-  if (refusal !== null) return { kind: "not_executable", reason: refusal };
+): Promise<PayoutExecutionResult | null> {
   const fundingOperationId = `funding:${input.attemptId}`;
-  await input.store.recordFundingDispatch({
+  const isRecorded = await input.store.recordFundingDispatch({
     payoutId: input.plan.subject.payoutId,
     attemptId: input.attemptId,
     providerTransferId: input.providerTransferId,
     fundingOperationId,
   });
+  if (!isRecorded) return null;
   let funded: PayoutProviderOutcome;
   try {
     funded = await input.provider.fundTransfer(

@@ -28,11 +28,15 @@ import {
 import {
   executeSupplierPayout,
   fundSupplierPayoutTransfer,
+  payoutPlanIsInTime,
   type PayoutAttemptStore,
-  type SupplierPayoutPlanValidator,
+  type PayoutExecutionResult,
   type SupplierPayoutProvider,
 } from "./executor";
-import { listSupplierPayoutAttempts } from "../data/supplier-payout-attempt";
+import {
+  dispatchSupplierPayout,
+  listSupplierPayoutAttempts,
+} from "../data/supplier-payout-attempt";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever, isRecord } from "@kiji-kinetics/std";
@@ -54,7 +58,7 @@ type PayoutProposalResult =
       existing?: SupplierPayoutRow;
     }>;
 
-export type PayableCommandRunner = (
+type PayableCommandRunner = (
   input: Readonly<{
     payable: unknown;
     command: unknown;
@@ -257,6 +261,13 @@ async function persistSupplierPayoutProposal(persistence: {
   return (writes[0]?.meta.changes ?? 0) === 1;
 }
 
+type SupplierPayoutPlanValidator = (plan: SupplierPayoutExecutionPlan) =>
+  | Readonly<{
+      ok: true;
+      value: Readonly<{ economicsDigest: string; matchesApproval: boolean }>;
+    }>
+  | Readonly<{ ok: false }>;
+
 type PayoutApprovalError =
   | "payout_not_found"
   | "not_awaiting_approval"
@@ -379,7 +390,6 @@ export async function submitSupplierPayout(
     now: string;
     provider: SupplierPayoutProvider;
     store: PayoutAttemptStore;
-    validate: SupplierPayoutPlanValidator;
   }>,
 ): Promise<
   | Readonly<{ ok: true; payout: SupplierPayoutRow }>
@@ -410,30 +420,20 @@ export async function submitSupplierPayout(
     payoutSourceReference(sealedPlan) !== input.sourceReference ||
     !payoutPlanMatchesRow(input.plan, payout, input.organisationId) ||
     input.plan.seal.approvalDigest !== sealedPlan.seal.approvalDigest ||
-    !Number.isFinite(Date.parse(input.now)) ||
-    Date.parse(sealedPlan.seal.executionDeadline) <= Date.parse(input.now)
+    !payoutPlanIsInTime(sealedPlan, Date.parse(input.now))
   ) {
     return { ok: false, error: "not_approved" };
   }
-  const covered = await payoutIsCertified({
-    db: input.db,
-    organisationId: input.organisationId,
-    rail: payout.rail,
-    integrationAccountId: payout.integrationAccountId,
-    sourceReference: input.sourceReference,
-    fundingMode: "balance",
-    environment: input.environment,
-    currency: payout.currency,
-    amountMinor: payout.recipientAmountMinor,
-  });
-  if (!covered) {
+  if (!(await payoutIsCertified({ ...input, payout }))) {
     return { ok: false, error: "uncertified_rail" };
   }
 
-  const submitting = await advanceSupplierPayout({
+  const submitting = await dispatchSupplierPayout({
     db: input.db,
     organisationId: input.organisationId,
     payoutId: payout.payoutId,
+    attemptId: input.attemptId,
+    requestIdentity: sealedPlan.seal.idempotencyKey,
     expectedRevision: payout.revision,
     stateKind: "submitting",
     approvalDigest: payout.approvalDigest,
@@ -454,11 +454,8 @@ export async function submitSupplierPayout(
   const executed = await executeSupplierPayout({
     plan: sealedPlan,
     attemptId: input.attemptId,
-    payoutApprovalDigest: payout.approvalDigest,
-    now: input.now,
     provider: input.provider,
     store: input.store,
-    validate: input.validate,
   });
 
   const nextState = stateAfterExecution(
@@ -512,7 +509,6 @@ export async function resumeSupplierPayoutFunding(
     now: string;
     provider: SupplierPayoutProvider;
     store: PayoutAttemptStore;
-    validate: SupplierPayoutPlanValidator;
   }>,
 ): Promise<
   | Readonly<{ ok: true; payout: SupplierPayoutRow }>
@@ -552,11 +548,7 @@ export async function resumeSupplierPayoutFunding(
   }
 
   const now = Date.parse(input.now);
-  if (
-    !Number.isFinite(now) ||
-    Date.parse(plan.seal.executionDeadline) <= now ||
-    Date.parse(plan.rateExpiresAt) <= now
-  ) {
+  if (!payoutPlanIsInTime(plan, now)) {
     return { ok: false, error: "approval_expired" };
   }
   const attempts = await listSupplierPayoutAttempts(
@@ -584,49 +576,24 @@ export async function resumeSupplierPayoutFunding(
   if (conflict !== null) {
     return { ok: false, error: "payout_conflict" };
   }
-  const covered = await payoutIsCertified({
-    db: input.db,
-    organisationId: input.organisationId,
-    rail: payout.rail,
-    integrationAccountId: payout.integrationAccountId,
-    sourceReference: input.sourceReference,
-    fundingMode: "balance",
-    environment: input.environment,
-    currency: payout.currency,
-    amountMinor: payout.recipientAmountMinor,
-  });
-  if (!covered) {
+  if (!(await payoutIsCertified({ ...input, payout }))) {
     return { ok: false, error: "uncertified_rail" };
   }
 
-  let funded: Awaited<ReturnType<typeof fundSupplierPayoutTransfer>>;
-  try {
-    funded = await fundSupplierPayoutTransfer({
-      plan,
-      attemptId: input.attemptId,
-      providerTransferId: input.providerTransferId,
-      payoutApprovalDigest: payout.approvalDigest,
-      now: input.now,
-      provider: input.provider,
-      store: input.store,
-      validate: input.validate,
-    });
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message === "payout_funding_dispatch_conflict"
-    ) {
-      return { ok: false, error: "payout_conflict" };
-    }
-    throw error;
+  const funded = await fundSupplierPayoutTransfer({
+    plan,
+    attemptId: input.attemptId,
+    providerTransferId: input.providerTransferId,
+    provider: input.provider,
+    store: input.store,
+  });
+  if (funded === null) {
+    return { ok: false, error: "payout_conflict" };
   }
-  if (funded.kind === "not_executable") {
-    return { ok: false, error: "approval_expired" };
-  }
-  const state = stateAfterFunding(
+  const state = stateAfterExecution(
     funded,
     input.attemptId,
-    input.providerTransferId,
+    plan.seal.idempotencyKey,
     input.now,
   );
   const advanced = await advanceSupplierPayout({
@@ -698,51 +665,8 @@ function parseFundingRequiredPayoutDocument(
   };
 }
 
-function stateAfterFunding(
-  result: Exclude<
-    import("./executor").PayoutExecutionResult,
-    { readonly kind: "not_executable" }
-  >,
-  attemptId: string,
-  providerTransferId: string,
-  now: string,
-): SupplierPayoutState {
-  switch (result.kind) {
-    case "provider_pending":
-      return {
-        kind: result.kind,
-        providerTransferId,
-        providerState: "accepted",
-        observedAt: now,
-      };
-    case "provider_action_required":
-      return {
-        kind: result.kind,
-        attemptId,
-        providerTransferId,
-        actionCode: result.actionCode,
-        observedAt: now,
-      };
-    case "indeterminate":
-      return {
-        kind: result.kind,
-        attemptId,
-        operation: result.operation,
-        nextInquiryAt: now,
-      };
-    case "rejected":
-      return {
-        kind: "provider_action_required",
-        attemptId,
-        providerTransferId,
-        actionCode: "funding_rejected",
-        observedAt: now,
-      };
-  }
-}
-
 function stateAfterExecution(
-  result: import("./executor").PayoutExecutionResult,
+  result: PayoutExecutionResult,
   attemptId: string,
   requestIdentity: string,
   now: string,
@@ -771,7 +695,6 @@ function stateAfterExecution(
         nextInquiryAt: now,
       };
     case "rejected":
-    case "not_executable":
       return {
         kind: "indeterminate",
         attemptId,

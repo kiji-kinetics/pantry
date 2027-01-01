@@ -36,6 +36,14 @@
     "./simulation": {
       "types": "./src/simulation/index.ts",
       "default": "./src/simulation/index.ts"
+    },
+    "./simulation/command": {
+      "types": "./src/simulation/command.ts",
+      "default": "./src/simulation/command.ts"
+    },
+    "./simulation/suite": {
+      "types": "./src/simulation/suite.ts",
+      "default": "./src/simulation/suite.ts"
     }
   },
   "scripts": {
@@ -43,6 +51,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@types/node": "25.9.3",
     "tsrs": "0.18.0-ts7.1.0-dev.20260929",
     "vitest": "4.1.9"
   }

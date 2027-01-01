@@ -25,13 +25,12 @@ import {
   advanceSupplierPayout,
   listSupplierPayoutsForInquiry,
 } from "../data/supplier-payout-store";
-import { validateSupplierPayoutPlanWithLexicon } from "../commerce-wasm";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import { parseOrganisationId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
-  recoverSupplierPayout,
-  type SupplierPayoutProvider,
-} from "./executor";
+  parseOrganisationId,
+  type OrganisationId,
+} from "@kiji-kinetics/kernel/ids";
+import { recoverSupplierPayout, type SupplierPayoutProvider } from "./executor";
 import { resolveSupplierPayoutProvider } from "../payout-providers/unavailable";
 import { reconcilePayoutInbox } from "./reconciliation";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -168,12 +167,9 @@ export async function recoverUnresolvedPayouts(
       const result = await recoverSupplierPayout({
         plan,
         attemptId: attempt.attemptId,
-        payoutApprovalDigest: payout.approvalDigest,
         operation,
-        now: input.now,
         provider,
         store,
-        validate: validateSupplierPayoutPlanWithLexicon,
       });
       if (
         result.kind !== "provider_pending" &&

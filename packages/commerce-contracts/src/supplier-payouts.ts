@@ -40,7 +40,8 @@ function commerceTimestamp(value: string): string {
 }
 
 function money(amountMinor: number, currency: string): Money {
-  if (!/^[A-Z]{3}$/.test(currency)) rejectCommerce({ code: "invalid_currency" });
+  if (!/^[A-Z]{3}$/.test(currency))
+    rejectCommerce({ code: "invalid_currency" });
   return { amountMinor, currency };
 }
 
@@ -1056,10 +1057,12 @@ export function reconcileSupplierPayout(
       INVALID_OBSERVATION,
     );
     const next = parsePayoutObservation(request.observation);
-    if (!payoutAcceptsKind(request.fromKind, next.kind))
+    const isRepeated = request.fromKind === next.kind;
+    if (!isRepeated && !payoutAcceptsKind(request.fromKind, next.kind))
       rejectCommerce(INVALID_OBSERVATION);
     let command: unknown;
-    if (next.kind === "failed" || next.kind === "cancelled")
+    if (isRepeated) command = { kind: "validate" };
+    else if (next.kind === "failed" || next.kind === "cancelled")
       command = { kind: "release", amount: request.amount, payoutState: next };
     else if (next.kind === "returned" || next.kind === "reversed")
       command = { kind: "restore", amount: request.amount };

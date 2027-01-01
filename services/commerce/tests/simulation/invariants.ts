@@ -2,6 +2,10 @@ import type { DatabaseSync } from "node:sqlite";
 
 import { COMMERCE_MACHINES } from "@kiji-kinetics/commerce-contracts";
 import { UNANSWERED_REFUND_REASON } from "@kiji-kinetics/commerce-contracts/records/api-unplaced-captures";
+import {
+  invariantsOf,
+  type HoldInvariant,
+} from "@kiji-kinetics/std/simulation";
 
 import { DAY } from "../komoju-desk.ts";
 
@@ -38,24 +42,9 @@ const INVARIANTS = {
   idle_costs_nothing: "§12, §18: an idle merchant has no alarm and no write",
 } as const;
 
-export type InvariantName = keyof typeof INVARIANTS;
+type InvariantName = keyof typeof INVARIANTS;
 
-export class InvariantError extends Error {
-  readonly invariant: InvariantName;
-
-  constructor(invariant: InvariantName, detail: string) {
-    super(`${invariant} (${INVARIANTS[invariant]}): ${detail}`);
-    this.invariant = invariant;
-  }
-}
-
-function hold(
-  condition: boolean,
-  invariant: InvariantName,
-  detail: () => string,
-): asserts condition {
-  if (!condition) throw new InvariantError(invariant, detail());
-}
+export const hold: HoldInvariant<InvariantName> = invariantsOf(INVARIANTS);
 
 type Row = Record<string, string | number | null>;
 
@@ -160,7 +149,7 @@ export class CafeInvariants {
           row.allocated === row.held &&
           row.onHand === row.moved,
         "stock_adds_up",
-        () => JSON.stringify(row),
+        () => row,
       );
   }
 
@@ -210,9 +199,7 @@ export class CafeInvariants {
                 AS checkoutId
        FROM commerce_order`,
     )) {
-      hold(!placed.has(row.checkoutId), "one_order_for_a_checkout", () =>
-        JSON.stringify(row),
-      );
+      hold(!placed.has(row.checkoutId), "one_order_for_a_checkout", () => row);
       placed.add(row.checkoutId);
     }
     for (const row of this.#payments()) {
@@ -222,12 +209,12 @@ export class CafeInvariants {
       hold(
         provider?.capturedAt != null && provider.amount === row.amount,
         "payment_matches_provider",
-        () => JSON.stringify({ row, provider }),
+        () => ({ row, provider }),
       );
       hold(
         Number(row.refunded) <= Number(row.amount),
         "refund_within_capture",
-        () => JSON.stringify(row),
+        () => row,
       );
     }
   }
@@ -254,9 +241,7 @@ export class CafeInvariants {
     const old = this.#cafe.refundPosts.find(
       ({ state, ageMs }) => state === "requested" && ageMs >= DAY,
     );
-    hold(old === undefined, "old_refund_waits_for_staff", () =>
-      JSON.stringify(old),
-    );
+    hold(old === undefined, "old_refund_waits_for_staff", () => old);
     const live = new Set<string>();
     for (const payment of this.#cafe.komoju.all()) {
       const refunded = payment.refunds.reduce((sum, it) => sum + it.amount, 0);
@@ -264,7 +249,7 @@ export class CafeInvariants {
         refunded === 0 ||
           (payment.capturedAt !== null && refunded <= payment.amount),
         "refund_within_capture",
-        () => JSON.stringify(payment),
+        () => payment,
       );
       const named = payment.refunds
         .map((refund) => refund.description)
@@ -272,13 +257,13 @@ export class CafeInvariants {
       hold(
         new Set(named).size === named.length,
         "one_provider_refund_for_an_attempt",
-        () => JSON.stringify(payment),
+        () => payment,
       );
       if (payment.session !== null && payment.capturedAt === null) continue;
       hold(
         !live.has(payment.externalOrderNum),
         "one_provider_payment_for_an_attempt",
-        () => JSON.stringify(payment),
+        () => payment,
       );
       live.add(payment.externalOrderNum);
     }
@@ -298,7 +283,7 @@ export class CafeInvariants {
     const { database, komoju, posted } = this.#cafe;
     const none = (invariant: InvariantName, sql: string) => {
       const left = rows(database, sql);
-      hold(left.length === 0, invariant, () => JSON.stringify(left));
+      hold(left.length === 0, invariant, () => left);
     };
     const recorded = new Set(
       [
@@ -317,7 +302,7 @@ export class CafeInvariants {
       hold(
         payment.capturedAt === null || recorded.has(payment.id),
         "provider_money_has_a_record",
-        () => JSON.stringify(payment),
+        () => payment,
       );
     none(
       "no_open_refund",
@@ -346,7 +331,7 @@ export class CafeInvariants {
             (it) => it.description === "by hand" || known.includes(it),
           ),
         "refund_records_match_provider",
-        () => JSON.stringify({ row, succeeded, provider }),
+        () => ({ row, succeeded, provider }),
       );
     }
     none(
@@ -373,8 +358,6 @@ export class CafeInvariants {
          SELECT MIN(merchant_revision) FROM webhook_delivery)`,
     );
     const missing = events.filter((event) => !posted.has(String(event.id)));
-    hold(missing.length === 0, "each_event_is_posted", () =>
-      JSON.stringify(missing),
-    );
+    hold(missing.length === 0, "each_event_is_posted", () => missing);
   }
 }

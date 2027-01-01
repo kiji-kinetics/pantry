@@ -42,38 +42,3 @@ export function payoutPlan(
   plan.seal.approvalDigest = proof.value.economicsDigest;
   return plan;
 }
-
-export function wisePayoutPlan(
-  organisationId: string,
-): SupplierPayoutExecutionPlan {
-  const gmo = payoutPlan(organisationId);
-  const plan: SupplierPayoutExecutionPlan = {
-    kind: "wise",
-    subject: gmo.subject,
-    integrationAccountId: "integration_wise",
-    profileId: "profile_1",
-    funding: "balance",
-    destinationRevisionId: "destination_revision_1",
-    providerRecipientId: "recipient_1",
-    quoteId: "quote_1",
-    paymentOptionId: "option_1",
-    payInMethod: "BALANCE",
-    payOutMethod: "BANK_TRANSFER",
-    amountBasis: "recipient_receives",
-    sourceTotal: { amountMinor: 10100, currency: "JPY" },
-    targetAmount: { amountMinor: 10000, currency: "JPY" },
-    feeTotal: { amountMinor: 100, currency: "JPY" },
-    taxTotal: { amountMinor: 0, currency: "JPY" },
-    feeCeiling: { amountMinor: 500, currency: "JPY" },
-    rate: "1",
-    rateExpiresAt: "2026-09-07T00:00:00Z",
-    transferRequirementsDigest: "cd".repeat(32),
-    customerTransactionId: "payout-request-1",
-    supplierReference: "INV-1",
-    seal: gmo.seal,
-  };
-  const proof = validateSupplierPayoutPlanWithLexicon(plan);
-  if (!proof.ok) throw new Error(JSON.stringify(proof.error));
-  plan.seal.approvalDigest = proof.value.economicsDigest;
-  return plan;
-}

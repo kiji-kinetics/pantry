@@ -8,12 +8,11 @@ import {
   markPayoutEvent,
   type SupplierPayoutEvent,
 } from "../data/supplier-payout-event-inbox";
-import { readSupplierPayable } from "../data/supplier-payable-store";
 import {
   payoutSourceReference,
   readSealedPayoutPlan,
 } from "../data/supplier-payout-plan";
-import { readSupplierPayout } from "../data/supplier-payout-store";
+import { readSupplierPayoutWithPayable } from "../data/supplier-payout-store";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { isRecord } from "@kiji-kinetics/std";
 
@@ -66,8 +65,13 @@ async function reconcilePayoutEvent(
   const match = matches.results[0];
   if (match === undefined) return "waiting";
   if (matches.results.length !== 1) return conflict(db, organisationId, event);
-  const payout = await readSupplierPayout(db, organisationId, match.payoutId);
-  if (payout === undefined) return "waiting";
+  const stored = await readSupplierPayoutWithPayable(
+    db,
+    organisationId,
+    match.payoutId,
+  );
+  if (stored === undefined) return "waiting";
+  const { payout, payable } = stored;
   const plan = readSealedPayoutPlan(payout, organisationId);
   const environment = await readOrganisationEnvironment(db, organisationId);
   if (
@@ -85,13 +89,7 @@ async function reconcilePayoutEvent(
       (match.providerTransferId !== null || match.fundingOperationId !== null))
   )
     return conflict(db, organisationId, event);
-  const payable = await readSupplierPayable(
-    db,
-    organisationId,
-    payout.payableId,
-  );
   if (
-    payable === undefined ||
     payable.merchantId !== plan.subject.merchantId ||
     payable.supplierId !== payout.supplierId ||
     payable.purchaseRequestId !== payout.purchaseRequestId
@@ -107,7 +105,8 @@ async function reconcilePayoutEvent(
       : -1;
   if (
     event.occurredAt < previousAt ||
-    event.observation.kind === payout.stateKind
+    (event.occurredAt === previousAt &&
+      event.observation.kind === payout.stateKind)
   ) {
     await markPayoutEvent(db, organisationId, event, "applied");
     return "applied";

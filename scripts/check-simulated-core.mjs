@@ -2,7 +2,7 @@
 import { runCountRatchet } from "./lib/count-ratchet.mjs";
 
 const CORE =
-  /^(services\/commerce\/src|packages\/commerce-(client|contracts|query-sqlite)\/src|packages\/std\/src\/simulation)\/.*(?<!\.type-fixtures)\.ts$/u;
+  /^(services\/commerce\/src|packages\/commerce-(client|contracts|query-sqlite)\/src|packages\/std\/src\/simulation|areas\/commerce\/server\/payouts)\/.*(?<!\.type-fixtures)\.ts$/u;
 
 const SOURCES = "services/commerce/src/system-sources.ts";
 
