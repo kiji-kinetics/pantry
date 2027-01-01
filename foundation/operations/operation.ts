@@ -4,7 +4,7 @@ import type {
   OperationWords,
   PendingOperationFact,
 } from "@kiji-kinetics/control-api";
-import type { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type {
   ControlRole,
   OrganisationMember,
@@ -377,6 +377,18 @@ export function defineOperation<
       return result;
     },
   };
+}
+
+export function requiredMemberGrant(
+  operation: Pick<Operation, "authority">,
+): CapabilityKey | null {
+  switch (operation.authority.capability) {
+    case CAPABILITY_KEYS.commercePurchasingManage:
+    case CAPABILITY_KEYS.commerceSupplierCreate:
+      return CAPABILITY_KEYS.commercePurchasingManage;
+    default:
+      return null;
+  }
 }
 
 export function decideRoleOf(

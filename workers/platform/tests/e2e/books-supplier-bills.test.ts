@@ -32,7 +32,7 @@ import {
   lastScriptedOutput,
   scriptedChat,
 } from "./scripted-agent-support";
-import { operate } from "./operation-support";
+import { grantOwnerPurchasing, operate } from "./operation-support";
 
 const MERCHANT_ID = "merchant_books_supplier_bills";
 const MILL = "takanashi-mill";
@@ -112,6 +112,7 @@ it(
       value: { outcome: "applied" },
     });
 
+    await grantOwnerPurchasing(owner);
     expect(
       (
         await commercePost(fixture, "operations/purchasing.activate", {

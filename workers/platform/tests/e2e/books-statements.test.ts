@@ -49,7 +49,7 @@ import {
   joinMember,
   type Member,
 } from "./memory-support";
-import { operate } from "./operation-support";
+import { grantOwnerPurchasing, operate } from "./operation-support";
 import { network } from "./network";
 import { organisationDatabase } from "./organisation-database";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
@@ -167,6 +167,7 @@ it(
         operatorCommerce.setShopHours(merchantId, { hours: HOURS }),
       );
       const shop = { organisationId, owner };
+      await grantOwnerPurchasing(owner);
       const purchasing = await operate(shop, owner, "purchasing.activate", {});
       expect(purchasing.status, JSON.stringify(purchasing.body)).toBe(200);
       const supplier = await operate(shop, owner, "supplier.create", {

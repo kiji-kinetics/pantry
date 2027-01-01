@@ -281,6 +281,7 @@ async function previewFetch(input: RequestInfo | URL): Promise<Response> {
   }
   return Response.json({
     ok: true,
+    canManagePurchasing: true,
     metadata: {
       kind: "enumerated",
       organisationId: "organisation_preview",

@@ -51,7 +51,7 @@ import {
 } from "./gmail-mailbox-support";
 import { installMemoryFixture, type MemoryFixture } from "./memory-support";
 import { network } from "./network";
-import { operate } from "./operation-support";
+import { grantOwnerPurchasing, operate } from "./operation-support";
 import { providerClient } from "./pi-sdk-effect-support";
 import { openRouterText, openRouterToolCall } from "./slack-journey-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
@@ -115,6 +115,7 @@ it(
     });
     if (!demo.ok) throw new Error(JSON.stringify(demo.error));
     const lotId = await receiveLot(fixture);
+    await grantOwnerPurchasing(owner);
     expect(
       (
         await commercePost(fixture, "operations/purchasing.activate", {

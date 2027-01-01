@@ -10,10 +10,13 @@ import {
 } from "@kiji-kinetics/kitchen-control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
+import { PlanJourney } from "./production-plan-support";
+import { revokeGrant } from "./access-route-support";
 import { writeArtifact } from "./bake-support";
 import { offeredToolNames } from "./model-request-support";
 import { pageOnScreen } from "./read-journey-support";
 import { ChatSteps, heard } from "./chat-steps-support";
+import { patchCommerceEntry } from "./commerce-support";
 import { trustShopDeliveries } from "./commerce-journey-support";
 import { controlBase, send } from "./device-fleet-support";
 import {
@@ -48,14 +51,17 @@ it(
     await grantToRoles(
       owner,
       [
-        CAPABILITY_KEYS.commerceStockRequestChange,
+        CAPABILITY_KEYS.commercePurchasingManage,
         CAPABILITY_KEYS.commerceSupplierCreate,
       ],
       ["owner", "admin"],
     );
     await grantToRoles(
       owner,
-      [CAPABILITY_KEYS.commerceProductionRequestAdvance],
+      [
+        CAPABILITY_KEYS.commerceStockRequestChange,
+        CAPABILITY_KEYS.commerceProductionRequestAdvance,
+      ],
       ["owner", "operator"],
     );
     const model = new ChatSteps();
@@ -343,6 +349,53 @@ it(
       notes: "Two bags, by van.",
       expectedRevision: null,
     };
+    const records = new PlanJourney(organisationId, MERCHANT, owner.session);
+    const listId = "replenishment_queue";
+    const original = await records.readEntry(listId, purchase.id);
+    const move = await patchCommerceEntry(
+      organisationId,
+      operator.session,
+      purchase.id,
+      {
+        kind: "patch_commerce_list_entry",
+        command: {
+          target: {
+            entry: {
+              entryId: purchase.id,
+              listId,
+              revision: purchase.revision,
+            },
+            expectedRevision: purchase.revision,
+          },
+          expectedListRevision: Number(original.listRevision),
+          attributeValues: original.entry.attributeValues.map(moveToRequested),
+        },
+      },
+      "operator-purchase-move",
+    );
+    expect(move.status, JSON.stringify(move.body)).toBe(403);
+    expect(move.body).toMatchObject({ error: "operation_grant_required" });
+    const blocked = await operate(
+      fixture,
+      operator,
+      "purchase_request.update",
+      order,
+    );
+    expect(blocked.status).toBe(403);
+    expect(blocked.body).toMatchObject({ error: "operation_grant_required" });
+    const recheck = await operate(
+      fixture,
+      operator,
+      "purchasing.reconcile",
+      {},
+    );
+    expect(recheck.status).toBe(403);
+    const readOnly = await send(
+      `${base}/published-resources`,
+      operator.session,
+      "GET",
+    );
+    expect(readOnly.body).toMatchObject({ canManagePurchasing: false });
     await model.turn(
       fixture,
       operator,
@@ -410,6 +463,17 @@ it(
       outcome: { requestId: purchase.id, status: "expected", changed: false },
     });
     expect(await waitingOperations(fixture, admin)).toEqual([]);
+    await grantToRoles(
+      owner,
+      [CAPABILITY_KEYS.commercePurchasingManage],
+      ["operator"],
+    );
+    const editable = await send(
+      `${base}/published-resources`,
+      operator.session,
+      "GET",
+    );
+    expect(editable.body).toMatchObject({ canManagePurchasing: true });
     const sameOrder = await operate(
       fixture,
       operator,
@@ -430,6 +494,78 @@ it(
       error: "request_changed",
       words: { en: expect.stringContaining("Nothing was saved") },
     });
+    const changed = await operate(
+      fixture,
+      operator,
+      "purchase_request.update",
+      {
+        ...order,
+        notes: "Confirm delivery at the back door.",
+      },
+    );
+    expect(changed.body).toMatchObject({
+      outcome: { requestId: purchase.id, changed: true },
+    });
+    await model.turn(
+      fixture,
+      operator,
+      operatorChat,
+      "Change the flour delivery note.",
+      [
+        model.find("purchase_request_update"),
+        model.call("purchase_request_update", order),
+        model.reply("Confirm the new delivery note."),
+      ],
+      production,
+    );
+    const beforeRevocation = await records.readEntry(listId, purchase.id);
+    const [pending] = await waitingOperations(fixture, operator);
+    if (pending === undefined) throw new Error("No purchase confirmation");
+    expect(pending.operation).toBe("purchase_request.update");
+    await revokeGrant(
+      organisationId,
+      owner.session,
+      CAPABILITY_KEYS.commercePurchasingManage,
+      { kind: "organisation_role", label: "Operators" },
+    );
+    const revoked = await decideOperation(fixture, operator, pending, "allow");
+    expect(revoked.status).toBe(403);
+    expect(revoked.body).toMatchObject({ error: "operation_grant_required" });
+    expect(await waitingOperations(fixture, operator)).toEqual([]);
+    const reopened = await send(
+      `${controlBase(organisationId)}/chat?conversation=${operatorChat}`,
+      operator.session,
+      "GET",
+    );
+    expect(reopened.body).toMatchObject({
+      operationDecisions: expect.arrayContaining([
+        expect.objectContaining({ id: pending.id, mayDecide: false }),
+      ]),
+    });
+    const afterRevoke = await operate(
+      fixture,
+      operator,
+      "purchase_request.update",
+      order,
+    );
+    expect(afterRevoke.status).toBe(403);
+    expect(await records.readEntry(listId, purchase.id)).toEqual(
+      beforeRevocation,
+    );
+    const restored = await send(
+      `${base}/published-resources`,
+      operator.session,
+      "GET",
+    );
+    expect(restored.body).toMatchObject({ canManagePurchasing: false });
+    results.purchasing = {
+      board: move.status,
+      blocked: blocked.status,
+      recheck: recheck.status,
+      changed: changed.body,
+      revokedCard: revoked.status,
+      revokedPage: afterRevoke.status,
+    };
     results.order = { card: orderCard, answer: ordered.body };
 
     await model.turn(fixture, admin, chat, "When does the flour come?", [
@@ -460,7 +596,7 @@ it(
         { operation: "production_request.advance", status: "failed", n: 1 },
         { operation: "production_request.create", status: "done", n: 1 },
         { operation: "production_request.create", status: "failed", n: 1 },
-        { operation: "purchase_request.update", status: "done", n: 1 },
+        { operation: "purchase_request.update", status: "done", n: 2 },
         { operation: "purchase_request.update", status: "failed", n: 1 },
       ]),
       agent: [
@@ -468,6 +604,7 @@ it(
         { operation: "production_request.advance", status: "failed", n: 1 },
         { operation: "purchase_request.update", status: "done", n: 2 },
         { operation: "purchase_request.update", status: "failed", n: 1 },
+        { operation: "purchase_request.update", status: "staged", n: 1 },
       ],
     });
 
@@ -491,6 +628,16 @@ it(
     });
   },
 );
+
+function moveToRequested(
+  attribute: import("@kiji-kinetics/commerce-contracts").ListEntryAttributeValue,
+): unknown {
+  const value =
+    attribute.attributeId === "status"
+      ? { kind: "status", value: "requested" }
+      : attribute.value;
+  return { ...attribute, value };
+}
 
 function isPurchaseTool(tool: string): boolean {
   return (

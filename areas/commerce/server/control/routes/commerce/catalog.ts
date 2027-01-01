@@ -1,4 +1,5 @@
 import { pantryCommerceAccess } from "@kiji-kinetics/area-commerce-contract/server/client";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   connectedStockOverview,
@@ -40,6 +41,7 @@ import {
 } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import {
   authorizeOrganisationJsonPost,
+  memberHasCapability,
   authorizeOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
 import {
@@ -348,7 +350,16 @@ export async function handleCommercePublishedResources(
     merchantId: binding.merchantId,
   });
   return result.ok
-    ? controlJson({ ok: true, metadata: result.value })
+    ? controlJson({
+        ok: true,
+        metadata: result.value,
+        canManagePurchasing:
+          authorized.membership.role !== "viewer" &&
+          (await memberHasCapability(
+            authorized,
+            CAPABILITY_KEYS.commercePurchasingManage,
+          )),
+      })
     : publishedResourceBoundaryErrorResponse(result.error);
 }
 

@@ -4,6 +4,10 @@ import type {
   CommerceEntityPlaneError,
   CommerceMutationReceiptV1,
 } from "@kiji-kinetics/commerce-contracts";
+import {
+  REPLENISHMENT_QUEUE_LIST_ID,
+  SUPPLIER_DIRECTORY_LIST_ID,
+} from "@kiji-kinetics/commerce-client";
 import type { CommerceEntityPlaneClient } from "@kiji-kinetics/commerce-client";
 
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -11,6 +15,13 @@ import { resolvePublishedResponsibilityScope } from "./published-resources";
 import { type PublishedResourceBoundaryError } from "@kiji-kinetics/area-commerce-contract/server/types";
 import type { CommerceListEntryPatchCommand } from "./routes";
 import type { Variant } from "@kiji-kinetics/type-utils";
+
+export function isPurchasingList(listId: string): boolean {
+  return (
+    listId === REPLENISHMENT_QUEUE_LIST_ID ||
+    listId === SUPPLIER_DIRECTORY_LIST_ID
+  );
+}
 
 type ListEntryMutationClient = Pick<
   CommerceEntityPlaneClient,

@@ -89,7 +89,8 @@ export type CommerceCollectionSelectionInput =
 export type CommercePublishedResourceMetadata = Variant<
   CommerceEntityPlanePublishedResourceMetadataResponse,
   "enumerated"
->;
+> &
+  Readonly<{ canManagePurchasing: boolean }>;
 
 export async function readCommerceGraph(
   organisationId: string,
@@ -130,6 +131,7 @@ export async function readPublishedCommerceResources(
   if (
     !isRecord(response) ||
     response.ok !== true ||
+    typeof response.canManagePurchasing !== "boolean" ||
     !("metadata" in response)
   ) {
     throw new Error("Published commerce resource response is invalid.");
@@ -147,7 +149,7 @@ export async function readPublishedCommerceResources(
       "Published commerce resource response belongs to another organisation.",
     );
   }
-  return metadata;
+  return { ...metadata, canManagePurchasing: response.canManagePurchasing };
 }
 
 export async function readCommerceActivity(

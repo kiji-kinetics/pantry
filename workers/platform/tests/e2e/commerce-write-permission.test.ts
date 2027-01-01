@@ -15,7 +15,7 @@ import {
 } from "./access-route-support";
 import {
   commerceClient,
-  commerceHeaders,
+  patchCommerceEntry,
   commerceWorkspace,
   connectCommerceFixture,
 } from "./commerce-support";
@@ -68,7 +68,7 @@ async function listEntryPermissionJourney({
 
   const move = await cardMove(shop, requestId, 3);
   const key = `board-move-${crypto.randomUUID()}`;
-  const refused = await patchEntry(
+  const refused = await patchCommerceEntry(
     organisationId,
     owner.session,
     requestId,
@@ -90,7 +90,7 @@ async function listEntryPermissionJourney({
 
   await changeMode(organisationId, owner.session, LIST_ENTRY_PATCH, "enabled");
 
-  const moved = await patchEntry(
+  const moved = await patchCommerceEntry(
     organisationId,
     owner.session,
     requestId,
@@ -162,22 +162,6 @@ async function quantity(
   };
 }
 
-async function patchEntry(
-  organisationId: string,
-  session: IssuedControlSession,
-  entryId: string,
-  move: CardMove,
-  key: string,
-): Promise<Readonly<{ status: number; body: unknown }>> {
-  const headers = commerceHeaders(session);
-  headers.set("idempotency-key", key);
-  const response = await exports.default.fetch(
-    `https://localhost/v1/control/organisations/${organisationId}/commerce/list-entries/${encodeURIComponent(entryId)}/patch`,
-    { method: "POST", headers, body: JSON.stringify(move, bigintAsNumber) },
-  );
-  return { status: response.status, body: await response.json() };
-}
-
 async function currentMode(
   organisationId: string,
   session: IssuedControlSession,
@@ -235,8 +219,4 @@ async function changeMode(
     },
   );
   expect(response.status, await response.clone().text()).toBe(200);
-}
-
-function bigintAsNumber(_key: string, value: unknown): unknown {
-  return typeof value === "bigint" ? Number(value) : value;
 }

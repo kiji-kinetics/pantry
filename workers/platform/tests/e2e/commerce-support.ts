@@ -2,7 +2,7 @@ import { requireOrganisationBootstrap } from "../organisation-execution-fixture"
 import { organisationDatabase } from "./organisation-database";
 import { isRecord } from "@kiji-kinetics/std";
 import { COMMERCE_API_SCOPES } from "@kiji-kinetics/commerce-client";
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import {
   issueControlSession,
   upsertUser,
@@ -227,4 +227,24 @@ export function commerceHeaders(session: IssuedControlSession): Headers {
     cookie: `pantry_session=${session.token}; pantry_csrf=${session.csrfToken}`,
     "x-pantry-csrf": session.csrfToken,
   });
+}
+
+export async function patchCommerceEntry(
+  organisationId: string,
+  session: IssuedControlSession,
+  entryId: string,
+  move: Record<string, unknown>,
+  key: string,
+): Promise<Readonly<{ status: number; body: unknown }>> {
+  const headers = commerceHeaders(session);
+  headers.set("idempotency-key", key);
+  const response = await exports.default.fetch(
+    `https://localhost/v1/control/organisations/${organisationId}/commerce/list-entries/${encodeURIComponent(entryId)}/patch`,
+    { method: "POST", headers, body: JSON.stringify(move, bigintAsNumber) },
+  );
+  return { status: response.status, body: await response.json() };
+}
+
+function bigintAsNumber(_key: string, value: unknown): unknown {
+  return typeof value === "bigint" ? Number(value) : value;
 }

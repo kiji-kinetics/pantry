@@ -5,6 +5,7 @@ import type {
   PendingOperation,
 } from "@kiji-kinetics/control-api";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import type { ConversationId } from "@kiji-kinetics/control-api/ids";
@@ -201,6 +202,16 @@ export async function openDemoShop(
   });
   if (!demo.ok) throw new Error(JSON.stringify(demo.error));
   return demo.value.resources.products.map((product) => product.id);
+}
+
+export function grantOwnerPurchasing(
+  owner: Pick<Member, "organisationId" | "session">,
+): Promise<void> {
+  return grantToRoles(
+    owner,
+    [CAPABILITY_KEYS.commercePurchasingManage],
+    ["owner"],
+  );
 }
 
 type GrantedRole = "owner" | "admin" | "operator";

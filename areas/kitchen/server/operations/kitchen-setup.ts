@@ -217,7 +217,7 @@ export const purchasingActivate = defineOperation({
   refusals: {},
   subject: () => ({ type: "commerce_list", id: PURCHASE_LIST }),
   authority: {
-    capability: CAPABILITY_KEYS.commerceStockRequestChange,
+    capability: CAPABILITY_KEYS.commercePurchasingManage,
     role: "admin",
     readRole: "viewer",
   },
@@ -273,7 +273,7 @@ export const purchasingReconcile = defineOperation({
   refusals: {},
   subject: () => ({ type: "commerce_list", id: PURCHASE_LIST }),
   authority: {
-    capability: CAPABILITY_KEYS.commerceStockRequestChange,
+    capability: CAPABILITY_KEYS.commercePurchasingManage,
     role: "operator",
     readRole: "viewer",
   },

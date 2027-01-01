@@ -8,7 +8,10 @@ import {
   type PendingOperation,
 } from "@kiji-kinetics/control-api";
 import { CAFE_STOREFRONT_ID } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
-import { CAPABILITY_CATALOGUE } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import {
+  CAPABILITY_CATALOGUE,
+  CAPABILITY_KEYS,
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { approvalFollowUpOutcome } from "@kiji-kinetics/conversation/actors/case/approval-follow-up";
 import {
   conversationCaseId,
@@ -246,7 +249,9 @@ export async function openWeekendShop(
           .map((id) => toolPermission(id.replaceAll(".", "_")))
           .filter(
             (capability): capability is string =>
-              capability !== null && platform.has(capability),
+              capability !== null &&
+              capability !== CAPABILITY_KEYS.commercePurchasingManage &&
+              platform.has(capability),
           ),
       ),
     ],
