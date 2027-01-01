@@ -14,6 +14,7 @@ import {
 import { wakeWatches } from "./event-watch";
 import {
   allowOperation,
+  hasOperationGrant,
   roleReaches,
   type AllowAnswer,
   type FlowAnswer,
@@ -54,6 +55,7 @@ export type OperationCardId = Readonly<{ decisionId: string; digest: string }>;
 type AnsweredOperation =
   | Readonly<{ kind: "not_found" }>
   | Readonly<{ kind: "role"; operation: Operation<Env> }>
+  | Readonly<{ kind: "grant_required" }>
   | Readonly<{ kind: "phrase_refused" }>
   | Readonly<{ kind: "denied"; operation: Operation<Env> }>
   | Readonly<{
@@ -110,6 +112,11 @@ export async function answerOperation(
   if (operation === null) return { kind: "not_found" };
   if (!roleReaches(member.role, operation.authority.role))
     return { kind: "role", operation };
+  if (
+    given.answer === "allow" &&
+    !(await hasOperationGrant(operation, scope, member))
+  )
+    return { kind: "grant_required" };
   if (
     factor === "phrase" &&
     (decision.level > HIGHEST_SPOKEN_LEVEL ||

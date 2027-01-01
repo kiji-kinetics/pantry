@@ -10,7 +10,7 @@ import {
 } from "../books-support";
 import { readPortalCosts, saveCost } from "../costs-support";
 import { type Member, type MemoryFixture } from "../memory-support";
-import { operate } from "../operation-support";
+import { grantOwnerPurchasing, operate } from "../operation-support";
 
 export const MILL = "takanashi-mill";
 
@@ -60,6 +60,7 @@ async function openSuppliers(
       before.lots?.some(({ inventoryItemId }) => inventoryItemId === id),
   );
   if (ingredient === undefined) throw new Error("No ingredient has a lot");
+  await grantOwnerPurchasing(owner);
   done(await operate(owner, owner, "purchasing.activate", {}));
   for (const displayName of ["Takanashi Mill", "Corner Dairy"])
     done(

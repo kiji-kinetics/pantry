@@ -479,6 +479,15 @@ the optional attribute `invoice_registration_number` of revision 2 of the
   through `readSupplierInvoiceIdentity` and `readSupplierInvoiceIdentities` of
   `areas/kitchen/server/purchasing/supplier-invoice-registration.ts`.
 
+**Manage purchasing** (`commerce.purchasing.manage`) is a separate grant.
+A role alone does not allow changes. The server checks the grant for the member
+before a purchase or supplier change on the page or in chat. This includes a change
+of board lane, a list entry update and a change to the purchasing view.
+The page uses `canManagePurchasing` from the published resources response to
+show the controls. Members without the grant can still read the lists.
+The existing role requirements below also apply. Inventory receipts, automatic
+stock reconciliation and supplier payments keep their own rules.
+
 1. An admin activates Purchasing: the operation `purchasing.activate` (FND-12), which
    the agent has on a card. An operator adds a supplier, or an agent uses
    `supplier_create`: both are the operation `supplier.create` (see "The two

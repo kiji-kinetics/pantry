@@ -188,7 +188,11 @@ async function receive(request, response) {
         merchantId,
       });
       if (!result.ok) throw new Error(result.error.message);
-      send(response, 200, { ok: true, metadata: result.value });
+      send(response, 200, {
+        ok: true,
+        canManagePurchasing: false,
+        metadata: result.value,
+      });
       return;
     }
     if (request.method !== "POST" || !path.startsWith(root)) {

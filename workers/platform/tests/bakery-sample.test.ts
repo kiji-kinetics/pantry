@@ -1144,7 +1144,11 @@ async function readScenarioGraph(
       merchantId: MERCHANT,
     });
     if (!metadata.ok) throw new Error(metadata.error.message);
-    return Response.json({ ok: true, metadata: metadata.value });
+    return Response.json({
+      ok: true,
+      canManagePurchasing: false,
+      metadata: metadata.value,
+    });
   }
   expect(String(url)).toBe(
     `/v1/control/organisations/${ORGANISATION}/commerce/graph`,

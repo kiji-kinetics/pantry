@@ -104,10 +104,16 @@ export function PurchasingControls(
       null,
       props.organisationId,
       props.fetcher,
-      props.active,
+      props.active && props.canOperate,
       setItems,
     ),
-    [props.organisationId, props.fetcher, props.active, itemsRevision],
+    [
+      props.organisationId,
+      props.fetcher,
+      props.active,
+      props.canOperate,
+      itemsRevision,
+    ],
   );
   if (props.mutate === undefined) return null;
   if (!props.active) {

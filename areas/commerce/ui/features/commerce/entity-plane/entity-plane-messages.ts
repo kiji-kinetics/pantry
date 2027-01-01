@@ -201,8 +201,9 @@ export const ENTITY_PLANE_MESSAGES = defineMessages({
         "Track who you buy from and what needs reordering. This adds a supplier directory and a replenishment queue to this workspace.",
       settingUp: "Setting up…",
       needsAdmin:
-        "A workspace administrator needs to set up purchasing before this page can be used.",
-      viewOnly: "Your role can view purchasing but cannot change it.",
+        "An owner or admin with Manage purchasing access can set up purchasing.",
+      viewOnly:
+        "You can view purchasing. To make changes, ask an owner or admin for Manage purchasing access.",
       actions: "Purchasing actions",
       addSupplier: "Add supplier",
       checkingStock: "Checking stock…",
@@ -454,9 +455,9 @@ export const ENTITY_PLANE_MESSAGES = defineMessages({
         "仕入れ先と、再発注が必要な品目を管理します。このワークスペースに仕入れ先一覧と補充リストを追加します。",
       settingUp: "設定中…",
       needsAdmin:
-        "このページを使うには、ワークスペースの管理者が仕入れを設定する必要があります。",
+        "「仕入れを管理する」権限のあるオーナーまたは管理者が仕入れを設定できます。",
       viewOnly:
-        "あなたのロールでは、仕入れを表示できますが、変更はできません。",
+        "仕入れを閲覧できます。変更には、オーナーまたは管理者に「仕入れを管理する」権限を依頼してください。",
       actions: "仕入れの操作",
       addSupplier: "仕入れ先を追加",
       checkingStock: "在庫を確認中…",

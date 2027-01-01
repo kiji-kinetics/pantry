@@ -46,6 +46,7 @@ import {
 import {
   activityCounts,
   allowWaitingOperation,
+  grantOwnerPurchasing,
   grantToRoles,
   openDemoShop,
   operate,
@@ -405,6 +406,7 @@ it(
       { operation: "recipe.save", status: "failed", n: 2 },
     ]);
 
+    await grantOwnerPurchasing(author);
     const supplierAsk = await chatThrough(fixture, "NOPURCHASING", {
       action: "Read suppliers and add suppliers",
     });

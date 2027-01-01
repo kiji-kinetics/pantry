@@ -63,12 +63,6 @@ import {
 export const PRODUCTION_LIST = "production_requests";
 const PURCHASE_LIST = "replenishment_queue";
 
-const AUTHORITY = {
-  capability: CAPABILITY_KEYS.commerceStockRequestChange,
-  role: "operator",
-  readRole: "viewer",
-} as const;
-
 const REQUEST_REFUSALS = {
   request_changed: {
     status: 409,
@@ -381,7 +375,11 @@ export const productionRequestCreate = defineOperation({
     type: "production_request",
     id: outcome?.requestId ?? null,
   }),
-  authority: AUTHORITY,
+  authority: {
+    capability: CAPABILITY_KEYS.commerceStockRequestChange,
+    role: "operator",
+    readRole: "viewer",
+  },
   content: STOCK_CONTENT,
   level: 2,
   repeat: "key",
@@ -828,7 +826,11 @@ export const purchaseRequestUpdate = defineOperation({
   check: (input) => (input.owner.trim() === "" ? "request_refused" : null),
   refusals: UPDATE_REFUSALS,
   subject: ({ requestId }) => ({ type: "purchase_request", id: requestId }),
-  authority: AUTHORITY,
+  authority: {
+    capability: CAPABILITY_KEYS.commercePurchasingManage,
+    role: "operator",
+    readRole: "viewer",
+  },
   content: STOCK_CONTENT,
   level: 2,
   repeat: "value",

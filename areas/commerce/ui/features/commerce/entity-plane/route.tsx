@@ -614,8 +614,9 @@ function renderCommerceGraphRoute(
           payouts={props.payouts}
           boardInteraction={{
             organisationId: props.organisationId,
-            canOperate: props.canOperate === true,
-            canAdminister: props.canManage === true,
+            canOperate: state.metadata.canManagePurchasing,
+            canAdminister:
+              props.canManage === true && state.metadata.canManagePurchasing,
             mutate: props.mutate,
             presence: props.presence,
             fetcher: props.fetcher,

@@ -222,7 +222,7 @@ it holds the capability.
 | `stock_count`, `stock_adjust`                             | `commerce.stock.change`         | Operation | A count of an item or of one lot by its code; waste, damage or a correction by a quantity. The card shows the quantity before and after                                                       |
 | `production_request_create` | `commerce.stock_request.change` | Operation | Request a finished good. The server finds the position, recipe and revision. |
 | `production_request_advance` | `commerce.production_request.advance` | Operation | Accept, schedule or complete one request from `production_requests_read`. Only completion normally requires the operator to confirm in chat. |
-| `purchase_request_update`                                 | `commerce.stock_request.change` | Operation | The order of a purchase request: who ordered, the delivery day and notes. The request keeps its number. It sends nothing to the supplier                                                      |
+| `purchase_request_update`                                 | `commerce.purchasing.manage` | Operation | The order of a purchase request: who ordered, the delivery day and notes. The request keeps its number. It sends nothing to the supplier                                                      |
 
 COM-04 and COM-05 own the other commerce read tools (`order_queue_read`,
 `payments_read`, `sales_read`, `bank_payouts_read`, `sold_out_read`, `counter_sale_read`

@@ -231,7 +231,7 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `stock.adjust`                        | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Stock: Adjust stock (COM-03)                       |
 | `production_request.create`           | `commerce.stock_request.change`           | Operator                   |     2 | Final                                 | `key`   | Stock: Request production (COM-03)                 |
 | `production_request.advance`          | `commerce.production_request.advance`      | Operator                   | Direct or 2 | Final                                 | `value` | Production requests (COM-03)                       |
-| `purchase_request.update`             | `commerce.stock_request.change`           | Operator                   |     2 | Final                                 | `value` | Purchasing: the order form (COM-05)                |
+| `purchase_request.update`             | `commerce.purchasing.manage`           | Operator                   |     2 | Final                                 | `value` | Purchasing: the order form (COM-05)                |
 | `supplier.create`                     | `commerce.supplier.create`                | Operator                   |     2 | Final                                 | `key`   | Suppliers (COM-05)                                 |
 | `supplier.invoice_registration_set`   | `commerce.supplier.create`                | Admin                      |     2 | Itself, with the number before        | `value` | Suppliers (COM-05)                                 |
 | `supply_cost.save`                    | `commerce.supply_cost.save`               | Operator                   |     2 | Final                                 | `value` | The agent, a script (KIT-04)                       |
@@ -252,8 +252,8 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `production.set_up`                   | `commerce.stock_request.change`           | Admin                      |     2 | Final                                 | `value` | Production requests (COM-03)                       |
 | `production_recipe.link`              | `commerce.recipe.save`                    | Operator                   |     2 | Final                                 | `key`   | Stock: Link a recipe (COM-03)                      |
 | `production_plan.accept`              | `commerce.stock_request.change`           | Operator                   |     2 | Final                                 | `key`   | Production requests: Accept plan                   |
-| `purchasing.activate`                 | `commerce.stock_request.change`           | Admin                      |     2 | Final                                 | `value` | Suppliers: Activate purchasing                     |
-| `purchasing.reconcile`                | `commerce.stock_request.change`           | Operator                   |     2 | Final                                 | `value` | Purchasing: Check stock (COM-05)                   |
+| `purchasing.activate`                 | `commerce.purchasing.manage`           | Admin                      |     2 | Final                                 | `value` | Suppliers: Activate purchasing                     |
+| `purchasing.reconcile`                | `commerce.purchasing.manage`           | Operator                   |     2 | Final                                 | `value` | Purchasing: Check stock (COM-05)                   |
 | `costs_google_sheet.link`             | `commerce.supply_cost.save`               | Operator                   |     2 | Final                                 | `value` | Costs: Sheets popover (KIT-04)                     |
 | `costs_google_sheet.unlink`           | `commerce.supply_cost.save`               | Operator                   |     2 | Final                                 | `value` | Costs: Sheets popover (KIT-04)                     |
 | `costs_google_sheet.auto_push_set`    | `commerce.supply_cost.save`               | Operator                   |     1 | Itself, with the setting before       | `value` | Costs: Sheets popover (KIT-04)                     |
@@ -395,6 +395,13 @@ changes what the mail agent reads for a matter, and no step gives a Case the sta
 because a confirm gives the mail agent more to read: the agent asks for a reject or a
 detach, and a confirm through the agent is refused before a card. Both read their records for the person who asked, with the labels of
 each record, so a record that this person may not read is absent.
+
+**Purchasing** requires an active `commerce.purchasing.manage` grant for the member
+or their role, in addition to the minimum role. This applies to setup, manual
+reconciliation, purchase requests and supplier changes. The page, voice and chat
+check the same grant. The gate checks again on confirmation and recovery. An open
+card cannot authorize a purchase after access ends. Supplier tools in chat still
+need `commerce.supplier.create`. Production access grants no purchasing rights.
 
 For `production_request.advance`, an operator can accept and schedule individual
 requests directly in chat. The operator who reports completion confirms it at level 2.

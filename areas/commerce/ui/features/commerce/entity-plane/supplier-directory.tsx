@@ -351,6 +351,7 @@ type SupplierRecordRead =
   | Readonly<{
       kind: "ready";
       entry: SupplierEntryText | null;
+      canManagePurchasing: boolean;
       requests: readonly SupplierOpenRequest[];
     }>;
 
@@ -411,7 +412,10 @@ export function SupplierRecordDetails(
                   organisationId: props.organisationId,
                   supplierId,
                   mutate: props.mutate,
-                  canEdit: props.canEdit,
+                  canEdit:
+                    props.canEdit &&
+                    record.kind === "ready" &&
+                    record.canManagePurchasing,
                 },
                 entry,
               ),
@@ -465,10 +469,16 @@ async function readSupplierRecord(
     return {
       kind: "ready",
       entry,
+      canManagePurchasing: metadata.canManagePurchasing,
       requests: requests.get(supplierId) ?? NO_SUPPLIER_REQUESTS,
     };
   } catch {
-    return { kind: "ready", entry: null, requests: NO_SUPPLIER_REQUESTS };
+    return {
+      kind: "ready",
+      entry: null,
+      canManagePurchasing: false,
+      requests: NO_SUPPLIER_REQUESTS,
+    };
   }
 }
 

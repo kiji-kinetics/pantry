@@ -79,7 +79,10 @@ export async function revokeGrant(
   organisationId: string,
   session: IssuedControlSession,
   capabilityId: string,
-  subjectKind: "organisation_role" | "conversation",
+  subject:
+    | "organisation_role"
+    | "conversation"
+    | Readonly<{ kind: "organisation_role"; label: string }>,
 ): Promise<void> {
   const view = await readAccess(organisationId, session);
   const grants =
@@ -92,7 +95,10 @@ export async function revokeGrant(
       isRecord(candidate.capability) &&
       candidate.capability.capabilityId === capabilityId &&
       isRecord(candidate.subject) &&
-      candidate.subject.kind === subjectKind &&
+      (typeof subject === "string"
+        ? candidate.subject.kind === subject
+        : candidate.subject.kind === subject.kind &&
+          candidate.subject.label === subject.label) &&
       isRecord(candidate.actions) &&
       candidate.actions.kind === "revoke_grant",
   );

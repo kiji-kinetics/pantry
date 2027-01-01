@@ -114,8 +114,11 @@ const REQUESTABLE = {
     when: "When the kitchen accepts, schedules or completes a production request",
     note: "; the person who asked confirms completion",
   },
+  [CAPABILITY_KEYS.commercePurchasingManage]: {
+    when: "When the work records an order, refreshes the purchase list or sets up purchasing",
+  },
   [CAPABILITY_KEYS.commerceStockRequestChange]: {
-    when: "When the work asks the kitchen to make a product, accepts a production plan, or records an order with a supplier",
+    when: "When the work asks the kitchen to make a product, accepts a production plan or sets up production requests",
   },
   [CAPABILITY_KEYS.deviceRead]: {
     when: "When the work reads the shop's devices",

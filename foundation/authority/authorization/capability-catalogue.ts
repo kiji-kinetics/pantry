@@ -51,6 +51,7 @@ export const CAPABILITY_KEYS = {
   commerceSupplierCreate: "commerce.supplier.create",
   commerceStockChange: "commerce.stock.change",
   commerceProductionRequestAdvance: "commerce.production_request.advance",
+  commercePurchasingManage: "commerce.purchasing.manage",
   commerceStockRequestChange: "commerce.stock_request.change",
   commerceWorkflowCanvasMove: "commerce.workflow_canvas.move",
   commerceActionPropose: "commerce.action.propose",
@@ -532,10 +533,21 @@ const CAPABILITY_SEEDS = {
     providerDependency: BUILTIN_COMMERCE,
     policyModes: "enabled_approval_required_disabled",
   },
-  [CAPABILITY_KEYS.commerceStockRequestChange]: {
-    label: capabilityText("Request production and record purchases"),
+  [CAPABILITY_KEYS.commercePurchasingManage]: {
+    label: capabilityText("Manage purchasing"),
     description: capabilityText(
-      "Ask the kitchen to make a product, accept a production plan, and record an order with a supplier. Turn production requests and purchasing on, and update the purchase list. The person who asked confirms each change. This sends no order to a supplier and moves no money.",
+      "Record and update supplier orders, refresh the purchase list and maintain suppliers. An admin or owner with this grant can set up purchasing. This grant applies on the page and in chat. It does not send orders or authorize payments.",
+    ),
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: BUILTIN_COMMERCE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.commerceStockRequestChange]: {
+    label: capabilityText("Request production and accept plans"),
+    description: capabilityText(
+      "Ask the kitchen to make a product, accept a production plan or set up production requests. This does not give purchasing access.",
     ),
     category: "commerce",
     risk: "external_effect",

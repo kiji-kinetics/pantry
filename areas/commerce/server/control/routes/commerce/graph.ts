@@ -14,6 +14,8 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type { CommerceGraphQuery } from "@kiji-kinetics/commerce-contracts";
 import {
+  REPLENISHMENT_QUEUE_VIEW_ID,
+  SUPPLIERS_VIEW_ID,
   parseCommerceCommandId,
   CommerceEntityPlaneClient,
 } from "@kiji-kinetics/commerce-client";
@@ -38,6 +40,7 @@ import {
   buildSavedViewAdministrationAuthority,
 } from "../../../entity-plane/authority";
 import {
+  isPurchasingList,
   patchPublishedCommerceListEntry,
   type CommerceListEntryPatchError,
 } from "../../../entity-plane/list-entry-mutations";
@@ -105,6 +108,7 @@ import {
 } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import { resolveMerchantBinding } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import {
+  memberHasCapability,
   authorizeOrganisationJsonPost,
   authorizeOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
@@ -465,6 +469,14 @@ export async function handleCommerceListEntryPatch(
   const command = parseCommerceListEntryPatchRouteBody(body, entryIdRaw);
   if (!command.ok)
     return controlError("commerce_list_entry_patch_invalid", 422);
+  if (
+    isPurchasingList(command.value.command.target.entry.listId) &&
+    !(await memberHasCapability(
+      authorized,
+      CAPABILITY_KEYS.commercePurchasingManage,
+    ))
+  )
+    return controlError("operation_grant_required", 403);
   const admitted = await admitUserMutation({
     request,
     env,
@@ -1068,6 +1080,15 @@ export async function handleCommerceSavedViewPresentationPatch(
     viewIdRaw,
   );
   if (!patch.ok) return controlError("commerce_saved_view_patch_invalid", 422);
+  if (
+    (viewIdRaw === REPLENISHMENT_QUEUE_VIEW_ID ||
+      viewIdRaw === SUPPLIERS_VIEW_ID) &&
+    !(await memberHasCapability(
+      authorized,
+      CAPABILITY_KEYS.commercePurchasingManage,
+    ))
+  )
+    return controlError("operation_grant_required", 403);
   const admitted = await admitUserMutation({
     request,
     env,

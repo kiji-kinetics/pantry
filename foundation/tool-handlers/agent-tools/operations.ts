@@ -162,6 +162,10 @@ function toolValue(
         `${answer.detail}. Nothing changed. Correct the input.`,
       );
     case "forbidden":
+      if (answer.because === "grant")
+        throw new ToolRequestError(
+          "This person needs Manage purchasing access for this change. Nothing changed.",
+        );
       throw new ToolRequestError(
         answer.because === "role"
           ? `This step needs the ${operation.authority.role} role or higher, and the person who asked does not have it now. Nothing changed. Tell the person. Do not ask for a permission or retry.`

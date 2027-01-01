@@ -614,6 +614,7 @@ const REPLENISHMENT_QUEUE_VIEW = {
 function suppliersMetadataResponse(scenario: Scenario): unknown {
   return {
     ok: true,
+    canManagePurchasing: true,
     metadata: {
       kind: "enumerated",
       organisationId: "organisation_preview",

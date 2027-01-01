@@ -10,6 +10,8 @@ import {
 } from "@kiji-kinetics/tenancy/data/control-plane";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn, withSpan } from "@kiji-kinetics/kernel/observability";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { memberHasCapability } from "@kiji-kinetics/control/worker/authorization";
 import { factTexts } from "@kiji-kinetics/control-api";
 import { assertNever, errorMessage, isRecord } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -41,6 +43,7 @@ import {
 } from "./decisions";
 import {
   decideRoleOf,
+  requiredMemberGrant,
   type DecisionLevel,
   type Operation,
   type OperationActor,
@@ -102,7 +105,8 @@ export type GateAnswer =
   | Readonly<{ kind: "invalid"; detail: string }>
   | Readonly<{
       kind: "forbidden";
-      because: "role" | "human_only" | "flow" | "account" | "asker_only";
+      because:
+        "role" | "grant" | "human_only" | "flow" | "account" | "asker_only";
     }>
   | Readonly<{ kind: "conflict" }>
   | Readonly<{ kind: "unavailable" }>
@@ -122,6 +126,25 @@ const ROLE_RANK: Readonly<Record<ControlRole, number>> = {
 
 export function roleReaches(role: ControlRole, lowest: ControlRole): boolean {
   return ROLE_RANK[role] >= ROLE_RANK[lowest];
+}
+
+export async function hasOperationGrant(
+  operation: Pick<Operation, "authority">,
+  scope: OrganisationExecutionScope,
+  membership: OperationMember,
+): Promise<boolean> {
+  const grant = requiredMemberGrant(operation);
+  return (
+    grant === null ||
+    memberHasCapability(
+      {
+        organisationId: scope.organisationId,
+        executionScope: scope,
+        membership,
+      },
+      grant,
+    )
+  );
 }
 
 export function runOperation<Bindings>(
@@ -151,6 +174,8 @@ async function passGate<Bindings>(
   if (actor.kind === "person") {
     if (!roleReaches(actor.member.role, operation.authority.role))
       return { kind: "forbidden", because: "role" };
+    if (!(await hasOperationGrant(operation, context.scope, actor.member)))
+      return { kind: "forbidden", because: "grant" };
     const replay = await readReceipt(operation, context, actor.member, input);
     if (replay !== null) return replay;
   }
@@ -244,7 +269,11 @@ async function recoverStep<Bindings>(
     organisationId: scope.organisationId,
   });
   const decider = members.find(({ userId }) => userId === lost.decidedByUserId);
-  if (decider === undefined || !roleReaches(decider.role, lost.role))
+  if (
+    decider === undefined ||
+    !roleReaches(decider.role, lost.role) ||
+    !(await hasOperationGrant(operation, scope, decider))
+  )
     return null;
   const today =
     card ?? (await readCard(operation, { actor, context }, lost.input));
@@ -369,7 +398,8 @@ async function whyStop<Bindings>(
     const asker = members.find((member) => member.personId === askerId);
     if (
       asker === undefined ||
-      !roleReaches(asker.role, operation.authority.role)
+      !roleReaches(asker.role, operation.authority.role) ||
+      !(await hasOperationGrant(operation, scope, asker))
     )
       return "asker_role_lost";
   }

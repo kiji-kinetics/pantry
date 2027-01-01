@@ -5,6 +5,7 @@ import type {
 } from "@kiji-kinetics/control-api";
 import {
   authorizeOrganisationRequest,
+  memberHasCapability,
   type AuthorizedOrganisationRequest,
   type MemberReader,
 } from "@kiji-kinetics/control/worker/authorization";
@@ -29,11 +30,12 @@ import {
   type GateAnswer,
   type GateCall,
 } from "./gate";
-import type {
-  Operation,
-  OperationMember,
-  PersonActor,
-  Words,
+import {
+  requiredMemberGrant,
+  type Operation,
+  type OperationMember,
+  type PersonActor,
+  type Words,
 } from "./operation";
 import type { OperationRegistry } from "./registry";
 import { matchSpokenOperation, spokenQuestion } from "./spoken";
@@ -224,6 +226,8 @@ export async function decideOperation(
       return controlError("operation_decision_not_found", 404);
     case "role":
       return controlError("organisation_role_insufficient", 403);
+    case "grant_required":
+      return controlError("operation_grant_required", 403);
     case "phrase_refused":
       return controlError("operation_phrase_refused", 409);
     case "denied":
@@ -260,6 +264,38 @@ export function matchOperationDecisionControlRoute(
 
 const DECISION_READ_LIMIT = 50;
 
+type DecisionReader = Pick<
+  MemberReader,
+  "executionScope" | "organisationId" | "membership"
+>;
+
+async function decidableIds(
+  reader: DecisionReader,
+  decisions: readonly OperationDecision[],
+): Promise<ReadonlySet<string>> {
+  const { registry } = operationDecider.use();
+  const ids = new Set<string>();
+  const grants = new Map<string, boolean>();
+  for (const decision of decisions) {
+    if (!mayDecide(decision, reader.membership)) continue;
+    const operation = registry.find(decision.operation);
+    if (
+      operation === null ||
+      !roleReaches(reader.membership.role, operation.authority.role)
+    )
+      continue;
+    const grant = requiredMemberGrant(operation);
+    if (grant !== null) {
+      const held =
+        grants.get(grant) ?? (await memberHasCapability(reader, grant));
+      grants.set(grant, held);
+      if (!held) continue;
+    }
+    ids.add(decision.decisionId);
+  }
+  return ids;
+}
+
 export async function pendingOperations(
   reader: MemberReader,
 ): Promise<readonly PendingOperation[]> {
@@ -271,17 +307,17 @@ export async function pendingOperations(
     now: Date.now(),
     limit: DECISION_READ_LIMIT,
   });
+  const decidable = await decidableIds(reader, waiting);
   return waiting.flatMap((decision) => {
     const operation = registry.find(decision.operation);
-    return operation === null || !mayDecide(decision, reader.membership)
+    return operation === null || !decidable.has(decision.decisionId)
       ? []
       : [pendingOperation(operation, decision)];
   });
 }
 
 export async function chatOperations(
-  reader: Pick<MemberReader, "executionScope" | "organisationId"> &
-    Readonly<{ membership: Pick<OperationMember, "personId" | "role"> }>,
+  reader: DecisionReader,
   caseId: string,
 ): Promise<readonly OperationDecisionView[]> {
   const { registry } = operationDecider.use();
@@ -292,6 +328,7 @@ export async function chatOperations(
     now: Date.now(),
     limit: DECISION_READ_LIMIT,
   });
+  const decidable = await decidableIds(reader, decisions);
   return decisions.flatMap((decision) => {
     const operation = registry.find(decision.operation);
     if (operation === null) return [];
@@ -307,9 +344,7 @@ export async function chatOperations(
         ...(readsFacts && subject !== undefined ? { subject } : {}),
         facts: readsFacts ? facts : [],
         state: decision.state,
-        mayDecide:
-          mayDecide(decision, reader.membership) &&
-          roleReaches(role, operation.authority.role),
+        mayDecide: decidable.has(decision.decisionId),
         refusal:
           decision.state === "refused"
             ? refusalWords(operation, decision.refusalCode)
@@ -430,6 +465,8 @@ function operationResponse<Bindings>(
         422,
       );
     case "forbidden":
+      if (answer.because === "grant")
+        return controlError("operation_grant_required", 403);
       return controlError(
         answer.because === "role"
           ? "organisation_role_insufficient"

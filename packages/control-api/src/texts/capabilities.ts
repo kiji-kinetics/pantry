@@ -111,9 +111,12 @@ export const CAPABILITY_TEXTS = defineServerTexts({
     "製造依頼の受付・予定の登録・完了を記録する",
   "Update one production request at a time. Accept and Schedule run immediately. In chat, the person who asked confirms completion. This does not change stock or give purchasing access.":
     "製造依頼を1件ずつ更新します。受付と予定の登録はすぐに反映されます。チャットで完了を記録する場合は、依頼した本人が確認します。在庫は変わらず、仕入れの権限も付与されません。",
-  "Request production and record purchases": "製造を依頼し、発注を記録する",
-  "Ask the kitchen to make a product, accept a production plan, and record an order with a supplier. Turn production requests and purchasing on, and update the purchase list. The person who asked confirms each change. This sends no order to a supplier and moves no money.":
-    "商品の製造をキッチンに依頼し、製造計画を受け付け、仕入れ先に発注したことを記録します。製造依頼と仕入れを有効にし、発注リストを更新します。変更ごとに依頼した本人が確認します。仕入れ先に注文は送らず、お金も動きません。",
+  "Manage purchasing": "仕入れを管理する",
+  "Record and update supplier orders, refresh the purchase list and maintain suppliers. An admin or owner with this grant can set up purchasing. This grant applies on the page and in chat. It does not send orders or authorize payments.":
+    "仕入れ先への発注の記録と更新、発注リストの更新、仕入れ先の管理ができます。この権限を持つ管理者またはオーナーは、仕入れを設定できます。ページとチャットの両方に適用されます。注文の送信や支払いの承認はできません。",
+  "Request production and accept plans": "製造を依頼し、製造計画を受け付ける",
+  "Ask the kitchen to make a product, accept a production plan or set up production requests. This does not give purchasing access.":
+    "商品の製造をキッチンに依頼し、製造計画を受け付け、製造依頼を設定できます。仕入れの権限は付与されません。",
   "Read shop devices": "ショップのデバイスを読む",
   "Read the shop's gateways and kitchen devices: if each one can take the next task, its connection, its health and its current work.":
     "ショップのゲートウェイとキッチンのデバイスを読みます。それぞれが次のタスクを受けられるか、接続、状態、現在の作業がわかります。",

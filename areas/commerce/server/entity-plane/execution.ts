@@ -41,6 +41,9 @@ import {
   authorizeCapabilityUse,
   selectActiveGrants,
 } from "@kiji-kinetics/authority/authorization/access-grants/index";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { compileSelectedGrantSet } from "@kiji-kinetics/authority/authorization/access-grants/compiler";
+import { isPurchasingList } from "./list-entry-mutations";
 import { commerceCommandGrantMatchesTarget } from "./grant-authorities";
 import type { ProviderCapabilityDefinition } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
 import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
@@ -682,6 +685,33 @@ export async function authorizeCommerceEntityPlaneCommand(
       ok: false,
       error: { code: "commerce_entity_plane_command_policy_denied" },
     };
+  }
+  const { target } = commandAuthority;
+  if (
+    target.kind === "commerce_list_entry" &&
+    isPurchasingList(target.entry.listId)
+  ) {
+    const effective = compileSelectedGrantSet({
+      organisationId: input.organisationId,
+      authority: input.authority,
+      selectedGrants: selected.value,
+      organisationAllowedTools: policy.value.authz.allowedTools,
+    });
+    if (!effective.ok)
+      return {
+        ok: false,
+        error: { code: "commerce_entity_plane_command_grants_unavailable" },
+      };
+    if (
+      !effective.value.capabilities.some(
+        ({ definition }) =>
+          definition.capabilityId === CAPABILITY_KEYS.commercePurchasingManage,
+      )
+    )
+      return {
+        ok: false,
+        error: { code: "commerce_entity_plane_command_not_granted" },
+      };
   }
   const commandGranted = selected.value.some((grant) =>
     commerceCommandGrantMatchesTarget({

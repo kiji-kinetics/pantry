@@ -37,7 +37,8 @@ import {
   connectCommerceFixture,
 } from "./commerce-support";
 import { placePickupOrder } from "./cafe-order-support";
-import { operate } from "./operation-support";
+import { activateOrganisation } from "./organisation-fixture";
+import { grantOwnerPurchasing, operate } from "./operation-support";
 
 it(
   "reconciles supplier deliveries, counts, linked production and fulfilled or cancelled orders",
@@ -146,6 +147,8 @@ async function inventoryJourney(context: TestContext): Promise<void> {
       },
     }),
   );
+  await activateOrganisation(organisationId);
+  await grantOwnerPurchasing({ organisationId, session: owner.session });
   await journey.ran("purchasing.activate", {});
   const supplier = await operate(journey, journey, "supplier.create", {
     invoiceRegistrationNumber: null,

@@ -248,6 +248,7 @@ const VIEW = {
 
 export function publishedResources(): object {
   return {
+    canManagePurchasing: true,
     metadata: {
       kind: "enumerated",
       organisationId: ORGANISATION_ID,

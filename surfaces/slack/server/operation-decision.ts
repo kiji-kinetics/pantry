@@ -74,6 +74,8 @@ async function decide(
       return NOT_YOURS;
     case "role":
       return `This step needs the ${answered.operation.authority.role} role or higher. Nothing changed.`;
+    case "grant_required":
+      return "You need Manage purchasing access to confirm this change. Nothing changed.";
     case "phrase_refused":
       return FAILED;
     case "denied":
