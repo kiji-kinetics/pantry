@@ -699,9 +699,9 @@ const FINAL: ModelReply = { text: FINAL_ANSWER };
 
 const SETUP_CHANGE = {
   command: {
-    kind: "create_area",
-    name: "Operations",
-    purpose: "Review the bakery workload.",
+    kind: "withdraw_offer_price_allowance",
+    offerId: "commerce:merchant_cafe:offer_coffee",
+    expectedRevision: 1,
   },
 };
 const SECOND_SCRIPT = scriptReply("text('second attempt');");

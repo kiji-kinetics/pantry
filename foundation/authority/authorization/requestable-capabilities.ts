@@ -178,6 +178,10 @@ const REQUESTABLE = {
     when: "When the work changes who may do what, applies the access defaults, or sets the AI limits of a run",
     note: "; a person still confirms each step",
   },
+  [CAPABILITY_KEYS.organisationAgentManage]: {
+    when: "When the work makes, changes, starts or runs an agent of the shop, or changes its skills, areas, schedules or events",
+    note: "; a person still confirms each step",
+  },
   [CAPABILITY_KEYS.bakeRead]: {
     when: "When the work reads the Bakes page: the stock levels or the bake proposals",
   },

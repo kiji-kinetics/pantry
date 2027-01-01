@@ -1,5 +1,5 @@
 import { accessRead, accessReasonRead } from "./access";
-import { agentRead, agentsRead } from "./agents";
+import { agentRead, agentSkillRead, agentsRead } from "./agents";
 import { membersRead } from "./members";
 import { aiBudgetRead, organisationRead } from "./organisation";
 import { preferencesRead, supportReferenceRead } from "./person";
@@ -12,6 +12,7 @@ export const ORGANISATION_READS = [
   aiBudgetRead,
   agentsRead,
   agentRead,
+  agentSkillRead,
   preferencesRead,
   supportReferenceRead,
 ] as const;

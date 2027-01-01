@@ -9,7 +9,6 @@ import {
   parseAgentOperationForm as parseOperationForm,
   type ActionLedgerActivity,
   type AgentDocumentRevision,
-  type AgentOperationCommand,
   type AgentOperationFormContext,
   type AgentOperationKind,
   type AgentOperationsSnapshot,
@@ -24,7 +23,12 @@ import {
 import { parseCommerceActionRecordResponse } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 import { parseTrackingBatchPreviewResponse } from "@kiji-kinetics/commerce-control-api/portal/commerce-operations";
 import type { CommerceOperationsTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/operations";
-import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import {
+  ControlApiError,
+  controlErrorTexts,
+  controlRefusalCode,
+} from "@kiji-kinetics/control/portal/control-client";
+import { operationRefusalWords } from "@kiji-kinetics/control/portal/operation-client";
 import {
   PermissionRequiredPrompt,
   permissionRequiredOf,
@@ -48,6 +52,7 @@ import {
   SkillsLibraryPage,
 } from "./agent-console";
 import { brainCaseHref } from "@kiji-kinetics/area-brain-contract/ui/features/brain/address";
+import { agentChangeOf } from "./agent-changes";
 import { OperationalAreasSection } from "./operational-areas";
 import { Button } from "@kiji-kinetics/ui/index";
 import { useLocation, useNavigate } from "react-router";
@@ -370,6 +375,9 @@ export function AgentOperationsRoute(
       )}
       submit={submitAgentOperation.bind(
         null,
+        content.kind === "ready"
+          ? content.data
+          : EMPTY_AGENT_OPERATIONS_SNAPSHOT,
         props.organisationId,
         props.transport,
         readRevision,
@@ -650,6 +658,7 @@ function loadAgentRevisions(
 }
 
 async function submitAgentOperation(
+  snapshot: AgentOperationsSnapshot,
   organisationId: string,
   transport: AgentOperationsTransport,
   readRevision: RequestRevision,
@@ -685,7 +694,7 @@ async function submitAgentOperation(
     setMutation,
     formKey,
     currentMessages().saved[operationKind],
-    EMPTY_AGENT_OPERATIONS_SNAPSHOT,
+    snapshot,
     [{ kind: operationKind, build: () => result.command }],
     form,
   );
@@ -714,16 +723,13 @@ async function runAgentOperationSteps(
   setMutation({ kind: "submitting", formKey, operation: activeKind });
   try {
     for (const step of steps) {
-      const command = step.build(current, snapshot);
+      const command = step.build(current);
       if (command === null) continue;
       activeKind = step.kind;
       setMutation({ kind: "submitting", formKey, operation: activeKind });
+      await transport.change(organisationId, agentChangeOf(command, current));
       current = parseAgentOperationsResponse(
-        await transport.mutate(
-          organisationId,
-          command,
-          agentOperationIntent(command),
-        ),
+        await transport.read(organisationId),
       );
       if (mutationRevision.current !== revision) return false;
     }
@@ -737,7 +743,7 @@ async function runAgentOperationSteps(
     if (mutationRevision.current !== revision) return false;
     mutationActive.current = false;
     mutationRevision.current += 1;
-    const conflict = controlErrorKind(error) === "configuration_conflict";
+    const conflict = controlRefusalCode(error) === "version_changed";
     setMutation({
       kind: "failed",
       formKey,
@@ -838,14 +844,16 @@ function agentOperationFailureMessage(
   error: unknown,
   messages: AutomationMessages,
 ): string {
-  const kind = controlErrorKind(error);
-  if (kind === "forbidden") return messages.saveForbidden;
-  if (kind === "configuration_conflict") return messages.saveConflict;
-  return messages.saveFailed;
-}
-
-function agentOperationIntent(command: AgentOperationCommand): string {
-  return `agent-operation:${command.kind}:${JSON.stringify(command)}`;
+  const language = portalLanguage();
+  if (controlRefusalCode(error) === "version_changed")
+    return messages.saveConflict;
+  if (controlErrorKind(error) === "forbidden") return messages.saveForbidden;
+  const refusal = operationRefusalWords(error)?.[language];
+  if (refusal !== undefined) return refusal;
+  const { signInCancelled } = controlErrorTexts();
+  return error instanceof Error && error.message === signInCancelled
+    ? signInCancelled
+    : messages.saveFailed;
 }
 
 function useHashTarget(id: string): React.RefObject<HTMLHeadingElement | null> {

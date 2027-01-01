@@ -98,41 +98,37 @@ function toolCallStream(name, args, callId) {
 
 function offeredProposal(body) {
   return (body.tools ?? []).some(
-    (tool) => tool.function?.name === "configuration_propose",
+    (tool) => tool.function?.name === "menu_board_create",
   );
 }
 
-function stageArea(body) {
+function stageBoard(body) {
   const messages = body.messages ?? [];
   const start = messages.findLastIndex((message) => message.role === "user");
   const called = messages
     .slice(start)
     .flatMap((message) => message.tool_calls ?? [])
     .map((call) => call.function?.name);
-  if (called.includes("configuration_propose")) return null;
+  if (called.includes("menu_board_create")) return null;
   if (called.includes("tool_search") && !offeredProposal(body)) {
     console.log(
       `The search offered: ${JSON.stringify(body.tools?.map((tool) => tool.function?.name))}`,
     );
-    throw new Error("The search did not offer configuration_propose");
+    throw new Error("The search did not offer menu_board_create");
   }
   return offeredProposal(body)
     ? toolCallStream(
-        "configuration_propose",
+        "menu_board_create",
         {
-          request: {
-            command: {
-              kind: "create_area",
-              name: "Pastry",
-              purpose: "Pastry production",
-            },
-          },
+          title: "Pastry",
+          layout: "canvas_landscape",
+          start: "blank",
         },
         `propose_${modelRequests.length}`,
       )
     : toolCallStream(
         "tool_search",
-        { query: "configuration_propose", limit: 1 },
+        { query: "menu_board_create", limit: 1 },
         `search_${modelRequests.length}`,
       );
 }
@@ -144,9 +140,9 @@ async function model(request) {
     .find((message) => message.role === "user");
   const asked = JSON.stringify(latest?.content ?? "");
   modelRequests.push(asked.slice(-300));
-  const staging = /new area/iu.test(asked.slice(-300));
+  const staging = /new menu board/iu.test(asked.slice(-300));
   if (staging) {
-    const stage = stageArea(body);
+    const stage = stageBoard(body);
     if (stage !== null) return stage;
   }
   const slow = SLOW_TURNS.find(([pattern]) => pattern.test(asked.slice(-300)));

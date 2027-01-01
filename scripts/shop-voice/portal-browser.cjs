@@ -652,7 +652,7 @@ async function spokenApproval(browser, input, chatUrl) {
       40_000,
     );
 
-    await say("Create a new area for pastry.");
+    await say("Create a new menu board for pastry.");
     const line = page.locator(".voice-approval-line strong");
     await line.waitFor({ timeout: 60_000 });
     const phrase = await line.textContent();

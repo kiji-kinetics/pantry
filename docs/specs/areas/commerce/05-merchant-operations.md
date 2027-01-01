@@ -318,15 +318,49 @@ holds **Operational areas**, and the Skills tab of Knowledge lists the skills.
 - The token cap of an installation can only lower the workspace AI budget (FND-06).
   With no cap, the workspace budget applies.
 
-An agent proposes a setup change with `configuration_propose`. It stages an
-`operator_configuration_draft`, not a configuration proposal record. The draft can
-carry each of the 17 agent operation commands, a price allowance, a device command, a
-workflow change or a hand bake. Only the person who asked
-confirms it, in the chat or in Slack. In a Portal chat, each change needs an admin,
-except a device command and a hand bake, which an operator confirms too
-(`isStaffDraft`). In Slack, each change needs an admin. An agent operation command runs
-through the runner of the Portal route (`data/agent-operation-runner.ts`). Each other
-change has its own applier (`data/operator-configuration-draft.ts`).
+Each change of an agent, an area, a skill, a trigger or a limit is an operation
+(FND-12, `areas/organisation/server/operations/agents.ts`, `agent-areas.ts`,
+`agent-skills.ts`, `agent-triggers.ts` and `agent-proposals.ts`). The pages and Sous
+Chef are callers of the same 17 operations, with the capability
+`organisation.agent.manage` and the role admin. `agentChange` in `agent-change.ts`
+gives each one its lookup, its refusals and its run through
+`data/agent-operation-runner.ts`.
+
+- **Names.** An input names an agent, an area or a skill by its name or by its id. The
+  case of the letters does not matter. An agent at work can be named by its
+  installation too. A name that two records share is refused (`name_not_clear`), and a
+  new record cannot take a name that is in use (`name_taken`). The same record a second
+  time changes nothing.
+- **Permissions.** An agent gets a permission only through a level 4 step, which asks a
+  person to sign in again. `agent.permissions_set` makes a version that asks for other
+  permissions, and `agent.start_with_permissions` puts an agent to work with what its
+  version asks for. The card names each new permission in words. `agent.change`,
+  `agent.start` and `agent.version_use` refuse a permission that the agent does not have
+  (`permission_is_new`).
+- **Triggers.** `agent_schedule.set` takes `every` (`hour`, `day` or `week`), the time and
+  the time zone. With no time zone it takes the one of the shop hours, and a shop with no
+  hours is refused (`time_zone_missing`). A trigger watches the published records of the
+  area, and an area with none is refused (`area_has_no_records`).
+- **Run now.** `agent.run_now` is level 2, because a run that started has no exact undo.
+  The run belongs to the member who asked, in the Portal and in Slack, so it goes on when
+  that person signs out.
+- **Reads.** `agents.read` gives the agents, the areas with their records, and the skills.
+  `agent.read` gives one agent with its whole instructions, its places, its versions and
+  its open suggestions. `agent_skill.read` gives one skill with its text, and no text for
+  a `sensitive` skill (ORG-01).
+
+The setup of a mailbox (INB-01) still sends three commands to `POST operations`:
+`create_area`, `create_agent_definition` with no requested permission, and
+`install_agent` with no granted permission. The route refuses each other command
+(`agent_operation_invalid`).
+
+Some changes wait as an `operator_configuration_draft`, not as an operation and not as a
+configuration proposal record. `configuration_propose` stages a price allowance. Other
+tools stage a device command, a workflow change, a Jev switch, a hand bake or a step of
+the books. Only the person who asked confirms a draft, in the chat or in Slack. In a
+Portal chat, each change needs an admin, except the changes of `isStaffDraft`, which an
+operator confirms too. In Slack, each change needs an admin. Each change has its own
+applier (`data/operator-configuration-draft.ts`).
 
 A Case holds one draft that waits. A new draft cancels the draft that waited, so that
 an earlier reading of a request cannot be confirmed. The result of the tool names the
@@ -583,7 +617,7 @@ admits an owner.
 | `POST commerce/actions/:nonce/approval`, `/rejection`, `/execute` | Admin    | Decide and run (FND-06)                                                     |
 | `POST commerce/operations/tracking-batches/preview`               | Viewer   | Freeze a tracking batch                                                     |
 | `GET operations`                                                  | Viewer   | The configuration, the active Cases, the ledger and the commerce exceptions |
-| `POST operations`                                                 | Admin    | One of 17 agent operation commands                                          |
+| `POST operations`                                                 | Admin    | One of the three commands of the mailbox setup                              |
 | `GET operations/(definitions\|skills)/:id/revisions`              | Viewer   | At most 50 revisions, newest first                                          |
 | `POST operations/purchasing.activate`                             | Admin    | Publish the purchasing preset, then make the purchase list (FND-12)         |
 | `POST operations/purchasing.reconcile`                            | Operator | Make the purchase list again from the stock (FND-12)                        |
@@ -592,9 +626,8 @@ admits an owner.
 | `POST commerce/list-entries/:id/patch`                            | Operator | Change a purchase request (COM-03)                                          |
 
 A mutation route needs an `Idempotency-Key`. A replay gives the stored answer, and the
-same key with another body gives 409 `idempotency_key_conflict`. The 17 agent operation
-commands are in
-`packages/control-api/src/agent-operation-commands.ts`.
+same key with another body gives 409 `idempotency_key_conflict`. The commands that the
+operations of an agent run are in `packages/control-api/src/agent-operation-commands.ts`.
 
 The proposal tools are in `areas/commerce/server/agent-tools/commerce/proposals.ts`.
 `commerce_merchant_report` is
@@ -628,7 +661,7 @@ same two operations, with the capability `commerce.supplier.create`.
 | See approvals, activity and the configuration            | Yes    | Yes      | Yes             | No tool                                                                               |
 | Propose a commerce change                                | No     | No       | Yes             | Proposal tools                                                                        |
 | Approve, reject or run a change                          | No     | No       | Yes             | No                                                                                    |
-| Change agents, skills, triggers and limits               | No     | No       | Yes             | `configuration_propose`                                                               |
+| Change agents, skills, triggers and limits               | No     | No       | Yes             | The 17 operations, with a card for the admin who asked                                |
 | Activate Purchasing                                      | No     | No       | Yes             | No                                                                                    |
 | Add a supplier, recheck stock, change a purchase request | No     | Yes      | Yes             | `supplier_create` and `purchase_request_update`, with a card for the person who asked |
 | Set or clear a supplier's T-number                       | No     | No       | Yes             | `supplier_invoice_registration_set`, with a card for the admin who asked              |

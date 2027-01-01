@@ -1,5 +1,4 @@
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import type { D1PreparedStatement } from "@cloudflare/workers-types";
 
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -55,6 +54,11 @@ type AgentOperationActor = Readonly<{
   origin: OperatorExecutionOrigin;
 }>;
 
+export type AgentOperationEnd = Readonly<{
+  operations: AgentOperationsSnapshot;
+  caseId: string | null;
+}>;
+
 export async function runAgentOperation(
   input: Readonly<{
     env: Env;
@@ -63,11 +67,10 @@ export async function runAgentOperation(
     actor: AgentOperationActor;
     operationId: string;
     now: number;
-    trailing?: readonly D1PreparedStatement[];
   }>,
 ): Promise<
   Result<
-    AgentOperationsSnapshot,
+    AgentOperationEnd,
     AgentOperationsError | PublishedResourceBoundaryError
   >
 > {
@@ -86,22 +89,21 @@ export async function runAgentOperation(
   }
   if (!(await isAgentOperationAuthorized(input.env, input.scope, input.actor)))
     return { ok: false, error: { code: "unavailable" } };
-  const trailing = [
-    ...(input.trailing ?? []),
-    input.scope.prepareMutationFence(),
-  ];
+  const fence = [input.scope.prepareMutationFence()];
   if (command.value.kind !== "dispatch_manual_run") {
     const applied = await applyAgentOperation(
       input.scope.database,
       input.scope.organisationId,
       command.value,
-      trailing,
+      fence,
     );
     if (
       !(await isAgentOperationAuthorized(input.env, input.scope, input.actor))
     )
       return { ok: false, error: { code: "unavailable" } };
-    return applied;
+    return applied.ok
+      ? { ok: true, value: { operations: applied.value, caseId: null } }
+      : applied;
   }
   const dispatched = await dispatchAgentManualRun(
     input.env,
@@ -114,7 +116,7 @@ export async function runAgentOperation(
   }
   if (!(await isAgentOperationAuthorized(input.env, input.scope, input.actor)))
     return { ok: false, error: { code: "unavailable" } };
-  await input.scope.database.batch([...trailing]);
+  await input.scope.database.batch(fence);
   if (!(await isAgentOperationAuthorized(input.env, input.scope, input.actor)))
     return { ok: false, error: { code: "unavailable" } };
   return dispatched;
@@ -129,7 +131,7 @@ async function dispatchAgentManualRun(
     readonly actorUserId: string;
     readonly now: number;
   },
-): Promise<Result<AgentOperationsSnapshot, AgentOperationsError>> {
+): Promise<Result<AgentOperationEnd, AgentOperationsError>> {
   const organisationId = scope.organisationId;
   const automation = await resolveManualDispatchAutomation(
     scope.database,
@@ -199,7 +201,10 @@ async function dispatchAgentManualRun(
   });
   return {
     ok: true,
-    value: await readAgentOperations(scope.database, organisationId),
+    value: {
+      operations: await readAgentOperations(scope.database, organisationId),
+      caseId: processed.value.caseId,
+    },
   };
 }
 

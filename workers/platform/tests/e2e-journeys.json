@@ -362,7 +362,9 @@
         "platform-model-change",
         "shared-organisation-rows",
         "reads-organisation",
-        "access-operations"
+        "access-operations",
+        "administration-by-agent",
+        "agent-operations"
       ]
     },
     "slack": {

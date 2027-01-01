@@ -83,6 +83,18 @@ export const ORGANISATION_QUESTIONS = {
       "このエージェントの前のバージョンの指示は何でしたか？",
     ],
   },
+  "agent_skill.read": {
+    en: [
+      "What does the skill for the stock count tell the agents to do?",
+      "Which of our agents use the delivery checklist?",
+      "Read me the text of the purchasing playbook of the agents.",
+    ],
+    ja: [
+      "在庫を数えるスキルには何と書いてありますか？",
+      "配達チェックリストのスキルを使っているエージェントはどれですか？",
+      "仕入れのスキルの全文を見せてください。",
+    ],
+  },
   "preferences.read": {
     en: [
       "Is my Pantry set to dark mode?",

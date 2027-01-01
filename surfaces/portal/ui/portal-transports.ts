@@ -46,7 +46,7 @@ import { PAYMENT_ACCOUNT_SETUP_PARTS } from "@kiji-kinetics/area-commerce/ui/fea
 
 export const AGENT_OPERATIONS_TRANSPORT: AgentOperationsTransport = {
   read: readAgentOperationsTransport,
-  mutate: mutateAgentOperationsTransport,
+  change: requestAgentChange,
   readRevisions: readAgentRevisionsTransport,
 };
 
@@ -146,17 +146,15 @@ function readAgentRevisionsTransport(
   );
 }
 
-function mutateAgentOperationsTransport(
+function requestAgentChange(
   organisationId: string,
-  command: Parameters<AgentOperationsTransport["mutate"]>[1],
-  mutationIntent: string,
+  { operation, input }: Parameters<AgentOperationsTransport["change"]>[1],
 ): Promise<unknown> {
-  return controlMutation(
-    `/v1/control/organisations/${encodeURIComponent(organisationId)}/operations`,
-    "POST",
-    command,
-    undefined,
-    mutationIntent,
+  return requestOperation(
+    organisationId,
+    operation,
+    input,
+    `agent-change-${crypto.randomUUID()}`,
   );
 }
 

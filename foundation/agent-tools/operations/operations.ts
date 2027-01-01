@@ -1,6 +1,7 @@
 import {
   agentCapability,
   type Operation,
+  type OperationRefusal,
 } from "@kiji-kinetics/operations/operation";
 import { searchWords, toolNameOf } from "@kiji-kinetics/operations/tool-form";
 import {
@@ -62,6 +63,26 @@ export function operationToolName<Id extends string>(id: Id): ToolNameOf<Id> {
   return toolNameOf(id) as ToolNameOf<Id>;
 }
 
+const NOTHING_CHANGED = "Nothing changed.";
+
+export function refusalForAgent(
+  operation: Readonly<{
+    refusals: Readonly<Record<string, OperationRefusal>>;
+  }>,
+  code: string,
+  otherwise = "",
+): string {
+  const refusal = operation.refusals[code];
+  const words = refusal?.words.en ?? code;
+  return [
+    words,
+    words.includes(NOTHING_CHANGED) ? "" : NOTHING_CHANGED,
+    refusal?.agent ?? otherwise,
+  ]
+    .filter((part) => part !== "")
+    .join(" ");
+}
+
 const WHO_DECIDES = {
   1: "It runs at once.",
   2: "The person who asked confirms it on a card in this chat, or with a spoken phrase. Nothing changes before that.",
@@ -90,12 +111,10 @@ function operationTool<Bindings, const Id extends string>(
           throw new ProposalArgumentError(
             `${admitted.detail}. Nothing changed. Correct the input and call the tool again.`,
           );
-        case "refused": {
-          const refusal = operation.refusals[admitted.code];
+        case "refused":
           throw new ProposalArgumentError(
-            `${refusal?.words.en ?? admitted.code} Nothing changed. ${refusal?.agent ?? ""}`.trim(),
+            refusalForAgent(operation, admitted.code),
           );
-        }
       }
     },
     effect: "operation",

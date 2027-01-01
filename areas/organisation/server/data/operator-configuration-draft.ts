@@ -17,7 +17,6 @@ import type {
 } from "@kiji-kinetics/kernel/ids";
 import { parseSensorLimits } from "@kiji-kinetics/control-api";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
-import { runAgentOperation } from "@kiji-kinetics/conversation/data/agent-operation-runner";
 import {
   workflowChanges,
   type WorkflowChangeCommand,
@@ -56,15 +55,9 @@ import {
   type OfferPriceAllowanceCommand,
   type OfferPriceAllowanceError,
 } from "@kiji-kinetics/area-commerce-contract/server/offer-price-allowance";
-import type { PublishedResourceBoundaryError } from "@kiji-kinetics/area-commerce-contract/server/types";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
-import {
-  parseAgentOperationInput,
-  readAgentOperations,
-  type AgentOperationInput,
-  type AgentOperationsError,
-} from "@kiji-kinetics/agent/data/agent-operations";
+import type { AgentOperationsError } from "@kiji-kinetics/agent/data/agent-operations";
 import { assertNever, isRecord, sha256Hex } from "@kiji-kinetics/std";
 import type {
   ConfirmOperatorDraftInput,
@@ -102,26 +95,6 @@ type WorkflowApprover = Readonly<{
   userId: UserId;
   controlSessionId: ControlSessionId;
 }>;
-
-const CONFIRMABLE_COMMANDS: ReadonlySet<AgentOperationInput["kind"]> = new Set([
-  "create_area",
-  "create_skill",
-  "publish_skill_revision",
-  "create_agent_definition",
-  "publish_agent_definition_revision",
-  "activate_agent_definition_revision",
-  "install_agent",
-  "bind_skill",
-  "configure_cue_binding",
-  "configure_schedule_binding",
-  "update_cue_binding",
-  "update_schedule_binding",
-  "configure_installation_governance",
-  "accept_configuration_proposal",
-  "dismiss_configuration_proposal",
-  "dispatch_manual_run",
-  "publish_responsibility_scope",
-]);
 
 export type CreateOperatorDraftInput = Readonly<{
   scope: OrganisationExecutionScope;
@@ -165,15 +138,6 @@ export async function createOperatorConfigurationDraft(
   const parsed = parseDraftCommand(input.rawCommand);
   if (!parsed.ok) {
     return parsed;
-  }
-  if (
-    parsed.value.family === "agent_operation" &&
-    !CONFIRMABLE_COMMANDS.has(parsed.value.operation.kind)
-  ) {
-    return {
-      ok: false,
-      error: { code: "operator_draft_invalid", field: "kind" },
-    };
   }
   const commandDigest = await digestCanonical(parsed.value);
   const waiting = await readPendingOperatorDraft({
@@ -393,10 +357,7 @@ export async function confirmOperatorConfigurationDraft(
     return stored.receiptCode === "accepted"
       ? {
           ok: true,
-          value: {
-            draft: stored,
-            snapshot: await readAgentOperations(input.db, input.organisationId),
-          },
+          value: { draft: stored },
         }
       : { ok: false, error: recordedFailure(stored.receiptCode) };
   }
@@ -582,66 +543,16 @@ async function applyClaimedDraft(
       boundary,
     );
   }
-  if (stored.command.family === "offer_price_allowance") {
-    return applyClaimedAllowance(
-      env,
-      execution.value,
-      organisationId,
-      stored,
-      stored.command.allowance,
-      now,
-      scope,
-      boundary,
-    );
-  }
-  const applied = await runAgentOperation({
+  return applyClaimedAllowance(
     env,
-    scope: execution.value,
-    operation: stored.command.operation,
-    actor: {
-      userId: stored.actorUserId,
-      personId: stored.actorPersonId,
-      role: actorRole,
-      origin: { kind: "slack" },
-    },
-    operationId: stored.mutationId,
+    execution.value,
+    organisationId,
+    stored,
+    stored.command.allowance,
     now,
-    trailing: [
-      prepareControlMutationReceipt(db, {
-        scope,
-        boundary,
-        identity: newControlMutationIdentity({
-          portalSubjectHash: await hashPortalSubject(
-            "slack",
-            stored.actorPersonId,
-          ),
-          causationId: stored.draftId,
-          now,
-        }),
-        responseStatus: 200,
-        responseBody: { receiptCode: "accepted" },
-      }),
-      settleStatement(db, organisationId, stored, "accepted"),
-    ],
-  });
-  if (!applied.ok) {
-    const failure = draftFailure(applied.error);
-    await settleStatement(db, organisationId, stored, failure.code)
-      .run()
-      .catch(() => undefined);
-    return { ok: false, error: failure };
-  }
-  return {
-    ok: true,
-    value: {
-      draft: {
-        ...stored,
-        state: "settled",
-        receiptCode: "accepted",
-      },
-      snapshot: applied.value,
-    },
-  };
+    scope,
+    boundary,
+  );
 }
 
 async function applyClaimedAllowance(
@@ -1128,7 +1039,6 @@ async function settleClaimedChange(
         state: "settled",
         receiptCode: "accepted",
       },
-      snapshot: await readAgentOperations(db, organisationId),
     },
   };
 }
@@ -1160,7 +1070,6 @@ async function settleFromReceipt(
         state: "settled",
         receiptCode: "accepted",
       },
-      snapshot: await readAgentOperations(db, organisationId),
     },
   };
 }
@@ -1209,28 +1118,8 @@ function draftMutationScope(
                       ? "books.year.close"
                       : stored.command.family === "shop_day_close"
                         ? "kitchen.shop_day.close"
-                        : stored.command.family === "offer_price_allowance"
-                          ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
-                          : `agent.operations.${stored.command.operation.kind}`,
+                        : `commerce.offer_price_allowance.${stored.command.allowance.kind}`,
   };
-}
-
-function draftFailure(
-  error: AgentOperationsError | PublishedResourceBoundaryError,
-): AgentOperationsError {
-  switch (error.code) {
-    case "invalid_reference":
-    case "not_published":
-      return { code: "agent_operation_invalid", field: "scope" };
-    case "revision_conflict":
-      return { code: "agent_operation_conflict", field: "scope" };
-    case "organisation_mismatch":
-    case "merchant_mismatch":
-    case "unavailable":
-      return { code: "agent_operation_persistence_failed" };
-    default:
-      return error;
-  }
 }
 
 function recordedFailure(
@@ -1515,14 +1404,8 @@ function parseDraftCommand(
           }
         : { ok: true, value: { family: "device_command", command } };
     }
-    if (
-      body.family === "agent_operation" ||
-      body.family === "offer_price_allowance"
-    ) {
-      return parseDraftCommand(
-        body.family === "agent_operation" ? body.operation : body.allowance,
-      );
-    }
+    if (body.family === "offer_price_allowance")
+      return parseDraftCommand(body.allowance);
     if (
       body.kind === "set_offer_price_allowance" ||
       body.kind === "withdraw_offer_price_allowance"
@@ -1542,11 +1425,8 @@ function parseDraftCommand(
           };
     }
   }
-  const operation = parseAgentOperationInput(raw);
-  return operation.ok
-    ? {
-        ok: true,
-        value: { family: "agent_operation", operation: operation.value },
-      }
-    : operation;
+  return {
+    ok: false,
+    error: { code: "operator_draft_invalid", field: "kind" },
+  };
 }

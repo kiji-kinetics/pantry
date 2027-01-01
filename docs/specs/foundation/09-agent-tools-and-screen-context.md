@@ -291,8 +291,9 @@ approval and the receipt of the person's own action on that page.
   `purchase_request_update`. A delivery, a count and an adjustment are the operations
   `stock_receive`, `stock_count` and `stock_adjust` (FND-12). A `stock_operation` card
   from before the operations still waits for its approval and runs (COM-05).
-- `configuration_propose` works in a Portal chat: the draft shows as a card, and the
-  person who asked confirms it.
+- `configuration_propose` stages a price allowance, also in a Portal chat: the draft shows
+  as a card, and the person who asked confirms it. An agent, a skill and a trigger change
+  through the operations (COM-05).
 - The reads of the pages (`sales_read`, `bank_payouts_read`, `shop_hours_read`,
   `roster_read`, `shop_day_read`, `bake_plan_read`, `recipe_read`, `costs_read`,
   `inventory_read`, `discounts_read` and the others) need no grant for each record type.

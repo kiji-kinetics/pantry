@@ -28,7 +28,7 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 const ORGANISATION_ID = "organisation_cafe";
 const TRANSPORT: AgentOperationsTransport = {
   read: unusedRead,
-  mutate: unusedMutation,
+  change: unusedMutation,
   readRevisions: unusedRead,
 };
 const COMMERCE_OPERATIONS: CommerceOperationsTransport = {

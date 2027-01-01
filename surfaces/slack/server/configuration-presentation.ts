@@ -4,10 +4,6 @@ import {
 } from "@kiji-kinetics/kitchen-control-api";
 import type { WorkflowChangeCommand } from "@kiji-kinetics/area-kitchen-contract/server/workflow-changes";
 import type { ShopDayCloseDraft } from "@kiji-kinetics/area-kitchen-contract/server/shop-day-close";
-import type {
-  AgentOperationInput,
-  AgentOperationsSnapshot,
-} from "@kiji-kinetics/agent/data/agent-operations";
 import {
   previewCode,
   type OperatorConfigurationDraft,
@@ -28,14 +24,11 @@ import type {
 } from "@kiji-kinetics/area-books-contract/server/books-entries";
 import type { OfferPriceAllowanceCommand } from "@kiji-kinetics/area-commerce-contract/server/offer-price-allowance";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import { assertNever } from "@kiji-kinetics/std";
 
 type ConfigurationCommandPresentation = Readonly<{
   summary: string;
   actionLabel: string;
   consequence: string;
-  portalSection:
-    "overview" | "instructions" | "tools" | "triggers" | "limits" | "pricing";
 }>;
 
 export function presentConfigurationCommand(
@@ -61,9 +54,7 @@ export function presentConfigurationCommand(
   if (draft.family === "books_asset") return presentAsset(draft.asset);
   if (draft.family === "books_year_close") return presentYearClose(draft.close);
   if (draft.family === "books_bill_pay") return presentBillPay(draft.payment);
-  return draft.family === "offer_price_allowance"
-    ? presentOfferPriceAllowance(draft.allowance)
-    : presentAgentOperation(draft.operation);
+  return presentOfferPriceAllowance(draft.allowance);
 }
 
 function presentLedgerReversal(
@@ -77,14 +68,12 @@ function presentLedgerReversal(
       actionLabel: "Reverse the entry",
       consequence:
         "The books get a new entry with each line on the other side. The first entry stays in the books; the Books page shows both.",
-      portalSection: "overview",
     };
   return {
     summary: `Correct ${entry}: post "${correction.memo}" on ${correction.bookDate} with ${correction.linesText}. Reason: ${reversal.reason}`,
     actionLabel: "Correct the entry",
     consequence:
       "The books get the reversal of the entry and the corrected entry, which replaces it. The first entry stays in the books; the Books page shows the corrected entry.",
-    portalSection: "overview",
   };
 }
 
@@ -100,7 +89,6 @@ function presentReceiptLimit(
       change.receiptPostLimit === 0
         ? "Each receipt waits on the Books page for an admin or the owner to confirm it."
         : "A receipt from a shop of earlier entries posts by itself under the limit, when the member said who paid. Each other receipt waits on the Books page.",
-    portalSection: "overview",
   };
 }
 
@@ -126,7 +114,6 @@ function presentShopDayClose(
     actionLabel: "Close the day",
     consequence:
       "The day closes one time, and the books post it. A sale or a refund since this card refuses it, and nothing closes: count again.",
-    portalSection: "overview",
   };
 }
 
@@ -141,7 +128,6 @@ function presentOfficeRule(
     consequence: change.revision
       ? "The rule with these names is kept in the books. Its first day does not change."
       : "From today, a receipt photo stays the original when it is added within the business cycle (about 2 months) and then about 7 business days. Without the rule, it has about 7 business days. The rule is kept in the books, and the Documents sheet downloads it.",
-    portalSection: "overview",
   };
 }
 
@@ -165,7 +151,6 @@ function presentBillPay(
     actionLabel: "Record the payment",
     consequence:
       "One entry posts, and the bills are paid: their open amount of 買掛金 goes to 0. A bank line of this payment on a statement later matches the entry.",
-    portalSection: "overview",
   };
 }
 
@@ -177,7 +162,6 @@ function presentPayoutsPost(
     actionLabel: "Post the payouts",
     consequence:
       "Each payout becomes one entry: the money at the bank, Square's fees and the card sales that it pays out. A payout that is in the books already does not post again. A payout with an entry that the books do not know waits on the Books page for a person.",
-    portalSection: "overview",
   };
 }
 
@@ -205,7 +189,6 @@ function presentFixedEntry(
     actionLabel: "Add the fixed entry",
     consequence:
       "The books keep the contract. Each month that has ended, Post the fixed entries on the Books page posts its entry one time. Nothing posts now.",
-    portalSection: "overview",
   };
 }
 
@@ -242,7 +225,6 @@ function presentAsset(
     actionLabel: "Add the asset",
     consequence:
       "The books keep the asset with this rule. The close of the last month of each business year posts its write-off one time. Nothing posts now, except one entry that moves the cost when the purchase is on another account.",
-    portalSection: "overview",
   };
 }
 
@@ -259,7 +241,6 @@ function presentYearClose(
     actionLabel: "Close the year",
     consequence:
       "The year closes with these figures as its proof, and it takes no new entry and no write-off after that. If the books changed after this card, nothing closes: ask again. Pantry files no return; the shop files its own.",
-    portalSection: "overview",
   };
 }
 
@@ -299,7 +280,6 @@ function presentHandBake(
     summary: `Record a bake of ${bake.plannedPieces} ${bake.productName}: ${bake.goodPieces} good${wasted === 0 ? "" : `, ${wasted} wasted`}.`,
     actionLabel: "Record bake",
     consequence: `The counter stock rises by ${bake.goodPieces} pieces, one time. A person can correct or undo the bake on the Bakes page.`,
-    portalSection: "overview",
   };
 }
 
@@ -317,7 +297,6 @@ function presentWorkflowChange(
     actionLabel: "Approve workflow change",
     consequence:
       "Kiji Pantry writes a new revision of this recipe, and new runs use it. Every member can then read its step names. A run that started keeps its revision.",
-    portalSection: "overview",
   };
 }
 
@@ -347,7 +326,6 @@ function presentDeviceCommand(
         lines.length === 0
           ? "No reading of this sensor raises a fault after this."
           : "These limits replace the sensor's limits. A reading past a limit for its minutes is a fault, and the shop's Slack channel gets a card.",
-      portalSection: "overview",
     };
   }
   return command.kind === "device_restrict"
@@ -356,14 +334,12 @@ function presentDeviceCommand(
         actionLabel: "Restrict device",
         consequence:
           "Kiji Pantry sends it no new task until an admin lifts this. A task that runs now continues.",
-        portalSection: "overview",
       }
     : {
         summary: `Resume ${command.deviceName}.`,
         actionLabel: "Resume device",
         consequence:
           "Check that the area around it is clear. Kiji Pantry can send it new tasks after this.",
-        portalSection: "overview",
       };
 }
 
@@ -377,7 +353,6 @@ function presentOfferPriceAllowance(
       consequence:
         "The price stops changing without a fresh decision. Prices already " +
         "committed stay as they are.",
-      portalSection: "pricing",
     };
   }
   let consequence: string;
@@ -397,7 +372,6 @@ function presentOfferPriceAllowance(
     ).toFixed(2)}% from ${allowanceReference(command)}.`,
     actionLabel: "Save price allowance",
     consequence,
-    portalSection: "pricing",
   };
 }
 
@@ -413,169 +387,7 @@ function allowanceReference(
   return moneyText(command.referencePriceMinor, command.currency, "code");
 }
 
-function presentAgentOperation(
-  command: AgentOperationInput,
-): ConfigurationCommandPresentation {
-  switch (command.kind) {
-    case "create_area":
-      return {
-        summary: `Create the area "${command.name}".`,
-        actionLabel: "Create area",
-        consequence: "An area groups related work. Creating one runs no agent.",
-        portalSection: "overview",
-      };
-    case "publish_responsibility_scope":
-      return {
-        summary: "Publish a responsibility scope for this area.",
-        actionLabel: "Publish scope",
-        consequence:
-          "Scopes decide which records an agent may be pointed at. This grants no access on its own.",
-        portalSection: "tools",
-      };
-    case "create_skill":
-      return {
-        summary: `Create the skill "${command.title}".\n\n${excerpt(command.markdownBody)}`,
-        actionLabel: "Create skill",
-        consequence:
-          "The skill exists but no agent follows it until a version attaching it is published and activated.",
-        portalSection: "instructions",
-      };
-    case "publish_skill_revision":
-      return {
-        summary: `Publish version ${command.expectedRevision + 1} of this skill.\n\n${excerpt(command.markdownBody)}`,
-        actionLabel: "Publish skill",
-        consequence:
-          "Agents keep running the version they were activated with until you activate the new one.",
-        portalSection: "instructions",
-      };
-    case "create_agent_definition":
-      return {
-        summary:
-          `Create the agent "${command.displayName}".\n\n` +
-          `Instructions: ${excerpt(command.instructions)}\n` +
-          `Requests access to: ${command.requestedCapabilities.length === 0 ? "nothing" : command.requestedCapabilities.join(", ")}`,
-        actionLabel: "Create agent",
-        consequence:
-          "The agent exists but does no work until it is assigned and given access.",
-        portalSection: "overview",
-      };
-    case "publish_agent_definition_revision":
-      return {
-        summary:
-          `Publish version ${command.expectedRevision + 1} of this agent's instructions and skills.\n\n` +
-          `Instructions: ${excerpt(command.instructions)}\n` +
-          `Skills: ${command.skillRefs.length === 0 ? "none" : command.skillRefs.map((ref) => ref.skillId).join(", ")}`,
-        actionLabel: "Publish instructions",
-        consequence:
-          "Publishing records a version. Running work is unchanged until you activate it.",
-        portalSection: "instructions",
-      };
-    case "activate_agent_definition_revision":
-      return {
-        summary: `Put version ${command.definitionRevision} into use for this assignment.`,
-        actionLabel: "Activate update",
-        consequence:
-          "New work uses this version. Conversations already under way keep the version they started with.",
-        portalSection: "instructions",
-      };
-    case "install_agent":
-      return {
-        summary:
-          "Assign this agent to an area with the access listed.\n\n" +
-          `Access: ${command.grantedCapabilities.length === 0 ? "none" : command.grantedCapabilities.join(", ")}`,
-        actionLabel: "Assign agent",
-        consequence:
-          "The agent can read what you grant here, and nothing else.",
-        portalSection: "tools",
-      };
-    case "bind_skill":
-      return {
-        summary: "Attach this skill to the area.",
-        actionLabel: "Attach area skill",
-        consequence:
-          "Agents working in this area follow the skill alongside their own instructions.",
-        portalSection: "instructions",
-      };
-    case "configure_cue_binding":
-      return {
-        summary: `Have the agent respond to ${command.cueEventType} from ${command.cueSource}.`,
-        actionLabel: command.enabled
-          ? "Turn on signal trigger"
-          : "Save signal trigger",
-        consequence:
-          "Each matching signal starts one run against this assignment's budget.",
-        portalSection: "triggers",
-      };
-    case "configure_schedule_binding":
-      return {
-        summary: `Run the agent ${describeSchedule(command.spec)}.`,
-        actionLabel: command.enabled ? "Turn on schedule" : "Save schedule",
-        consequence:
-          "Each occurrence starts one run against this assignment's budget. Missed windows are not backfilled.",
-        portalSection: "triggers",
-      };
-    case "update_cue_binding":
-      return {
-        summary: command.enabled
-          ? "Turn this signal trigger on."
-          : "Turn this signal trigger off.",
-        actionLabel: command.enabled
-          ? "Turn on signal trigger"
-          : "Turn off signal trigger",
-        consequence: command.enabled
-          ? "Matching signals start runs again from the next one."
-          : "Matching signals stop starting runs. Work already under way finishes.",
-        portalSection: "triggers",
-      };
-    case "update_schedule_binding":
-      return {
-        summary: command.enabled
-          ? "Turn this schedule on."
-          : "Turn this schedule off.",
-        actionLabel: command.enabled ? "Turn on schedule" : "Turn off schedule",
-        consequence: command.enabled
-          ? "Runs resume from the next occurrence. Windows missed while off are not backfilled."
-          : "No further runs start. Work already under way finishes.",
-        portalSection: "triggers",
-      };
-    case "configure_installation_governance":
-      return {
-        summary: `Allow at most ${formatCount(command.maxSessionBudgetTokens)} tokens per run.`,
-        actionLabel: "Save limits",
-        consequence:
-          "A run that reaches the limit stops and reports what it had done.",
-        portalSection: "limits",
-      };
-    case "accept_configuration_proposal":
-      return {
-        summary:
-          "Accept the change the agent suggested to its own instructions.",
-        actionLabel: "Accept change",
-        consequence:
-          "This publishes a version. Running work is unchanged until you activate it.",
-        portalSection: "instructions",
-      };
-    case "dismiss_configuration_proposal":
-      return {
-        summary: "Dismiss the change the agent suggested.",
-        actionLabel: "Dismiss",
-        consequence: "The suggestion is closed. Nothing else changes.",
-        portalSection: "instructions",
-      };
-    case "dispatch_manual_run":
-      return {
-        summary: `Run the agent once now with this instruction.\n\n${excerpt(command.instructionBody)}`,
-        actionLabel: "Run now",
-        consequence: "One run starts against this assignment's budget.",
-        portalSection: "overview",
-      };
-    default:
-      return assertNever(command);
-  }
-}
-
 export type SlackConfigurationMessage =
-  | Readonly<{ kind: "summary"; text: string }>
   | Readonly<{
       kind: "preview";
       text: string;
@@ -583,52 +395,6 @@ export type SlackConfigurationMessage =
       draftId: string;
     }>
   | Readonly<{ kind: "receipt"; text: string }>;
-
-export function renderConfigurationSummary(
-  input: Readonly<{
-    snapshot: AgentOperationsSnapshot;
-    agentDefinitionId: string;
-    portalUrl: string;
-  }>,
-): SlackConfigurationMessage {
-  const definition = input.snapshot.definitions.find(
-    (entry) => entry.agentDefinitionId === input.agentDefinitionId,
-  );
-  if (definition === undefined) {
-    return {
-      kind: "summary",
-      text: `That agent is not set up yet. ${input.portalUrl}`,
-    };
-  }
-  const installations = input.snapshot.installations.filter(
-    (entry) =>
-      entry.agentDefinitionId === input.agentDefinitionId &&
-      entry.lifecycle === "active",
-  );
-  const behind = installations.filter(
-    (entry) => entry.definitionRevision !== definition.currentRevision.revision,
-  );
-  const schedules = input.snapshot.scheduleBindings.filter((binding) =>
-    installations.some(
-      (entry) => entry.installationId === binding.installationId,
-    ),
-  );
-  const lines = [
-    `*${definition.displayName}* — ${definition.purpose}`,
-    `Published version ${definition.currentRevision.revision}.` +
-      (behind.length === 0
-        ? " Every assignment is running it."
-        : ` ${formatCount(behind.length)} assignment${behind.length === 1 ? "" : "s"} still on an earlier version.`),
-    installations.length === 0
-      ? "Not assigned anywhere yet."
-      : `Assigned in ${formatCount(installations.length)} place${installations.length === 1 ? "" : "s"}.`,
-    schedules.length === 0
-      ? "No schedules."
-      : `${formatCount(schedules.filter((binding) => binding.enabled).length)} schedule${schedules.length === 1 ? "" : "s"} on.`,
-    input.portalUrl,
-  ];
-  return { kind: "summary", text: lines.join("\n") };
-}
 
 export function renderConfigurationPreview(
   draft: OperatorConfigurationDraft,
@@ -696,28 +462,4 @@ function normalizeReply(value: string): string {
     .replace(/[^a-z0-9 ]+/gu, "")
     .trim()
     .replace(/\s+/gu, " ");
-}
-
-function describeSchedule(
-  spec: Variant<AgentOperationInput, "configure_schedule_binding">["spec"],
-): string {
-  switch (spec.cadence) {
-    case "hourly":
-      return `every hour at ${spec.minuteOfHour} past`;
-    case "daily":
-      return `every day at ${spec.timeOfDay} ${spec.timezone}`;
-    case "weekly":
-      return `every ${spec.weekday} at ${spec.timeOfDay} ${spec.timezone}`;
-    default:
-      return assertNever(spec);
-  }
-}
-
-function excerpt(body: string): string {
-  const collapsed = body.replace(/\s+/gu, " ").trim();
-  return collapsed.length <= 280 ? collapsed : `${collapsed.slice(0, 277)}...`;
-}
-
-function formatCount(value: number): string {
-  return value.toLocaleString("en-US");
 }

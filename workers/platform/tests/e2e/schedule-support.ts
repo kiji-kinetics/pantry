@@ -29,14 +29,13 @@ type AgentSchedule = Readonly<{
   instructionBody: string;
 }>;
 
-export async function installHourlySchedule(
+export async function agentOperator(
   organisationId: OrganisationId,
   person: Administrator,
-  schedule: AgentSchedule,
-): Promise<Readonly<{ bindingId: string; installationId: string }>> {
-  const { name, purpose } = schedule;
+  role: "admin" | "owner",
+) {
   const scope = await requireOrganisationExecutionScope(env, organisationId);
-  const operate = async (
+  return async (
     operationId: string,
     operation: AgentOperationInput,
     now: number = Date.now(),
@@ -50,7 +49,7 @@ export async function installHourlySchedule(
       actor: {
         userId: person.userId,
         personId: person.personId,
-        role: "admin",
+        role,
         origin: {
           kind: "control_session",
           controlSessionId: person.session.session.controlSessionId,
@@ -59,6 +58,15 @@ export async function installHourlySchedule(
     });
     if (!done.ok) throw new Error(`${operationId}: ${JSON.stringify(done)}`);
   };
+}
+
+export async function installHourlySchedule(
+  organisationId: OrganisationId,
+  person: Administrator,
+  schedule: AgentSchedule,
+): Promise<Readonly<{ bindingId: string; installationId: string }>> {
+  const { name, purpose } = schedule;
+  const operate = await agentOperator(organisationId, person, "admin");
   const bindingId = `schedule_${name}`;
   const installationId = `installation_${name}`;
   await operate(`area_${name}`, {

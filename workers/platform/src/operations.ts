@@ -8,6 +8,33 @@ import {
   memberInvite,
 } from "@kiji-kinetics/area-organisation/server/operations/invitations";
 import {
+  agentAreaCreate,
+  agentAreaScopeAdd,
+} from "@kiji-kinetics/area-organisation/server/operations/agent-areas";
+import {
+  agentProposalAccept,
+  agentProposalDismiss,
+} from "@kiji-kinetics/area-organisation/server/operations/agent-proposals";
+import {
+  agentSkillAttach,
+  agentSkillChange,
+  agentSkillCreate,
+} from "@kiji-kinetics/area-organisation/server/operations/agent-skills";
+import {
+  agentCueSet,
+  agentScheduleSet,
+} from "@kiji-kinetics/area-organisation/server/operations/agent-triggers";
+import {
+  agentBudgetSet,
+  agentCreate,
+  agentPermissionsSet,
+  agentRunNow,
+  agentStart,
+  agentStartWithPermissions,
+  agentUpdate,
+  agentVersionUse,
+} from "@kiji-kinetics/area-organisation/server/operations/agents";
+import {
   memberRemove,
   memberRoleSet,
 } from "@kiji-kinetics/area-organisation/server/operations/members";
@@ -319,6 +346,23 @@ export const AGENT_OPERATIONS = [
   accessChange,
   accessDefaultsApply,
   aiBudgetSet,
+  agentAreaCreate,
+  agentAreaScopeAdd,
+  agentSkillCreate,
+  agentSkillChange,
+  agentSkillAttach,
+  agentCreate,
+  agentUpdate,
+  agentPermissionsSet,
+  agentStart,
+  agentStartWithPermissions,
+  agentVersionUse,
+  agentBudgetSet,
+  agentScheduleSet,
+  agentCueSet,
+  agentRunNow,
+  agentProposalAccept,
+  agentProposalDismiss,
   discountCreate,
   discountTurnOff,
   productPriceChange,

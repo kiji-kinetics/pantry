@@ -2,7 +2,6 @@ import "../src/worker-ports";
 import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { describe, expect, it } from "vitest";
 
-import { readAgentOperations } from "@kiji-kinetics/agent/data/agent-operations";
 import {
   createOperatorConfigurationDraft,
   readPendingOperatorDraft,
@@ -16,6 +15,7 @@ import {
   createAgentOperationsDatabase,
   proposalFixtureAuthority,
 } from "./agent-operations-database";
+import { receiptLimitCommand, recordReceiptLimits } from "./receipt-limit-draft";
 import { requireOrganisationId } from "./test-ids";
 
 const ORGANISATION = requireOrganisationId("organisation_slack_reply");
@@ -33,6 +33,7 @@ const OWNER: SlackOperatorIdentity = {
 
 describe("Slack configuration replies", () => {
   it("leaves ordinary conversation to the agent", async () => {
+    const limits = recordReceiptLimits();
     const db = createDatabase();
     await stageDraft(db);
     for (const text of [
@@ -45,23 +46,23 @@ describe("Slack configuration replies", () => {
         kind: "not_a_configuration_reply",
       });
     }
-    expect((await readAgentOperations(db, ORGANISATION)).areas).toEqual([]);
+    expect(limits).toEqual([]);
   });
 
   it("applies the change when the operator repeats the action words", async () => {
+    const limits = recordReceiptLimits();
     const db = createDatabase();
     await stageDraft(db);
     const outcome = await resolve(db, await acceptWords(db));
     expect(outcome.kind).toBe("applied");
     if (outcome.kind !== "applied") return;
-    expect(outcome.message.text).toContain("Merchant operations");
+    expect(outcome.message.text).toContain("¥5,000");
     expect(outcome.message.text).toContain(PORTAL);
-    expect(
-      (await readAgentOperations(db, ORGANISATION)).areas.map((area) => area.name),
-    ).toEqual(["Merchant operations"]);
+    expect(limits).toEqual([5_000]);
   });
 
   it("reports the recorded outcome when a confirmation is repeated", async () => {
+    const limits = recordReceiptLimits();
     const db = createDatabase();
     await stageDraft(db);
     const words = await acceptWords(db);
@@ -70,11 +71,12 @@ describe("Slack configuration replies", () => {
     const again = await resolve(db, words);
     expect(again.kind).toBe("applied");
     if (again.kind !== "applied") return;
-    expect(again.message.text).toContain("Merchant operations");
-    expect((await readAgentOperations(db, ORGANISATION)).areas).toHaveLength(1);
+    expect(again.message.text).toContain("¥5,000");
+    expect(limits).toEqual([5_000]);
   });
 
   it("re-drives a change that was confirmed but never applied", async () => {
+    const limits = recordReceiptLimits();
     const db = createDatabase();
     await stageDraft(db);
     const words = await acceptWords(db);
@@ -85,16 +87,15 @@ describe("Slack configuration replies", () => {
       )
       .bind(NOW + 5, ORGANISATION)
       .run();
-    expect((await readAgentOperations(db, ORGANISATION)).areas).toEqual([]);
+    expect(limits).toEqual([]);
 
     const retried = await resolve(db, words);
     expect(retried.kind).toBe("applied");
-    expect(
-      (await readAgentOperations(db, ORGANISATION)).areas.map((area) => area.name),
-    ).toEqual(["Merchant operations"]);
+    expect(limits).toEqual([5_000]);
   });
 
   it("refuses a colleague who did not ask for the change", async () => {
+    const limits = recordReceiptLimits();
     const db = createDatabase();
     await stageDraft(db);
     const outcome = await resolve(db, await acceptWords(db), {
@@ -106,10 +107,11 @@ describe("Slack configuration replies", () => {
     expect(outcome.kind).toBe("refused");
     if (outcome.kind !== "refused") return;
     expect(outcome.message.text).toContain("person_owner");
-    expect((await readAgentOperations(db, ORGANISATION)).areas).toEqual([]);
+    expect(limits).toEqual([]);
   });
 
   it("refuses someone whose membership cannot change configuration", async () => {
+    const limits = recordReceiptLimits();
     const db = createDatabase();
     await stageDraft(db);
     const outcome = await resolve(db, await acceptWords(db), {
@@ -120,10 +122,11 @@ describe("Slack configuration replies", () => {
     expect(outcome.kind).toBe("refused");
     if (outcome.kind !== "refused") return;
     expect(outcome.message.text).toContain("owner or admin");
-    expect((await readAgentOperations(db, ORGANISATION)).areas).toEqual([]);
+    expect(limits).toEqual([]);
   });
 
   it("refuses a confirmation after the change timed out", async () => {
+    const limits = recordReceiptLimits();
     const db = createDatabase();
     await stageDraft(db);
     const words = await acceptWords(db);
@@ -131,33 +134,35 @@ describe("Slack configuration replies", () => {
     expect(outcome.kind).toBe("refused");
     if (outcome.kind !== "refused") return;
     expect(outcome.message.text).toContain("timed out");
-    expect((await readAgentOperations(db, ORGANISATION)).areas).toEqual([]);
+    expect(limits).toEqual([]);
   });
 
   it("lets the operator drop the change", async () => {
+    const limits = recordReceiptLimits();
     const db = createDatabase();
     await stageDraft(db);
     const outcome = await resolve(db, "Cancel");
     expect(outcome.kind).toBe("cancelled");
-    expect((await readAgentOperations(db, ORGANISATION)).areas).toEqual([]);
-    expect(await resolve(db, "Create area ABC123")).toEqual({
+    expect(limits).toEqual([]);
+    expect(await resolve(db, "Change the limit ABC123")).toEqual({
       kind: "not_a_configuration_reply",
     });
   });
 
   it("does not treat another change's words as a confirmation", async () => {
+    const limits = recordReceiptLimits();
     const db = createDatabase();
     await stageDraft(db);
-    expect(await resolve(db, "Publish instructions")).toEqual({
+    expect(await resolve(db, "Save price allowance")).toEqual({
       kind: "not_a_configuration_reply",
     });
-    expect((await resolve(db, "Create area ABC123")).kind).toBe("refused");
-    expect((await readAgentOperations(db, ORGANISATION)).areas).toEqual([]);
+    expect((await resolve(db, "Change the limit ABC123")).kind).toBe("refused");
+    expect(limits).toEqual([]);
   });
 
   it("has nothing to confirm when no change is waiting", async () => {
     const db = createDatabase();
-    expect(await resolve(db, "Create area ABC123")).toEqual({
+    expect(await resolve(db, "Change the limit ABC123")).toEqual({
       kind: "not_a_configuration_reply",
     });
   });
@@ -183,11 +188,7 @@ async function stageDraft(db: SingleDatabase): Promise<void> {
     caseId: CASE,
     actorUserId: OWNER.userId,
     actorPersonId: OWNER.personId,
-    rawCommand: {
-      kind: "create_area",
-      name: "Merchant operations",
-      purpose: "Answer merchant questions and stage governed changes.",
-    },
+    rawCommand: receiptLimitCommand(5_000),
     mutationId: "mutation_slack",
     now: NOW,
     expiresAt: EXPIRES,

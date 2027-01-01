@@ -17,10 +17,6 @@ import type {
   OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
 import type { ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
-import type {
-  AgentOperationInput,
-  AgentOperationsSnapshot,
-} from "@kiji-kinetics/agent/data/agent-operations";
 import type { HandBakeDraft } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import type { WorkflowChangeCommand } from "@kiji-kinetics/area-kitchen-contract/server/workflow-changes";
 import type {
@@ -63,7 +59,6 @@ export type OperatorConfigurationDraft = OperatorDraftFacts &
   OperatorDraftStatus;
 
 export type OperatorDraftCommand =
-  | Readonly<{ family: "agent_operation"; operation: AgentOperationInput }>
   | Readonly<{
       family: "offer_price_allowance";
       allowance: OfferPriceAllowanceCommand;
@@ -168,7 +163,6 @@ export function previewCode(commandDigest: string): string {
 
 export type OperatorDraftReceipt = Readonly<{
   draft: OperatorConfigurationDraftIn<"settled">;
-  snapshot: AgentOperationsSnapshot;
 }>;
 
 type OpenWorkflowProposal = Readonly<{

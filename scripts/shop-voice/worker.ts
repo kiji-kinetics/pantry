@@ -39,7 +39,7 @@ async function allowProposals(
     subject: { kind: "organisation_role", role: "owner" },
     target: {
       kind: "platform_capability",
-      capabilityId: CAPABILITY_KEYS.commerceActionPropose,
+      capabilityId: CAPABILITY_KEYS.commerceMenuDraftEdit,
       capabilityVersion: 1,
     },
     provenance: {

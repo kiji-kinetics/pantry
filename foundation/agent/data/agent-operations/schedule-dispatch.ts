@@ -1,4 +1,5 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type {
   ScheduleBinding,
@@ -114,6 +115,31 @@ export async function readScheduleDispatchReceipt(
     caseId: text(row.caseId),
     dispatchedAt: integer(row.dispatchedAt),
   };
+}
+
+export async function readLastScheduleStarts(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+): Promise<ReadonlyMap<string, number>> {
+  const { results } = await db
+    .prepare(
+      `SELECT bindingId, dispatchedAt FROM (
+         SELECT binding.binding_id AS bindingId,
+                (SELECT receipt.dispatched_at FROM schedule_dispatch_receipt AS receipt
+                  WHERE receipt.binding_id = binding.binding_id
+                  ORDER BY receipt.window_key DESC LIMIT 1) AS dispatchedAt
+           FROM schedule_binding AS binding
+          WHERE binding.organisation_id = ?
+       ) WHERE dispatchedAt IS NOT NULL`,
+    )
+    .bind(organisationId)
+    .all<{ readonly bindingId: unknown; readonly dispatchedAt: unknown }>();
+  return new Map(
+    results.map(({ bindingId, dispatchedAt }) => [
+      text(bindingId),
+      integer(dispatchedAt),
+    ]),
+  );
 }
 
 export async function recordScheduleDispatchReceipt(
