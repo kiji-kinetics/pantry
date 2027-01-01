@@ -1793,7 +1793,8 @@ right. The limit of 95 is not reached, and one wrong proposal waits on a card.
 - **`pnpm lint:operations`.** A new control change that is not an operation fails. The old ones
   are a count that only falls: 249 minus the 29 exceptions and the moved ones.
 - **Pages.** A new page names its reads, or it does not compile. So the chat can read it from the first day.
-- **Exceptions.** `humanOnly` takes one of three reasons: approval, secret, sign-in.
+- **Exceptions.** `humanOnly` takes one of four reasons: an approval, a secret, a sign-in, or a
+  shop that is not live yet.
 - **Parity in CI.** The share of operations and reads with an agent path is a number that only rises.
 - **One journey for all.** It runs each operation of the registry as a page and as an agent, and it
   compares the outcome and the activity line.
@@ -1836,9 +1837,9 @@ Each step lands alone. The product works after each one.
 
 Taken on 23 December 2026: the pilot, reads before the other changes, and wave 2 beside the pilot.
 
-1. **Wave 3.** It is three times as large as the first estimate. Recommendation: when the pilot
-   passes its five gates and is live, start with ten operations of the counter, measure them, and
-   then decide on the other 112. Default: it waits for the owner's word.
+Taken on 30 December 2026: the rest of wave 3, then wave 4. Taken on 1 January 2027: wave 5.
+
+1. **Waves 6 and 7.** They are not approved. Default: they wait for the owner's word.
 2. **Two levels at the counter.** Recommendation: a cash refund is level 3, and the cancel of a paid
    order is level 4. Default: this.
 3. **The phone sign-in.** Done on 1 January 2027: a passkey, with the Google sign-in as the
