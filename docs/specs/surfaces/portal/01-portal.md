@@ -442,7 +442,10 @@ Its unit is one decision, not a list. It has four screens.
   counter and the last sell-out of 7 days (`TodayBakeFacts`). They are not a part of the
   answer.
 - **The outcome.** After an allow, the screen says the sentence of the outcome, with the
-  member and the time. The next decision follows after a tap or after 8 seconds. After
+  member and the time. The next decision follows after a tap or after 8 seconds. When the
+  change has an undo (FND-12), **Undo** stands beside that button, and the screen stays for
+  20 seconds. **Undo** takes no tap for 0.7 seconds. Then the screen says what stands now
+  and who took the change back. After
   **Don't change it** or **Later**, the next decision shows at once.
 - **A spoken question.** The screen shows what voice control heard and the first two
   sentences of the answer, and no chat opens (VOX-01). **Stop** ends a turn that runs.

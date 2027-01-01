@@ -7,6 +7,7 @@ import { memberCapabilityIds } from "@kiji-kinetics/control/worker/authorization
 import {
   agentCapability,
   decideRoleOf,
+  levelOf,
   requiredMemberGrant,
   type Operation,
 } from "./operation";
@@ -157,7 +158,7 @@ export function defineCatalogueReads<Bindings>(
             id: entry.definition.id,
             kind: entry.kind,
             title: entry.definition.title,
-            level: levelOf(entry).level,
+            level: entryLevel(entry).level,
             ...use,
           })),
           more,
@@ -258,7 +259,7 @@ export function defineCatalogueReads<Bindings>(
               words: entry.definition.words,
               role: entry.definition.authority.role,
               decideRole: decideRoleOf(entry.definition),
-              ...levelOf(entry),
+              ...entryLevel(entry),
               capability: agentCapability(entry.definition),
             };
       const bytes = utf8ByteLength(JSON.stringify(view));
@@ -374,15 +375,13 @@ function searched<Bindings>(usable: UsableEntry<Bindings>) {
   };
 }
 
-function levelOf(entry: Entry<never>): Readonly<{
+function entryLevel(entry: Entry<never>): Readonly<{
   level: number;
   levelByInput: boolean;
 }> {
-  if (entry.kind === "read") return { level: 0, levelByInput: false };
-  const { level } = entry.definition;
-  return typeof level === "number"
-    ? { level, levelByInput: false }
-    : { level: 2, levelByInput: true };
+  return entry.kind === "read"
+    ? { level: 0, levelByInput: false }
+    : levelOf(entry.definition);
 }
 
 function schemaData(schema: object): Readonly<Record<string, unknown>> {

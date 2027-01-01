@@ -4,7 +4,10 @@ import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { isRecord } from "@kiji-kinetics/std";
 
-export { answerOperationCard } from "@kiji-kinetics/control/portal/operation-client";
+export {
+  answerOperationCard,
+  undoOperationCard,
+} from "@kiji-kinetics/control/portal/operation-client";
 
 export async function readWaitingOperations(
   organisationId: string,

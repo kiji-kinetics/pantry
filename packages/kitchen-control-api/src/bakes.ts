@@ -80,6 +80,28 @@ export const bakeLevelChangeSchema = Type.Object(
 );
 export type BakeLevelChange = Static<typeof bakeLevelChangeSchema>;
 
+export const replacedBakeLevelSchema = Type.Object(
+  {
+    levelPieces: pieces,
+    piecesPerGroup: PositiveInteger,
+    baker: Type.Union([
+      Type.Object(
+        { kind: Type.Literal("hand") },
+        { additionalProperties: false },
+      ),
+      Type.Object(
+        { kind: Type.Literal("robots"), workflowId, kitchenLocation },
+        { additionalProperties: false },
+      ),
+      Type.Null(),
+    ]),
+    decideByMinute: Type.Union([decideByMinute, Type.Null()]),
+    limitPieces: Type.Union([pieces, Type.Null()]),
+  },
+  { additionalProperties: false },
+);
+export type ReplacedBakeLevel = Static<typeof replacedBakeLevelSchema>;
+
 const decisionInputSchema = Type.Union([
   Type.Object(
     { decision: Type.Literal("approve") },

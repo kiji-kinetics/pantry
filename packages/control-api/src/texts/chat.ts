@@ -16,6 +16,8 @@ export const CHAT_TEXTS = defineServerTexts({
     "承認カードは却下されました。変更はありません。",
   "The approval card expired with no decision. Nothing changed.":
     "承認カードは決定のないまま期限が切れました。変更はありません。",
+  "A person undid the change that the approval card made.":
+    "承認カードで行った変更は、元に戻されました。",
   "An alarm of a device opened. This chat watches for it.":
     "機器のアラームが発生しました。このチャットで知らせる設定です。",
   "An alarm of a device ended. This chat watches for it.":

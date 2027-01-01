@@ -225,7 +225,7 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `delivery_schedule.set`               | `commerce.delivery_schedule.manage`       | Admin                      |     2 | Itself, with the schedule before      | `value` | Orders › Delivery dates (COM-04)                   |
 | `shop_location.set`                   | `commerce.shop_location.manage`           | Admin                      |     2 | Final                                 | `value` | Hours & roster (COM-04)                            |
 | `recipe.save`                         | `commerce.recipe.save`                    | Operator                   |     2 | Final                                 | `key`   | Recipes, Costs & margins                           |
-| `bake_level.set`                      | `kitchen.bake.propose`                    | Admin                      |     2 | Final                                 | `key`   | Bakes › level drawer (KIT-05)                      |
+| `bake_level.set`                      | `kitchen.bake.propose`                    | Admin                      |     2 | Itself, with the values before        | `key`   | Bakes › level drawer (KIT-05)                      |
 | `stock.receive`                       | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Stock: Receive supplies (COM-03)                   |
 | `stock.count`                         | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Stock: Count stock (COM-03)                        |
 | `stock.adjust`                        | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Stock: Adjust stock (COM-03)                       |
@@ -773,6 +773,25 @@ the values of the record. A step of a schedule starts no turn.
   tell the person what of the task still waits for them: another card, or an order that
   they must place.
 
+**Undo.** The person who allowed a step can take it back for 10 minutes
+(`POST …/operation-decisions/:decision/undo`, `undoAllowedOperation`). The call names the
+decision alone. Pantry takes the outcome from the receipt of the allow, makes the input of
+the undo from it, and runs the undo as a press of that person. The key of the run comes
+from the decision, so a second call makes no second change.
+
+- The answer of an allow has `undo`: if this person can undo this step (`findUndo`). It is
+  false when the step has no undo, when the undo is the step itself, when the person may
+  not decide the undo, and when the undo needs a higher level than the step. So the undo
+  of `device.pause`, which starts a machine, is not one tap.
+- One rule says if a step has an undo, for a page and for an agent (`undoStepOf`). A final
+  operation has none. A step that changed nothing (`changed: false`) has none, so nobody
+  takes back the change of another person. An operation can also say that one change has
+  none: its `undo.input` gives null, as for the first counter level of a product.
+- The chat that asked gets one more turn: the change happened, and the same person took it
+  back. It waits for a turn that runs. A Slack thread gets no such turn, because it keeps
+  one turn for each card.
+- The state of the decision stays `done`. The undo is a line of its own in the activity.
+
 ### Spoken commands
 
 - The sentences are a part of the operation (`spoken.forms`), in English and Japanese.
@@ -915,13 +934,14 @@ The routes are under `/v1/control/organisations/:id`:
 | `POST /spoken-operations`                    | Operator, then the role of the step    | `{ text }`: a spoken command. `heard: false` when no operation has the words |
 | `POST /operation-decisions/:decision/allow`  | Who decides, by the level and the role | `{ digest }`, and `phrase: true` after a spoken phrase. Run the frozen input |
 | `POST /operation-decisions/:decision/refuse` | The same                               | End the question. Nothing changes                                            |
+| `POST /operation-decisions/:decision/undo`   | Who allowed it and may undo it         | Run the undo of the step, for 10 minutes after the allow. Else 409           |
 | `GET /decisions/socket`                      | Viewer, from the Portal origin         | The signal socket of a page that shows what waits. It sends no decision      |
 
 | Status | Error codes                                                                                                                                                                 |
 | -----: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 |    404 | `operation_not_found`, `operation_decision_not_found`. A role that is too low for a route gets `organisation_role_insufficient` (FND-06)                                    |
 |    403 | `operation_forbidden`                                                                                                                                                       |
-|    409 | `idempotency_key_conflict`, `operation_decision_not_waiting`, `operation_values_changed`, `operation_phrase_refused`, `operation_asker_role_lost`, `operation_flow_refused` |
+|    409 | `idempotency_key_conflict`, `operation_decision_not_waiting`, `operation_undo_ended`, `operation_values_changed`, `operation_phrase_refused`, `operation_asker_role_lost`, `operation_flow_refused` |
 |    422 | `idempotency_key_invalid`, `operation_input_invalid`, `operation_decision_invalid`                                                                                          |
 |    500 | `operation_outcome_unknown`. It is not 503, because a page reads 503 as "nothing changed"                                                                                   |
 |    503 | `operation_unavailable`: nothing changed                                                                                                                                    |
@@ -949,7 +969,7 @@ The changes:
 
 | Module                     | Files                                                                                                                                                              |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `foundation/operations`    | `operation.ts`, `registry.ts`, `gate.ts`, `decisions.ts`, `answer.ts`, `activity.ts`, `activity-events.ts`, `page-changes.ts`, `page.ts` (the routes), `spoken.ts` |
+| `foundation/operations`    | `operation.ts`, `registry.ts`, `gate.ts`, `decisions.ts`, `answer.ts`, `undo.ts`, `activity.ts`, `activity-events.ts`, `page-changes.ts`, `page.ts` (the routes), `spoken.ts` |
 | `foundation/agent-tools`   | `operations/operations.ts` (the tool of an operation), `activity/activity.ts`, `activity/event-watch.ts`                                                           |
 | `foundation/tool-handlers` | `agent-tools/operations.ts` (the gate for a turn), `operation-flow.ts` (the exit check), `operation-outcome.ts` (the follow-up turn), `event-watches.ts`           |
 | `foundation/control`       | `portal/operation-client.ts` (the page)                                                                                                                            |

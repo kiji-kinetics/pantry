@@ -1,13 +1,12 @@
 import {
   factTexts,
   HIGHEST_SPOKEN_LEVEL,
-  type OperationWords,
   type PendingOperation,
   type PendingOperationFact,
 } from "@kiji-kinetics/control-api";
 import { GlanceStrip } from "@kiji-kinetics/ui/charts";
 import { cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
-import { formatClockTime, formatSince } from "@kiji-kinetics/ui/formatting";
+import { formatSince } from "@kiji-kinetics/ui/formatting";
 import { Button } from "@kiji-kinetics/ui/index";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import {
@@ -18,7 +17,6 @@ import {
 } from "@kiji-kinetics/ui/product-photos";
 import { useWallScreen } from "@kiji-kinetics/ui/wall-screen";
 import "@kiji-kinetics/ui/wall-screen.css";
-import { Check } from "lucide-react";
 import React from "react";
 import { createPortal } from "react-dom";
 import {
@@ -36,9 +34,11 @@ import {
   KITCHEN_MODE_MESSAGES,
   type KitchenModeMessages,
 } from "./kitchen-mode-messages";
+import { OutcomeScreen, type Outcome } from "./outcome-screen";
 import { ProductPhoto } from "./product-photo";
 import { SpokenScreen } from "./spoken-screen";
 import { useKitchenVoice } from "./use-kitchen-voice";
+import { useSettled } from "./use-settled";
 import { VoiceBar } from "./voice-bar";
 import "./kitchen-mode.css";
 
@@ -46,20 +46,10 @@ const VoicePageDialog = React.lazy(
   () => import("@kiji-kinetics/surface-voice/ui/features/voice/page-dialog"),
 );
 
-const SETTLE_MS = 700;
-const OUTCOME_MS = 8_000;
-
 export type KitchenModeBlocks = Readonly<{
   tiles: React.ReactNode;
   counter: React.ReactNode;
   bakeFacts: (inventoryItemId: string) => React.ReactNode;
-}>;
-
-type Outcome = Readonly<{
-  title: OperationWords;
-  product: ShopProduct | null;
-  said: OperationWords | null;
-  at: number;
 }>;
 
 export function KitchenMode(
@@ -154,10 +144,12 @@ export function KitchenMode(
     );
     if (end.decision === "allow" && end.failure === null)
       setOutcome({
+        end: "done",
         title: card.title,
         product: productOf(card, photos),
         said: end.said,
         at: Date.now(),
+        undo: end.undo ? card.id : null,
       });
     await reload();
   };
@@ -180,12 +172,14 @@ export function KitchenMode(
         <div ref={screen} className="kitchen-mode" data-view={view}>
           {outcome !== null ? (
             <OutcomeScreen
+              organisationId={organisationId}
               outcome={outcome}
               memberName={props.memberName}
               more={current !== null}
               status={waitingWords(queue, text)}
               close={props.close}
               next={closeOutcome}
+              undone={setOutcome}
             />
           ) : current !== null ? (
             <DecisionScreen
@@ -350,7 +344,7 @@ function DecisionScreen(
   const text = useMessages(KITCHEN_MODE_MESSAGES);
   const language = useLanguage();
   const titleId = React.useId();
-  const settled = useSettled(SETTLE_MS);
+  const settled = useSettled();
   const { busy, problem, answer } = useOperationAnswer(
     props.organisationId,
     card,
@@ -462,60 +456,4 @@ function FactLine(
       )}
     </div>
   );
-}
-
-function OutcomeScreen(
-  props: Readonly<{
-    outcome: Outcome;
-    memberName: string;
-    more: boolean;
-    status: string;
-    close: () => void;
-    next: () => void;
-  }>,
-): React.ReactNode {
-  const { outcome, next } = props;
-  const text = useMessages(KITCHEN_MODE_MESSAGES);
-  const language = useLanguage();
-  const titleId = React.useId();
-  React.useEffect(() => {
-    const timer = window.setTimeout(next, OUTCOME_MS);
-    return () => window.clearTimeout(timer);
-  }, [next]);
-  return (
-    <>
-      <Header status={props.status} close={props.close} />
-      <section className="kitchen-mode-decision" aria-labelledby={titleId}>
-        <ProductPhoto product={outcome.product} />
-        <div className="kitchen-mode-words">
-          <p className="kitchen-mode-pill" data-tone="ok">
-            <Check size={22} strokeWidth={2.4} aria-hidden="true" />
-            {text.done}
-          </p>
-          <div className="kitchen-mode-outcome" role="status">
-            <h1 id={titleId}>
-              {outcome.said?.[language] ?? outcome.title[language]}
-            </h1>
-            <p className="kitchen-mode-note">
-              {text.approvedBy(props.memberName, formatClockTime(outcome.at))}
-            </p>
-          </div>
-        </div>
-      </section>
-      <div className="kitchen-mode-answers">
-        <Button variant="primary" onClick={next}>
-          {props.more ? text.next : text.backToShop}
-        </Button>
-      </div>
-    </>
-  );
-}
-
-function useSettled(afterMs: number): boolean {
-  const [settled, setSettled] = React.useState(false);
-  React.useEffect(() => {
-    const timer = window.setTimeout(() => setSettled(true), afterMs);
-    return () => window.clearTimeout(timer);
-  }, [afterMs]);
-  return settled;
 }

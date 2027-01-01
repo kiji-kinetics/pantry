@@ -110,9 +110,9 @@ The mock shows each rule. The frame is 1194 × 834.
    wait.
 7. **After an allow**, the screen says the outcome in one sentence, with who approved it
    and when. **Undo** shows only when the operation has an undo. The next decision
-   follows after a tap or after 8 seconds. Built: no **Undo**. The answer of an allow
-   names no undo for a page, only for an agent. It needs that field first, and no phase
-   has it yet.
+   follows after a tap or after 8 seconds. Built: with **Undo** on the screen, it stays
+   for 20 seconds. **Undo** takes no tap for 0.7 seconds, so a double tap does not undo the
+   change. After it, the screen says what stands now and who took the change back.
 8. **After a refusal or Later**, the next decision shows at once.
 9. **Later is local.** The screen keeps the decision aside in its own memory. The quiet
    screen says "1 decision waits for later" with **Show it**. A decision that ends is
@@ -186,6 +186,28 @@ lines of its own under the facts, when the product has a counter level:
 They are not a part of the answer. The proposals of the robot on Bakes are not operations,
 so they stay on Today and on Bakes.
 
+### Undo on the outcome
+
+The answer of an allow says if the change has an undo (`undo`). The screen sends the id of
+the decision alone, and Pantry finds the exact undo from its own record of the change
+(`foundation/operations/undo.ts`). The button shows when all of these hold:
+
+- The step changed something, and the operation has an undo for that change.
+- The member may decide that undo.
+- The undo needs no higher level than the step. The undo of a pause starts a machine, so a
+  pause gets no button.
+
+The person who allowed the step can undo it for 10 minutes. The chat that asked gets one
+more turn, so Sous Chef knows that the change does not stand. This turn waits when the
+first one still runs. A step from a Slack thread gets no such turn: the thread keeps one
+turn for each card.
+
+**What has an undo.** A counter level, a discount, a sold-out mark, the order ahead
+settings and the delivery schedule have one. The undo of a counter level puts each value
+back. Pantry refuses it when a person changed the level after the decision (KIT-05). The
+first level of a product and the level of one weekday have none yet. `bake_plan.accept` and
+`menu_board.publish` are final (FND-12).
+
 ### Voice on the screen
 
 - **A hold button.** The microphone button of the screen starts a capture on pointer down
@@ -244,7 +266,8 @@ The sizes of phases 1 and 2 are measured: 1,512 lines together, where the estima
 2,100. The size of phase 3 is measured too: 1,448 lines, about twice its estimate. The chat turn with
 no chat page (300 lines) and the states of the bar were not in the estimate. The size of
 phase 4 is measured: 743 lines, where the estimate was 500. About 120 of them are the
-example data of the preview. The rest of the plan is about 1,100 lines. Phase 6 is one
+example data of the preview. **Undo** came after phase 4 and has no phase of its own: 624
+lines, and about 80 of them moved to a file of their own. The rest of the plan is about 1,100 lines. Phase 6 is one
 session. Phase 5 is two sessions.
 
 The spec changes go with each phase: PRT-01 (Today, kitchen mode), FND-12 (the signal,
@@ -278,6 +301,8 @@ the subject), VOX-01 (the hold button, the answer in place).
 - **The photo adds no read.** The page has the photos already. A decision about a product
   with a counter level reads the sell-outs of 7 days one time when it shows. Nothing reads
   them on a timer.
+- **An Undo** costs one more turn of the chat that asked, as the allow does. An allow with
+  no Undo costs what it did before.
 - **The total for one wall screen** is about USD 0.2 in a month, and less when the screen
   is off at night.
 
@@ -296,7 +321,13 @@ administrator each keep a signal socket.
 3. The owner allows it. Both screens hear the answer, the shop has the offer, and nothing
    waits. The signal reached the wall 33 ms after the answer was sent.
 4. The owner refuses a second offer. Both screens hear it, and the shop has one offer.
-5. A signal to two open screens writes nothing.
+5. The owner allows a third offer and takes it back with Undo, while the chat still writes
+   its first answer. The offer is off, and the chat hears it after that answer. A second
+   Undo changes nothing more. Another person cannot undo it, and a refused card has no undo.
+6. An admin allows a lower counter level and takes it back: each value is the value of
+   before (`bake-level.test.ts`). When the owner changed the level in between, the undo is
+   refused and the level of the owner stays.
+7. A signal to two open screens writes nothing.
 
 **The screen**, `python3 scripts/plan-220/run-browser.py` (pictures and
 `kitchen-mode-results.json` in `output/playwright/plan-220`). The page is the Today
@@ -317,7 +348,9 @@ preview, and the browser answers the decisions and the socket.
    photo. A decision with no product shows no photo, and neither does a photo that does
    not load.
 7. At 320 px the photo, the facts and one column of answers fit with no scroll.
-8. **Exit** goes back to Today, where the decision is a card.
+8. **Undo** takes no tap at first, and then sends the undo of that card. An undo that Pantry
+   refuses shows the reason, and the outcome stays. A change with no undo shows no button.
+9. **Exit** goes back to Today, where the decision is a card.
 
 **The voice**, the same command (`kitchen-voice-results.json`). The listening worker, its
 models and the tones are the real ones, and a macOS voice speaks into the microphone
