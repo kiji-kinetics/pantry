@@ -1,5 +1,6 @@
 import { http } from "msw";
 import { expect, it } from "vitest";
+import { addShopDays, shopLocalTime } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
 import {
@@ -25,6 +26,7 @@ import { network } from "./network";
 import {
   activityCounts,
   allowWaitingOperation,
+  SHOP_TIME_ZONE,
   undoOperation,
   waitingOperations,
 } from "./operation-support";
@@ -32,6 +34,7 @@ import {
 const TRAY = 12;
 const LEVEL = 48;
 const OPERATION = "bake_level.set";
+const WITHDRAW = "bake_plan_step.withdraw";
 
 const COUNTER_DAY: Readonly<{
   openingStock: number;
@@ -314,6 +317,71 @@ async function bakeLevelJourney(): Promise<void> {
     (await readBoard(organisationId, operator.session)).levels,
   ).toHaveLength(1);
 
+  const today = shopLocalTime(SHOP_TIME_ZONE, Date.now()).date;
+  const firstDate = addShopDays(today, 7);
+  const weekday = new Date(`${today}T00:00:00.000Z`).getUTCDay();
+  const weekdayChange = (fromPieces: number, levelPieces: number) => ({
+    ...piecesAlone(inventoryItemId, levelPieces),
+    day: {
+      weekday,
+      firstDate,
+      timeZone: SHOP_TIME_ZONE,
+      fromPieces,
+      reasonText: "Sold out early on this weekday.",
+    },
+  });
+  const allowWeekday = async (fromPieces: number, levelPieces: number) => {
+    scripts.WEEKDAYLEVEL = {
+      tool: "bake_level_set",
+      args: () => weekdayChange(fromPieces, levelPieces),
+    };
+    const chat = await chatDirect(fixture, admin, "WEEKDAYLEVEL");
+    const [weekdayCard] = await waitingOperations(fixture, admin);
+    if (weekdayCard === undefined) throw new Error("The weekday had no card");
+    const allowed = await allowWaitingOperation(fixture, admin, chat);
+    expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
+    return { card: weekdayCard, body: allowed.body };
+  };
+  const firstWeekday = await allowWeekday(24, 36);
+  expect(firstWeekday.body).toMatchObject({
+    undo: true,
+    outcome: { baseLevelPieces: 24, levelPiecesToday: 24, replaced: null },
+  });
+  const afterFirst = (await level())?.dayLevels;
+  expect(afterFirst).toMatchObject([
+    { weekday, levelPieces: 36, previousPieces: 24, effectiveFrom: firstDate },
+  ]);
+  const secondWeekday = await allowWeekday(36, 48);
+  expect(secondWeekday.body).toMatchObject({
+    undo: true,
+    outcome: { baseLevelPieces: 24, levelPiecesToday: 24, replaced: null },
+  });
+  expect(await level()).toMatchObject({
+    levelPieces: 24,
+    dayLevels: [{ levelPieces: 48, previousPieces: 24 }],
+  });
+  const underTheSecond = await undoOperation(fixture, admin, firstWeekday.card);
+  expect(underTheSecond).toMatchObject({
+    status: 409,
+    body: { error: "bake_plan_stale" },
+  });
+  const weekdayBack = await undoOperation(fixture, admin, secondWeekday.card);
+  expect(weekdayBack.status, JSON.stringify(weekdayBack.body)).toBe(200);
+  expect(weekdayBack.body).toMatchObject({
+    said: { en: "The level of that weekday is 36 pieces again." },
+  });
+  expect(await level()).toMatchObject({
+    levelPieces: 24,
+    dayLevels: [
+      {
+        weekday,
+        levelPieces: 36,
+        previousPieces: 24,
+        effectiveFrom: firstDate,
+      },
+    ],
+  });
+
   const lines = {
     page: await activityCounts(fixture, "page"),
     agent: await activityCounts(fixture, "agent"),
@@ -322,9 +390,11 @@ async function bakeLevelJourney(): Promise<void> {
     page: [
       { operation: OPERATION, status: "done", n: 5 },
       { operation: OPERATION, status: "failed", n: 6 },
+      { operation: WITHDRAW, status: "done", n: 1 },
+      { operation: WITHDRAW, status: "failed", n: 1 },
     ],
     agent: [
-      { operation: OPERATION, status: "done", n: 2 },
+      { operation: OPERATION, status: "done", n: 4 },
       { operation: OPERATION, status: "failed", n: 1 },
     ],
   });
@@ -335,6 +405,12 @@ async function bakeLevelJourney(): Promise<void> {
       afterTheAgentLowered: lowered.body,
       afterUndo: { answer: putBack.body, level: restored },
       undoAfterALaterChange: tooLate.body,
+      ofOneWeekday: {
+        first: firstWeekday.body,
+        second: secondWeekday.body,
+        undoOfTheFirst: underTheSecond.body,
+        undoOfTheSecond: weekdayBack.body,
+      },
       onTheBakesPage: await level(),
     },
     refusals: {

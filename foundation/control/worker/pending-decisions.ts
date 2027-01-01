@@ -7,7 +7,7 @@ import type {
   PendingOperation,
   PendingPermissionRequest,
 } from "@kiji-kinetics/control-api";
-import type { MemberReader } from "./authorization";
+import type { AuthorizedSharedScreen, MemberReader } from "./authorization";
 
 export type PendingDecisionSources = Readonly<{
   governedActions(
@@ -23,6 +23,10 @@ export type PendingDecisionSources = Readonly<{
   operations(
     authorized: MemberReader,
   ): Promise<readonly PendingOperation[]>;
+  sharedScreen(
+    authorized: MemberReader,
+    screen: AuthorizedSharedScreen,
+  ): Promise<PendingDecisionList>;
 }>;
 
 export async function listPendingDecisions(

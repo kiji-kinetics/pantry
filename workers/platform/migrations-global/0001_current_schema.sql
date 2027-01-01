@@ -182,9 +182,17 @@ CREATE TABLE control_session (
   rotated_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,
   revoked_at INTEGER,
+  -- A shared screen of this Organisation, signed in by the user who paired it
+  -- (FND-06). Null: a person. The three columns are null together.
+  screen_id TEXT,
+  screen_organisation_id TEXT,
+  screen_name TEXT,
   CHECK (expires_at > created_at),
   CHECK (revoked_at IS NULL OR revoked_at >= created_at)
 );
+CREATE INDEX idx_control_session_screen
+  ON control_session (screen_organisation_id)
+  WHERE screen_organisation_id IS NOT NULL;
 CREATE INDEX idx_control_session_identity
   ON control_session (user_id, expires_at);
 CREATE INDEX idx_control_session_expiry

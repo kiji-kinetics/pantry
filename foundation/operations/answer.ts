@@ -5,6 +5,7 @@ import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { definePort } from "@kiji-kinetics/kernel/port";
 import { assertNever, errorMessage } from "@kiji-kinetics/std";
+import { roleReaches } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { settleActivity } from "./activity";
 import {
@@ -17,12 +18,12 @@ import { wakeWatches } from "./event-watch";
 import {
   allowOperation,
   hasOperationGrant,
-  roleReaches,
   type AllowAnswer,
   type FlowAnswer,
 } from "./gate";
 import type { Operation, OperationMember } from "./operation";
 import type { OperationRegistry } from "./registry";
+import { decidingMember } from "./shared-screen";
 
 export type OperationEnd = "done" | "refused" | "unknown" | "denied";
 
@@ -66,6 +67,7 @@ type AnsweredOperation =
   | Readonly<{
       kind: "answered";
       operation: Operation<Env>;
+      member: OperationMember;
       answer: AllowAnswer;
     }>;
 
@@ -105,17 +107,19 @@ export async function answerOperation(
   }>,
 ): Promise<AnsweredOperation> {
   const { registry, flow, phraseHeard } = operationDecider.use();
-  const { scope, member, card, factor, now } = given;
+  const { scope, card, factor, now } = given;
   const decision = await readOperationDecision(
     scope.database,
     given.organisationId,
     card.decisionId,
     now,
   );
-  if (decision === null || !mayDecide(decision, member))
+  const operation =
+    decision === null ? null : registry.find(decision.operation);
+  if (decision === null || operation === null) return { kind: "not_found" };
+  const member = decidingMember(operation, decision, given.member);
+  if (member === null || !mayDecide(decision, member))
     return { kind: "not_found" };
-  const operation = registry.find(decision.operation);
-  if (operation === null) return { kind: "not_found" };
   if (!roleReaches(member.role, operation.authority.role))
     return { kind: "role", operation };
   if (
@@ -134,12 +138,18 @@ export async function answerOperation(
       decision.state === "waiting"
         ? await answerOperationDecision(scope, decision, "denied", {
             userId: member.userId,
+            screenId: member.screen?.screenId ?? null,
             proof: { kind: factor },
             now,
           })
         : null;
     if (refused === null)
-      return { kind: "answered", operation, answer: { kind: "not_waiting" } };
+      return {
+        kind: "answered",
+        operation,
+        member,
+        answer: { kind: "not_waiting" },
+      };
     await settleActivity(
       scope,
       decision.activityId,
@@ -174,7 +184,7 @@ export async function answerOperation(
         : decision,
       end,
     );
-  return { kind: "answered", operation, answer };
+  return { kind: "answered", operation, member, answer };
 }
 
 async function proofOf(

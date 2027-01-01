@@ -6,10 +6,8 @@ import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capabili
 import { createOperatorConfigurationDraft } from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
 import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
-import {
-  parseMenuBoardSummaries,
-  parseMenuScreenPairing,
-} from "@kiji-kinetics/cafe-control-api";
+import { parseMenuBoardSummaries } from "@kiji-kinetics/cafe-control-api";
+import { parseScreenPairing } from "@kiji-kinetics/control-api/portal/screen-pairing";
 import { parseNeedsMeView } from "@kiji-kinetics/control-api/portal/needs-me";
 import { isRecord } from "@kiji-kinetics/std";
 import {
@@ -280,7 +278,7 @@ async function pairCounterScreen(
     `${new URL(base).origin}/v1/screens/pairings`,
     { method: "POST" },
   );
-  const pairing = parseMenuScreenPairing(await started.json());
+  const pairing = parseScreenPairing(await started.json());
   if (pairing === null) throw new Error("No pairing");
   const paired = await boardOperation(base, owner.session, "menu_screen.pair", {
     code: pairing.code,

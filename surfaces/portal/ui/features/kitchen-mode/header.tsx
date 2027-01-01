@@ -5,7 +5,7 @@ import React from "react";
 import { KITCHEN_MODE_MESSAGES } from "./kitchen-mode-messages";
 
 export function Header(
-  props: Readonly<{ status: string; close: () => void }>,
+  props: Readonly<{ status: string; close: (() => void) | null }>,
 ): React.ReactNode {
   const text = useMessages(KITCHEN_MODE_MESSAGES);
   const now = useNow(15_000);
@@ -15,7 +15,9 @@ export function Header(
         {props.status}
       </span>
       <time className="kitchen-mode-clock">{formatClockTime(now)}</time>
-      <Button onClick={props.close}>{text.exit}</Button>
+      {props.close === null ? null : (
+        <Button onClick={props.close}>{text.exit}</Button>
+      )}
     </header>
   );
 }

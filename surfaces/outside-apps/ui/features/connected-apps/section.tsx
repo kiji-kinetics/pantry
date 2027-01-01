@@ -1,6 +1,5 @@
 import type { OutsideAppsView } from "@kiji-kinetics/control-api/portal/outside-apps";
 import { defineMessages } from "@kiji-kinetics/std/language";
-import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { CopyValue } from "@kiji-kinetics/ui/copy-value";
 import {
   formatMediumDate,
@@ -14,6 +13,7 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { SettingsCard, SettingsRow } from "@kiji-kinetics/ui/settings-card";
+import { SettingsSection } from "@kiji-kinetics/ui/settings-section";
 import { Switch } from "@kiji-kinetics/ui/toggle-switch";
 import React from "react";
 import {
@@ -80,8 +80,7 @@ export function ConnectedAppsSection(
 ): React.ReactNode {
   const { organisationId } = props;
   const messages = useMessages(MESSAGES);
-  const common = useMessages(COMMON_MESSAGES);
-  const { read, reload, retry } = useLatestRead(
+  const latest = useLatestRead(
     React.useCallback(
       (signal: AbortSignal) => readConnectedApps(organisationId, signal),
       [organisationId],
@@ -90,26 +89,17 @@ export function ConnectedAppsSection(
   const change = useMutation(
     (asked: ConnectedAppsChange, idempotencyKey: string) =>
       changeConnectedApps(organisationId, asked, idempotencyKey),
-    reload,
+    latest.reload,
   );
   return (
-    <section className="portal-band" aria-labelledby="connected-apps-title">
-      <div className="section-heading">
-        <h2 id="connected-apps-title">{messages.title}</h2>
-      </div>
-      {read.kind === "loading" ? (
-        <p className="pantry-settings-muted" role="status">
-          {messages.loading}
-        </p>
-      ) : read.kind === "failed" ? (
-        <p role="alert">
-          {messages.notLoaded}{" "}
-          <Button onClick={() => void retry()}>{common.tryAgain}</Button>
-        </p>
-      ) : (
-        <ConnectedApps view={read.value} change={change} />
-      )}
-    </section>
+    <SettingsSection
+      title={messages.title}
+      loading={messages.loading}
+      notLoaded={messages.notLoaded}
+      latest={latest}
+    >
+      {(view) => <ConnectedApps view={view} change={change} />}
+    </SettingsSection>
   );
 }
 

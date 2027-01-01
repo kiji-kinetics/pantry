@@ -7,21 +7,30 @@ import type {
   BakePlanAcceptInput,
   BakePlanDismissInput,
   BakePlanPriceStepInput,
+  BakePlanWithdrawInput,
+  ReplacedDayLevels,
 } from "@kiji-kinetics/kitchen-control-api";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { localDate } from "@kiji-kinetics/contract-schema/time-zone";
 import { bakePlanOf } from "./bake-plan";
 import { readOvenProfiles } from "./oven-time";
-import { setWeekdayLevel } from "./levels";
+import { setWeekdayLevels } from "./levels";
 import {
   dismissSuggestion,
+  levelOnDate,
   listPlanDismissals,
   listPlanSteps,
+  readSteps,
   recordPriceStep,
   weekdayOf,
+  withdrawLevelSteps,
   type BakePlanStep,
 } from "./plan-records";
-import { readBakeStockLevel, listBakeStockLevels } from "./records";
+import {
+  listBakeStockLevels,
+  readBakeStockLevel,
+  readBakeStockLevelsOf,
+} from "./records";
 import { readSellOutFacts, type SellOutBoardError } from "./sell-outs";
 
 const STEP_WINDOW_MS = 16 * 7 * 86_400_000;
@@ -104,6 +113,12 @@ export function planStepId(idempotencyKey: string, suffix = ""): string {
   return `step_${idempotencyKey.replace(/[^A-Za-z0-9_-]/gu, "").slice(0, 52)}${suffix}`;
 }
 
+type BakePlanRefusal = Result<never, Pick<BakePlanWriteError, "code">>;
+
+function refusedPlan(code: BakePlanWriteError["code"]): BakePlanRefusal {
+  return { ok: false, error: { code } };
+}
+
 export async function acceptBakePlanStep(
   input: Readonly<{
     scope: OrganisationExecutionScope;
@@ -112,53 +127,129 @@ export async function acceptBakePlanStep(
     acceptedBy: string;
     now: number;
   }>,
-): Promise<Result<readonly BakePlanStep[], BakePlanWriteError>> {
-  const { scope, request, now } = input;
-  const changes = [
-    { ...request, suffix: "", reasonText: request.reasonText },
-    ...(request.lower == null
-      ? []
-      : [
-          {
-            ...request,
-            ...request.lower,
-            suffix: "_lower",
-            reasonText: `Gives oven time: ${request.reasonText}`.slice(0, 500),
-          },
-        ]),
-  ];
-  const accepted: BakePlanStep[] = [];
-  for (const change of changes) {
-    const set = await setWeekdayLevel(
-      scope.database,
-      scope.organisationId,
-      {
-        stepId: `${input.stepId}${change.suffix}`,
-        inventoryItemId: change.inventoryItemId,
-        weekday: request.weekday,
-        firstDate: request.firstDate,
-        timeZone: request.timeZone,
-        fromPieces: change.fromPieces,
-        toPieces: change.toPieces,
-        reasonText: change.reasonText,
+): Promise<
+  | Readonly<{
+      ok: true;
+      value: Readonly<{ steps: number; replaced: ReplacedDayLevels | null }>;
+    }>
+  | BakePlanRefusal
+> {
+  const { scope, request, stepId } = input;
+  const { lower, ...raised } = request;
+  const set = await setWeekdayLevels(
+    scope.database,
+    scope.organisationId,
+    [
+      { ...raised, stepId },
+      ...(lower === null
+        ? []
+        : [
+            {
+              ...raised,
+              ...lower,
+              stepId: `${stepId}_lower`,
+              reasonText: `Gives oven time: ${request.reasonText}`.slice(
+                0,
+                500,
+              ),
+            },
+          ]),
+    ],
+    input.acceptedBy,
+    input.now,
+  );
+  if (set.ok)
+    return {
+      ok: true,
+      value: {
+        steps: set.value.steps.length,
+        replaced: set.value.replaced,
       },
-      input.acceptedBy,
-      now,
-    );
-    if (!set.ok)
-      return {
-        ok: false,
-        error: {
-          code:
-            set.error.code === "bake_level_stale"
-              ? "bake_plan_stale"
-              : "bake_plan_invalid",
-          message: set.error.message,
-        },
-      };
-    accepted.push(set.value.step);
+    };
+  switch (set.error.code) {
+    case "bake_level_missing":
+      return refusedPlan("bake_level_missing");
+    case "bake_level_day_invalid":
+      return refusedPlan("bake_plan_invalid");
+    case "bake_level_day_stale":
+      return refusedPlan("bake_plan_stale");
   }
-  return { ok: true, value: accepted };
+}
+
+type WithdrawnStep = Readonly<{
+  step: BakePlanStep;
+  replaced: ReplacedDayLevels[number];
+  backPieces: number;
+}>;
+
+export async function planStepWithdrawal(
+  scope: OrganisationExecutionScope,
+  given: BakePlanWithdrawInput,
+  now: number,
+): Promise<
+  | Readonly<{
+      ok: true;
+      value: readonly [WithdrawnStep, ...(readonly WithdrawnStep[])];
+    }>
+  | BakePlanRefusal
+> {
+  const { database, organisationId } = scope;
+  const accepted = await readSteps(
+    database,
+    organisationId,
+    given.steps.map(({ stepId }) => stepId),
+  );
+  const levels = await readBakeStockLevelsOf(
+    database,
+    organisationId,
+    accepted.map(({ inventoryItemId }) => inventoryItemId),
+    now,
+  );
+  const steps: WithdrawnStep[] = [];
+  for (const replaced of given.steps) {
+    const step = accepted.find(({ stepId }) => stepId === replaced.stepId);
+    if (step === undefined) return refusedPlan("bake_plan_stale");
+    const level = levels.find(
+      ({ inventoryItemId }) => inventoryItemId === step.inventoryItemId,
+    );
+    if (level === undefined) return refusedPlan("bake_level_missing");
+    const { before } = replaced;
+    const day = level.dayLevels.find(({ weekday }) => weekday === step.weekday);
+    const back = before === null ? [] : [{ ...before, weekday: step.weekday }];
+    const backPieces = levelOnDate(level.baseLevelPieces, back, step.firstDate);
+    if (
+      step.kind !== "level" ||
+      day?.revision !== replaced.revision ||
+      (before !== null &&
+        (backPieces !== step.fromValue ||
+          before.levelPieces < level.piecesPerGroup ||
+          weekdayOf(before.effectiveFrom) !== step.weekday))
+    )
+      return refusedPlan("bake_plan_stale");
+    steps.push({ step, replaced, backPieces });
+  }
+  const [first, ...others] = steps;
+  return first?.step.inventoryItemId === given.inventoryItemId
+    ? { ok: true, value: [first, ...others] }
+    : refusedPlan("bake_plan_stale");
+}
+
+export async function withdrawBakePlanSteps(
+  scope: OrganisationExecutionScope,
+  given: BakePlanWithdrawInput,
+  withdrawnBy: string,
+  now: number,
+): ReturnType<typeof planStepWithdrawal> {
+  const planned = await planStepWithdrawal(scope, given, now);
+  if (!planned.ok) return planned;
+  const withdrawn = await withdrawLevelSteps(
+    scope.database,
+    scope.organisationId,
+    planned.value,
+    withdrawnBy,
+    now,
+  );
+  return withdrawn ? planned : refusedPlan("bake_plan_stale");
 }
 
 export async function dismissBakePlanSuggestion(

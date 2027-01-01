@@ -22,6 +22,7 @@ import {
   decideOperation,
   operationSignInSubject,
   pendingOperations,
+  sharedScreenOperations,
 } from "@kiji-kinetics/operations/page";
 import { commerceSignInSubject } from "@kiji-kinetics/area-commerce/server/control/commerce-sign-in-subject";
 import type { ReadSignInSubject } from "@kiji-kinetics/control/worker/strong-sign-in";
@@ -34,6 +35,7 @@ export function pendingDecisionSources(env: Env): PendingDecisionSources {
     permissionRequests: pendingPermissionRequests,
     emailReviews: pendingEmailReviews,
     operations: pendingOperations,
+    sharedScreen: sharedScreenOperations,
   };
 }
 

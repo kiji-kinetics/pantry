@@ -12,9 +12,9 @@ import {
   listOrganisationMembers,
   type ControlRole,
   type OrganisationMember,
+  roleReaches,
 } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import { roleReaches } from "./gate";
 
 type WatchEvent = Readonly<{
   role: ControlRole;

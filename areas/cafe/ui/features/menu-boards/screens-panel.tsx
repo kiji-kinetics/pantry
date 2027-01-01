@@ -1,11 +1,11 @@
 import React from "react";
 import {
-  isMenuScreenCode,
   parseMenuBoardSummaries,
   parseMenuScreenSummaries,
   type MenuBoardSummary,
   type MenuScreenSummary,
 } from "@kiji-kinetics/cafe-control-api";
+import { isScreenCode } from "@kiji-kinetics/control-api/portal/screen-pairing";
 import { isRecord } from "@kiji-kinetics/std";
 import { Select } from "@kiji-kinetics/ui/select";
 import { Button, CenterDialog, EmptyState } from "@kiji-kinetics/ui/index";
@@ -292,7 +292,7 @@ function PairDialog(props: Readonly<{
         type="submit"
         form={formId}
         variant="primary"
-        disabled={busy || !isMenuScreenCode(normalized) || name.trim().length === 0 || boardId.length === 0}
+        disabled={busy || !isScreenCode(normalized) || name.trim().length === 0 || boardId.length === 0}
       >
         {busy ? messages.pairing : messages.pair}
       </Button>

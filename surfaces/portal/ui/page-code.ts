@@ -103,6 +103,7 @@ export const IntegrationsRoute = React.lazy(loadIntegrationsRoute);
 export const MailboxSettingsRoute = React.lazy(loadMailboxSettingsRoute);
 export const WorkspaceSettingsRoute = React.lazy(loadWorkspaceSettingsRoute);
 export const ConnectedAppsSection = React.lazy(loadConnectedAppsSection);
+export const KitchenScreensSection = React.lazy(loadKitchenScreensSection);
 export const AgentOperationsRoute = React.lazy(loadAgentOperationsRoute);
 export const AgentsRoute = React.lazy(loadAgentsRoute);
 export const AccessRoute = React.lazy(loadAccessRoute);
@@ -397,6 +398,12 @@ async function loadWorkspaceSettingsRoute() {
   const module =
     await import("@kiji-kinetics/area-integrations/ui/features/integrations/settings-routes");
   return { default: module.WorkspaceSettingsRoute };
+}
+
+async function loadKitchenScreensSection() {
+  const module =
+    await import("@kiji-kinetics/area-kitchen/ui/features/kitchen-screens/section");
+  return { default: module.KitchenScreensSection };
 }
 
 async function loadConnectedAppsSection() {

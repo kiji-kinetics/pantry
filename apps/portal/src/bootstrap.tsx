@@ -57,6 +57,12 @@ async function renderApplication(pathname: string): Promise<void> {
     portalRoot.render(<IdentityApp />);
     return;
   }
+  if (/^\/kitchen\/?$/u.test(pathname)) {
+    const { KitchenScreenApp } =
+      await import("@kiji-kinetics/surface-portal/ui/features/kitchen-screen/app");
+    portalRoot.render(<KitchenScreenApp />);
+    return;
+  }
   startPortalReads(pathname);
   const { ControlPortalRouter } =
     await import("@kiji-kinetics/surface-portal/ui/portal");

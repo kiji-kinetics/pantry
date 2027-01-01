@@ -2,6 +2,7 @@ import type { AiBalanceView } from "@kiji-kinetics/control-api/portal/ai-balance
 import type { AiUseView } from "@kiji-kinetics/control-api/portal/ai-use";
 import type { BillingView } from "@kiji-kinetics/control-api/portal/billing";
 import type { JevFeaturesView } from "@kiji-kinetics/control-api/portal/jev-features";
+import type { KitchenScreensView } from "@kiji-kinetics/control-api/portal/kitchen-screens";
 import type { OutsideAppsView } from "@kiji-kinetics/control-api/portal/outside-apps";
 import { isRecord } from "@kiji-kinetics/std";
 import { defineMessages } from "@kiji-kinetics/std/language";
@@ -18,9 +19,11 @@ const TEXT = demoText(
   defineMessages({
     en: {
       testPayment: "Successful payment",
+      ovenWall: "Oven wall",
     },
     ja: {
       testPayment: "決済の成功",
+      ovenWall: "オーブン前",
     },
   }),
 );
@@ -291,7 +294,25 @@ function connectedApps(): OutsideAppsView {
   };
 }
 
+function kitchenScreens(): KitchenScreensView {
+  const now = Date.now();
+  return {
+    mayManage: true,
+    screens: [
+      {
+        screenId: "kscreen_demo",
+        name: TEXT.ovenWall,
+        pairedBy: DEMO_PERSON.displayName,
+        pairedAt: iso(now - 9 * 24 * HOUR),
+        signedInUntil: iso(now + 30 * 24 * HOUR),
+      },
+    ],
+  };
+}
+
 export const settingsArea: DemoArea = (request) => {
+  if (request.path === "/reads/kitchen_screens.read")
+    return ok({ view: kitchenScreens() });
   if (request.path === "/reads/outside_apps.read")
     return ok({ view: connectedApps() });
   if (request.path === "/reads/ai_balance.read")

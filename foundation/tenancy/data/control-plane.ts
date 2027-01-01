@@ -125,6 +125,12 @@ export type User = VerifiedOidcIdentity & {
   readonly lastAuthenticatedAt: number;
 };
 
+export type SharedScreen = {
+  readonly screenId: string;
+  readonly organisationId: OrganisationId;
+  readonly name: string;
+};
+
 export type ActiveControlSession = {
   readonly kind: "active";
   readonly controlSessionId: ControlSessionId;
@@ -133,6 +139,7 @@ export type ActiveControlSession = {
   readonly createdAt: number;
   readonly rotatedAt: number;
   readonly expiresAt: number;
+  readonly screen: SharedScreen | null;
 };
 
 export type IssuedControlSession = {
@@ -216,7 +223,8 @@ export type ControlSessionError =
   | { readonly code: "control_session_expired" }
   | { readonly code: "control_session_revoked" }
   | { readonly code: "control_session_corrupt" }
-  | { readonly code: "control_session_rotation_conflict" };
+  | { readonly code: "control_session_rotation_conflict" }
+  | { readonly code: "shared_screen_refused" };
 
 type ControlAuthorizationError =
   | OrganisationAccessFailure
@@ -252,6 +260,9 @@ type ControlSessionRow = {
   rotatedAt: unknown;
   expiresAt: unknown;
   revokedAt: unknown;
+  screenId: unknown;
+  screenOrganisationId: unknown;
+  screenName: unknown;
 };
 
 export type OrganisationMembershipRow = {
@@ -442,9 +453,11 @@ export async function issueControlSession(input: {
   readonly userId: UserId;
   readonly now: number;
   readonly ttlMs: number;
+  readonly screen?: SharedScreen;
 }): Promise<IssuedControlSession> {
+  const screen = input.screen ?? null;
   const controlSessionId = newControlSessionId();
-  const token = randomOpaqueToken();
+  const token = `${screen === null ? "" : SCREEN_TOKEN_PREFIX}${randomOpaqueToken()}`;
   const csrfToken = randomOpaqueToken();
   const expiresAt = input.now + requirePositiveInteger(input.ttlMs);
 
@@ -452,17 +465,21 @@ export async function issueControlSession(input: {
     .prepare(
       `INSERT INTO control_session (
          control_session_id, user_id, token_hash, csrf_hash,
-         rotation_generation, created_at, rotated_at, expires_at, revoked_at
-       ) VALUES (?, ?, ?, ?, 1, ?, ?, ?, NULL)`,
+         rotation_generation, created_at, rotated_at, expires_at, revoked_at,
+         screen_id, screen_organisation_id, screen_name
+       ) VALUES (?, ?, ?, ?, 1, ?, ?, ?, NULL, ?, ?, ?)`,
     )
     .bind(
       controlSessionId,
       input.userId,
-      await hashOpaqueSecret(token),
+      await sessionTokenHash(token),
       await hashOpaqueSecret(csrfToken),
       input.now,
       input.now,
       expiresAt,
+      screen?.screenId ?? null,
+      screen?.organisationId ?? null,
+      screen?.name ?? null,
     )
     .run();
 
@@ -475,34 +492,55 @@ export async function issueControlSession(input: {
       createdAt: input.now,
       rotatedAt: input.now,
       expiresAt,
+      screen,
     },
     token,
     csrfToken,
   };
 }
 
+const SCREEN_TOKEN_PREFIX = "screen1.";
+
+function sessionTokenHash(token: string): Promise<string> {
+  return hashOpaqueSecret(
+    token.startsWith(SCREEN_TOKEN_PREFIX) ? `shared_screen:${token}` : token,
+  );
+}
+
+const SESSION_COLUMNS = `control_session_id AS controlSessionId,
+  user_id AS userId, rotation_generation AS rotationGeneration,
+  created_at AS createdAt, rotated_at AS rotatedAt, expires_at AS expiresAt,
+  revoked_at AS revokedAt, screen_id AS screenId,
+  screen_organisation_id AS screenOrganisationId, screen_name AS screenName`;
+
 export async function resolveControlSession(input: {
+  readonly db: GlobalQuerySource;
+  readonly token: string;
+  readonly now: number;
+}): Promise<Result<ActiveControlSession, ControlSessionError>> {
+  const session = await resolvePersonOrScreenSession(input);
+  return session.ok && session.value.screen !== null
+    ? { ok: false, error: { code: "control_session_missing" } }
+    : session;
+}
+
+export async function resolvePersonOrScreenSession(input: {
   readonly db: GlobalQuerySource;
   readonly token: string;
   readonly now: number;
 }): Promise<Result<ActiveControlSession, ControlSessionError>> {
   const row = await input.db
     .prepare(
-      `SELECT
-         control_session_id AS controlSessionId,
-         user_id AS userId,
-         rotation_generation AS rotationGeneration,
-         created_at AS createdAt,
-         rotated_at AS rotatedAt,
-         expires_at AS expiresAt,
-         revoked_at AS revokedAt
-       FROM control_session
-       WHERE token_hash = ?`,
+      `SELECT ${SESSION_COLUMNS} FROM control_session WHERE token_hash = ?`,
     )
-    .bind(await hashOpaqueSecret(input.token))
+    .bind(await sessionTokenHash(input.token))
     .first<ControlSessionRow>();
-
-  return validateResolvedControlSession(row, input.now);
+  const session = validateResolvedControlSession(row, input.now);
+  return session.ok &&
+    (session.value.screen !== null) !==
+      input.token.startsWith(SCREEN_TOKEN_PREFIX)
+    ? { ok: false, error: { code: "control_session_corrupt" } }
+    : session;
 }
 
 export async function resolveControlSessionById(input: {
@@ -512,11 +550,8 @@ export async function resolveControlSessionById(input: {
 }): Promise<Result<ActiveControlSession, ControlSessionError>> {
   const row = await input.db
     .prepare(
-      `SELECT control_session_id AS controlSessionId,
-       user_id AS userId,
-       rotation_generation AS rotationGeneration, created_at AS createdAt,
-       rotated_at AS rotatedAt, expires_at AS expiresAt, revoked_at AS revokedAt
-     FROM control_session WHERE control_session_id = ?`,
+      `SELECT ${SESSION_COLUMNS} FROM control_session
+       WHERE control_session_id = ?`,
     )
     .bind(input.controlSessionId)
     .first<ControlSessionRow>();
@@ -577,6 +612,8 @@ export async function rotateControlSession(input: {
   readonly now: number;
   readonly expiresAt: number;
 }): Promise<Result<IssuedControlSession, ControlSessionError>> {
+  if (input.session.screen !== null)
+    return { ok: false, error: { code: "shared_screen_refused" } };
   const token = randomOpaqueToken();
   const csrfToken = randomOpaqueToken();
   const rotationGeneration = input.session.rotationGeneration + 1;
@@ -613,6 +650,7 @@ export async function rotateControlSession(input: {
         createdAt: input.session.createdAt,
         rotatedAt: input.now,
         expiresAt,
+        screen: null,
       },
       token,
       csrfToken,
@@ -633,6 +671,51 @@ export async function revokeControlSession(input: {
     )
     .bind(input.now, input.session.controlSessionId)
     .run();
+}
+
+export type SharedScreenSession = Readonly<{
+  screenId: string;
+  name: string;
+  userId: string;
+  createdAt: number;
+  expiresAt: number;
+}>;
+
+export async function listSharedScreens(input: {
+  readonly db: GlobalQuerySource;
+  readonly organisationId: OrganisationId;
+  readonly now: number;
+  readonly limit: number;
+}): Promise<readonly SharedScreenSession[]> {
+  const rows = await input.db
+    .prepare(
+      `SELECT screen_id AS screenId, screen_name AS name, user_id AS userId,
+              created_at AS createdAt, expires_at AS expiresAt
+         FROM control_session
+        WHERE screen_organisation_id = ? AND revoked_at IS NULL
+          AND expires_at > ?
+        ORDER BY created_at, screen_id LIMIT ?`,
+    )
+    .bind(input.organisationId, input.now, input.limit)
+    .all<SharedScreenSession>();
+  return rows.results ?? [];
+}
+
+export async function revokeSharedScreen(input: {
+  readonly db: GlobalDatabase;
+  readonly organisationId: OrganisationId;
+  readonly screenId: string;
+  readonly now: number;
+}): Promise<boolean> {
+  const revoked = await input.db
+    .prepare(
+      `UPDATE control_session SET revoked_at = ?
+        WHERE screen_organisation_id = ? AND screen_id = ?
+          AND revoked_at IS NULL`,
+    )
+    .bind(input.now, input.organisationId, input.screenId)
+    .run();
+  return hasExactlyOneChange(revoked);
 }
 
 const ENDED_SESSION_RETENTION_MS = 30 * 24 * 60 * 60 * 1_000;
@@ -1681,6 +1764,9 @@ function parseActiveControlSessionRow(
   ) {
     return { ok: false, error: { code: "control_session_corrupt" } };
   }
+  const screen = parseSharedScreen(row);
+  if (screen === "corrupt")
+    return { ok: false, error: { code: "control_session_corrupt" } };
 
   return {
     ok: true,
@@ -1692,8 +1778,30 @@ function parseActiveControlSessionRow(
       createdAt: row.createdAt,
       rotatedAt: row.rotatedAt,
       expiresAt: row.expiresAt,
+      screen,
     },
   };
+}
+
+function parseSharedScreen({
+  screenId,
+  screenOrganisationId,
+  screenName,
+}: Pick<
+  ControlSessionRow,
+  "screenId" | "screenOrganisationId" | "screenName"
+>): SharedScreen | null | "corrupt" {
+  if (screenId === null && screenOrganisationId === null && screenName === null)
+    return null;
+  const organisationId =
+    typeof screenOrganisationId === "string"
+      ? parseOrganisationId(screenOrganisationId)
+      : null;
+  return typeof screenId === "string" &&
+    typeof screenName === "string" &&
+    organisationId?.ok === true
+    ? { screenId, organisationId: organisationId.value, name: screenName }
+    : "corrupt";
 }
 
 function parseActiveOrganisationMembership(

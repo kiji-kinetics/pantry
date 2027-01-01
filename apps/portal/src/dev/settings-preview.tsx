@@ -10,10 +10,12 @@ import type {
   OrganisationInvitation,
   OrganisationMember,
 } from "@kiji-kinetics/control-api/portal/settings";
+import type { KitchenScreensView } from "@kiji-kinetics/control-api/portal/kitchen-screens";
 import type { OutsideAppsView } from "@kiji-kinetics/control-api/portal/outside-apps";
 import {
   AgentOperationsRoute,
   ConnectedAppsSection,
+  KitchenScreensSection,
   WorkspaceSettingsRoute,
 } from "@kiji-kinetics/surface-portal/ui/page-code";
 import { WorkspacePageHeading } from "@kiji-kinetics/surface-portal/ui/workspace-navigation";
@@ -129,8 +131,50 @@ const CONNECTED_APPS: OutsideAppsView = {
   more: false,
 };
 
-window.fetch = async function previewFetch(input): Promise<Response> {
+const KITCHEN_CODE = "K7M2QX";
+let kitchenScreens: KitchenScreensView["screens"] = [];
+
+function changeKitchenScreens(url: string, sent: string): Response {
+  const { input } = JSON.parse(sent);
+  if (url.endsWith(".remove"))
+    kitchenScreens = kitchenScreens.filter(
+      ({ screenId }) => screenId !== input.screenId,
+    );
+  else if (input.code !== KITCHEN_CODE)
+    return json(
+      {
+        ok: false,
+        error: "kitchen_screen_code_unknown",
+        words: {
+          en: "No tablet shows that code now.",
+          ja: "そのコードを表示しているタブレットがありません。",
+        },
+      },
+      404,
+    );
+  else
+    kitchenScreens = [
+      ...kitchenScreens,
+      {
+        screenId: `kscreen_${kitchenScreens.length}`,
+        name: input.name,
+        pairedBy: "Pta",
+        pairedAt: new Date(NOW).toISOString(),
+        signedInUntil: new Date(NOW + 30 * DAY).toISOString(),
+      },
+    ];
+  return json({ ok: true, outcome: {} });
+}
+
+window.fetch = async function previewFetch(input, init): Promise<Response> {
   const url = input instanceof Request ? input.url : String(input);
+  if (url.endsWith("/reads/kitchen_screens.read"))
+    return json({
+      ok: true,
+      view: { mayManage: scenario !== "viewer", screens: kitchenScreens },
+    });
+  if (url.includes("/operations/kitchen_screen."))
+    return changeKitchenScreens(url, String(init?.body));
   if (url.endsWith("/reads/outside_apps.read"))
     return json({ ok: true, view: CONNECTED_APPS });
   return json({
@@ -230,6 +274,7 @@ function PreviewPage(): React.ReactNode {
             transport={SETTINGS_TRANSPORT}
             sections={
               <>
+                <KitchenScreensSection organisationId="organisation_preview" />
                 <ConnectedAppsSection organisationId="organisation_preview" />
                 {canManage ? (
                   <AgentOperationsRoute

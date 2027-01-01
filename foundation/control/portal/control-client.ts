@@ -325,6 +325,7 @@ export async function controlSignal(
   path: string,
   body: unknown,
   signal?: AbortSignal,
+  secret?: string,
 ): Promise<unknown> {
   const csrf = readCookie("pantry_csrf");
   return responseJson(
@@ -333,6 +334,7 @@ export async function controlSignal(
       headers: {
         accept: "application/json",
         "content-type": "application/json",
+        ...(secret === undefined ? {} : { authorization: `Bearer ${secret}` }),
         ...(csrf === null ? {} : { "x-pantry-csrf": csrf }),
       },
       body: JSON.stringify(body),

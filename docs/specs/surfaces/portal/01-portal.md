@@ -430,8 +430,9 @@ Its unit is one decision, not a list. It has four screens.
 - **Quiet.** With no decision, it says "Nothing needs you now." and shows the tiles of
   Today and the counter card. A tile opens no page there (`GlanceStrip` with
   `links={false}`), so a touch does not leave the screen. The top line names the day. The
-  bar at the foot has the microphone button and the signed-in member. One line counts the work that waits on other pages, from
-  `needs_me.read`: each kind but `operation` that the person may act on.
+  bar at the foot has the microphone button and the signed-in member. One line counts the
+  work that waits on other pages, from `needs_me.read`: each kind but `operation` that the
+  person may act on.
 - **One decision.** An operation that waits for the person takes the screen, with one
   sound: the title, each fact as one line, and three buttons, **Change it**,
   **Don't change it** and **Later**. The decision that ends first shows first, and the top
@@ -459,6 +460,13 @@ Rules:
   the bar is on the quiet screen only, and a tap opens the voice dialog. Each step of
   kitchen mode has a tap, so it works with voice off. The bar also says why a command did
   not go.
+- **A pad or a foot pedal** can answer the decision on the screen (`useAnswerPad`). A
+  Bluetooth page turner sends the keys of a keyboard, so it needs no set-up in Pantry. The
+  left key (left, up or page up) is **Change it**, and the right key (right, down or page
+  down) is **Don't change it**. The first key after kitchen mode opens answers nothing:
+  the two buttons then name their keys. A key that stays down answers one time. A key
+  waits for the same 0.7 seconds as a tap. It answers level 2 at most, and it does not
+  press **Later**, **Undo** or **Next decision**.
 - **The phrase** of a decision of level 1 or 2 stands in the bar, under the buttons, while
   voice listens for English commands.
 - **Kitchen mode loads when a person opens it.** The code of the chat is not a part of
@@ -467,8 +475,10 @@ Rules:
   forgets that. The quiet screen then says how many wait for later, with a button that
   shows them again. A decision that ends is gone, as everywhere.
 - **A wall decides level 2 at most.** A decision of level 3 or 4 shows its title, its
-  facts and "Answer this on your own device.", with **Later** alone. This is a rule of the
-  view and not a boundary: the Portal of the signed-in member is one tap away.
+  facts and "Answer this on your own device.", with **Later** alone. When a member opens
+  kitchen mode from Today, this is a rule of the view and not a boundary: the Portal of
+  that member is one tap away. On a shared screen it is a boundary ("The shared kitchen
+  screen" below).
 - **Text that a person wrote does not show.** A fact that is marked `written` shows its
   label and "It is on your own screen.", because each person in the kitchen reads a wall.
   The name of a product of the shop is the exception: the counter card shows it already.
@@ -477,7 +487,31 @@ Rules:
 - **Old numbers and failed reads say so**, as on Today.
 - At 640 px and below, the buttons are one column, for a phone.
 
-It has no picture of the record and no undo yet (Plan 220, phase 4).
+#### The shared kitchen screen
+
+`/kitchen` is kitchen mode for a tablet on the wall that no person signs in on
+(`KitchenScreenApp`, `surfaces/portal/ui/features/kitchen-screen/`). `bootstrap.tsx` opens
+it in place of the Portal, so the tablet loads no sidebar, no chat and no other page.
+
+- **The pairing.** The tablet shows a code of six characters. An owner or an admin types
+  it in **Settings › Kitchen screens** with a name, such as "Oven wall"
+  (`kitchen_screen.pair`, `areas/kitchen/ui/features/kitchen-screens/`). The tablet then
+  gets a session of its own (FND-06) and shows the shop with no reload. A code lasts
+  10 minutes, and then the tablet shows a new one. When a person is signed in on the
+  tablet, the page says that the pairing signs that person out there.
+- **What it shows.** The queue, the counter and the stock, with no link, and the decisions
+  that each person in the kitchen may answer (FND-12). The bar names the screen and no
+  person. An outcome says "Approved on this screen at 10:42". One line counts the other
+  decisions that wait for a person on their own device.
+- **What it does not have.** No **Exit**, no Pack or Sales tile, no chat and no spoken
+  question. It takes the short commands and the phrase of a decision.
+- **Its language and its light or dark look** are those of the tablet.
+- **Its end.** **Remove** in Settings ends the session. The tablet reads its session again
+  when a read is refused, at each minute after that, and each 30 minutes. It then shows a
+  code. A network that fails for a moment does not clear the screen.
+- **A release.** One time an hour, while nothing waits, the tablet loads the new code when
+  there is a release.
+- A shared session that opens a Portal address goes to `/kitchen`.
 
 ### Bakes
 

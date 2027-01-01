@@ -4,7 +4,9 @@ import {
   bakeLevelChangeSchema,
   KITCHEN_LOCATION_PATTERN,
   replacedBakeLevelSchema,
+  replacedDayLevelsSchema,
   type BakeLevelChange,
+  type BakePlanWithdrawInput,
   type ReplacedBakeLevel,
 } from "@kiji-kinetics/kitchen-control-api";
 import {
@@ -41,6 +43,7 @@ const levelOutcome = Type.Object(
     revision: Type.Integer({ minimum: 1 }),
     changed: Type.Boolean(),
     replaced: Type.Union([replacedBakeLevelSchema, Type.Null()]),
+    replacedDays: Type.Union([replacedDayLevelsSchema, Type.Null()]),
   },
   { additionalProperties: false },
 );
@@ -142,6 +145,7 @@ export const bakeLevelSet = defineOperation({
     capability: CAPABILITY_KEYS.bakePropose,
     role: "admin",
     readRole: "viewer",
+    sharedScreen: "may_decide",
   },
   content: {
     scope: "kitchen:bakes",
@@ -151,22 +155,33 @@ export const bakeLevelSet = defineOperation({
   level: 2,
   repeat: "key",
   undo: {
-    kind: "operation",
-    id: "bake_level.set",
-    input: ({ inventoryItemId }, { replaced, revision }) =>
-      replaced === null
-        ? null
-        : ({
+    kind: "one_of",
+    ids: ["bake_level.set", "bake_plan_step.withdraw"],
+    step: ({ inventoryItemId }, { replaced, replacedDays, revision }) => {
+      if (replacedDays)
+        return {
+          id: "bake_plan_step.withdraw",
+          input: {
             inventoryItemId,
-            levelPieces: replaced.levelPieces,
-            productName: null,
-            piecesPerGroup: replaced.piecesPerGroup,
-            baker: replaced.baker,
-            decideBy: { minute: replaced.decideByMinute },
-            limit: { pieces: replaced.limitPieces },
-            day: null,
-            expectedRevision: revision,
-          } satisfies BakeLevelChange),
+            steps: replacedDays,
+          } satisfies BakePlanWithdrawInput,
+        };
+      if (!replaced) return null;
+      return {
+        id: "bake_level.set",
+        input: {
+          inventoryItemId,
+          levelPieces: replaced.levelPieces,
+          productName: null,
+          piecesPerGroup: replaced.piecesPerGroup,
+          baker: replaced.baker,
+          decideBy: { minute: replaced.decideByMinute },
+          limit: { pieces: replaced.limitPieces },
+          day: null,
+          expectedRevision: revision,
+        } satisfies BakeLevelChange,
+      };
+    },
   },
   readBack: "bake_plan_read",
   card: levelCard,
@@ -205,14 +220,16 @@ export const bakeLevelSet = defineOperation({
       now,
     );
     if (!saved.ok) return { kind: "refused", ...saved.error };
+    const { level, replacedDays } = saved.value;
     return {
       kind: "done",
       outcome: {
-        baseLevelPieces: saved.value.baseLevelPieces,
-        levelPiecesToday: saved.value.levelPieces,
-        revision: saved.value.revision,
+        baseLevelPieces: level.baseLevelPieces,
+        levelPiecesToday: level.levelPieces,
+        revision: level.revision,
         changed: !planned.value.unchanged,
         replaced: replacedLevel(planned.value),
+        replacedDays,
       },
     };
   },

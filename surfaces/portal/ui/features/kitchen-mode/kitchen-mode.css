@@ -203,6 +203,18 @@
   font-weight: 600;
 }
 
+.kitchen-mode-answers > button.pantry-button:has(kbd) {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kitchen-mode-answers kbd {
+  font: inherit;
+  font-size: clamp(15px, 1.5vw, 18px);
+  font-weight: 500;
+  opacity: 0.78;
+}
+
 .kitchen-mode-answers > button.pantry-button[data-variant="primary"] {
   flex: 1.5;
 }

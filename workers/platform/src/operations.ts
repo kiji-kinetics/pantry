@@ -215,6 +215,7 @@ import {
 import {
   bakePlanAccept,
   bakePlanDismiss,
+  bakePlanStepWithdraw,
   handBakeRecord,
 } from "@kiji-kinetics/area-kitchen/server/operations/bake-plan";
 import {
@@ -259,6 +260,10 @@ import {
   kitchenProductWorkflowBind,
   kitchenProductWorkflowUnbind,
 } from "@kiji-kinetics/area-kitchen/server/operations/product-workflows";
+import {
+  kitchenScreenPair,
+  kitchenScreenRemove,
+} from "@kiji-kinetics/area-kitchen/server/operations/kitchen-screens";
 import { recipeSave } from "@kiji-kinetics/area-kitchen/server/operations/recipes";
 import {
   productionRequestAdvance,
@@ -352,6 +357,7 @@ export const AGENT_OPERATIONS = [
   bakeAuthorityGive,
   bakeAuthorityTakeBack,
   bakePlanAccept,
+  bakePlanStepWithdraw,
   bakePlanDismiss,
   handBakeRecord,
   kitchenProductWorkflowBind,
@@ -480,6 +486,8 @@ export const OPERATION_REGISTRY = createOperationRegistry<Env>([
   outsideAppsAllow,
   outsideAppDisconnect,
   menuScreenPair,
+  kitchenScreenPair,
+  kitchenScreenRemove,
   counterTerminalPair,
   checkoutProfilePublish,
   checkoutProfileActivate,

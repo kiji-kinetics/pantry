@@ -73,6 +73,7 @@ const PREPARATION = new Set([
   "production_plan.edit_undo",
   "bake_level.set",
   "bake_plan.accept",
+  "bake_plan_step.withdraw",
   "bake_plan.dismiss",
   "production_request.create",
   "production_request.advance",

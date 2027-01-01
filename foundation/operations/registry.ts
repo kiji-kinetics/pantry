@@ -19,8 +19,9 @@ export function createOperationRegistry<Bindings>(
   const sentences = new Map<string, string>();
   for (const operation of list) {
     const { id, level, undo, repeat, authority, content, spoken } = operation;
-    if (undo.kind === "operation" && !byId.has(undo.id))
-      throw new Error(`${id} names an undo that is no operation: ${undo.id}`);
+    for (const back of undo.kind === "final" ? [] : undo.ids)
+      if (!byId.has(back))
+        throw new Error(`${id} names an undo that is no operation: ${back}`);
     if (level === 1 && undo.kind === "final")
       throw new Error(`${id} is level 1 and has no undo`);
     if ((level === 1 || typeof level === "function") && repeat === "key")

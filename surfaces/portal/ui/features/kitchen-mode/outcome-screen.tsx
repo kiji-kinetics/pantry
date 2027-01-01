@@ -10,6 +10,7 @@ import { Header } from "./header";
 import { KITCHEN_MODE_MESSAGES } from "./kitchen-mode-messages";
 import { ProductPhoto } from "./product-photo";
 import { useSettled } from "./use-settled";
+import { closeOf, type KitchenViewer } from "./viewer";
 
 const OUTCOME_MS = 8_000;
 const UNDO_MS = 20_000;
@@ -27,15 +28,14 @@ export function OutcomeScreen(
   props: Readonly<{
     organisationId: string;
     outcome: Outcome;
-    memberName: string;
+    viewer: KitchenViewer;
     more: boolean;
     status: string;
-    close: () => void;
     next: () => void;
     undone: (outcome: Outcome) => void;
   }>,
 ): React.ReactNode {
-  const { outcome, next } = props;
+  const { outcome, next, viewer } = props;
   const text = useMessages(KITCHEN_MODE_MESSAGES);
   const language = useLanguage();
   const titleId = React.useId();
@@ -73,7 +73,7 @@ export function OutcomeScreen(
   const time = formatClockTime(outcome.at);
   return (
     <>
-      <Header status={props.status} close={props.close} />
+      <Header status={props.status} close={closeOf(viewer)} />
       <section className="kitchen-mode-decision" aria-labelledby={titleId}>
         <ProductPhoto product={outcome.product} />
         <div className="kitchen-mode-words">
@@ -93,9 +93,13 @@ export function OutcomeScreen(
               {outcome.said?.[language] ?? outcome.title[language]}
             </h1>
             <p className="kitchen-mode-note">
-              {outcome.end === "done"
-                ? text.approvedBy(props.memberName, time)
-                : text.undoneBy(props.memberName, time)}
+              {viewer.kind === "shared_screen"
+                ? outcome.end === "done"
+                  ? text.approvedHere(time)
+                  : text.undoneHere(time)
+                : outcome.end === "done"
+                  ? text.approvedBy(viewer.name, time)
+                  : text.undoneBy(viewer.name, time)}
             </p>
           </div>
           {problem === null ? null : (

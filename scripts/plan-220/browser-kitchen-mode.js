@@ -401,6 +401,68 @@ async (page) => {
     "a photo that does not load leaves no broken picture",
   );
 
+  const beforePad = sent.length;
+  const keys = () => wall.locator(".kitchen-mode-answers kbd").allInnerTexts();
+  check((await keys()).length === 0, "with no pad, the buttons name no key");
+  waiting = [discount, soldOut];
+  signal();
+  await headlineIs("Create a discount");
+  await page.waitForTimeout(900);
+  await page.keyboard.press("PageUp");
+  await wall.getByText("Left key").waitFor();
+  check(
+    sent.length === beforePad &&
+      (await keys()).join("|") === "Left key|Right key",
+    "the first key of a pad answers nothing, and the buttons then name the keys",
+  );
+  await shot("17-pad");
+  await page.setViewportSize({ width: 320, height: 690 });
+  check(
+    await wall.evaluate((node) => node.scrollHeight <= node.clientHeight),
+    "at 320 px the names of the keys fit",
+  );
+  await page.setViewportSize({ width: 1194, height: 834 });
+  await page.keyboard.press("Shift+ArrowLeft");
+  await page.keyboard.press("PageUp");
+  await view("outcome");
+  check(
+    sent.slice(beforePad).join("|") === "allow 2 digest_2",
+    `the left key allows the decision one time (${sent.slice(beforePad).join("|")})`,
+  );
+  await page.keyboard.press("PageDown");
+  await page.keyboard.press("ArrowLeft");
+  check(
+    (await page.locator('.kitchen-mode[data-view="outcome"]').count()) === 1 &&
+      sent.length === beforePad + 1,
+    "no key undoes a change or leaves the outcome",
+  );
+  await button("Next decision").click();
+  await view("decision");
+  await page.keyboard.press("ArrowRight");
+  check(
+    sent.length === beforePad + 1,
+    "a key takes no answer for a decision that just arrived",
+  );
+  await page.waitForTimeout(900);
+  await page.keyboard.down("ArrowRight");
+  await page.keyboard.down("ArrowRight");
+  await page.keyboard.up("ArrowRight");
+  await view("quiet");
+  check(
+    sent.slice(beforePad + 1).join("|") === "refuse 1 digest_1",
+    `the right key refuses the decision, and a key that stays down answers one time (${sent.slice(beforePad + 1).join("|")})`,
+  );
+  waiting = [stop];
+  signal();
+  await view("decision");
+  await page.waitForTimeout(900);
+  await page.keyboard.press("ArrowLeft");
+  await page.waitForTimeout(300);
+  check(
+    sent.length === beforePad + 2 && (await keys()).length === 0,
+    "a key answers no level 3 decision",
+  );
+
   await button("Exit").click();
   await page.locator(".operation-card").waitFor();
   check(

@@ -4,8 +4,11 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   bakePlanAcceptSchema,
   bakePlanDismissSchema,
+  bakePlanWithdrawSchema,
+  replacedDayLevelsSchema,
   type BakePlanAcceptInput,
   type BakePlanDismissInput,
+  type BakePlanWithdrawInput,
 } from "@kiji-kinetics/kitchen-control-api";
 import {
   defineOperation,
@@ -24,6 +27,8 @@ import type { KitchenOrganisationActor } from "../actors/organisation-kitchen-rp
 import {
   acceptBakePlanStep,
   dismissBakePlanSuggestion,
+  planStepWithdrawal,
+  withdrawBakePlanSteps,
   type BakePlanWriteError,
 } from "../bakes/plan-commands";
 import { readBakeStockLevel } from "../bakes/records";
@@ -33,6 +38,7 @@ import {
   dayLevelFacts,
   piecesText,
   productFact,
+  weekdayLevelFact,
   weekdayWords,
 } from "./texts";
 
@@ -42,6 +48,7 @@ const PLAN_AUTHORITY = {
   capability: CAPABILITY_KEYS.bakePropose,
   role: "admin",
   readRole: "viewer",
+  sharedScreen: "may_decide",
 } as const;
 
 type PlanRefusal = BakePlanWriteError["code"];
@@ -130,6 +137,7 @@ const acceptOutcome = Type.Object(
     steps: Type.Integer({ minimum: 1, maximum: 2 }),
     firstDate: Type.String({ pattern: DATE }),
     toPieces: Type.Integer({ minimum: 1 }),
+    replacedDays: Type.Union([replacedDayLevelsSchema, Type.Null()]),
   },
   { additionalProperties: false },
 );
@@ -156,7 +164,17 @@ export const bakePlanAccept = defineOperation({
   },
   level: 2,
   repeat: "key",
-  undo: { kind: "final" },
+  undo: {
+    kind: "operation",
+    id: "bake_plan_step.withdraw",
+    input: ({ inventoryItemId }, { replacedDays }) =>
+      replacedDays
+        ? ({
+            inventoryItemId,
+            steps: replacedDays,
+          } satisfies BakePlanWithdrawInput)
+        : null,
+  },
   readBack: "bake_plan_read",
   card: acceptCard,
   say: {
@@ -180,12 +198,85 @@ export const bakePlanAccept = defineOperation({
       ? {
           kind: "done",
           outcome: {
-            steps: accepted.value.length,
+            steps: accepted.value.steps,
             firstDate: input.firstDate,
             toPieces: input.toPieces,
+            replacedDays: accepted.value.replaced,
           },
         }
       : refused(accepted.error.code);
+  },
+});
+
+const withdrawOutcome = Type.Object(
+  {
+    firstDate: Type.String({ pattern: DATE }),
+    levelPieces: Type.Integer({ minimum: 1 }),
+  },
+  { additionalProperties: false },
+);
+
+export const bakePlanStepWithdraw = defineOperation({
+  id: "bake_plan_step.withdraw",
+  title: { en: "Put a weekday level back", ja: "曜日の目安を元に戻す" },
+  description:
+    "Take back one change of a weekday level, as a person does with Undo: the level of that weekday is as it was before, and the step leaves the bake plan and its paid-off line. " +
+    "It is the undo of bake_plan_accept, and of bake_level_set with day. Take inventoryItemId and steps from the undo of that answer, and change no value. " +
+    "It is refused when somebody changed the level of that weekday after the step. It bakes nothing and moves no stock.",
+  input: bakePlanWithdrawSchema,
+  outcome: withdrawOutcome,
+  refusals: PLAN_REFUSALS,
+  subject: ({ inventoryItemId }) => ({
+    type: "bake_level",
+    id: inventoryItemId,
+  }),
+  authority: PLAN_AUTHORITY,
+  content: {
+    scope: "kitchen:bakes",
+    reaches: "organisation",
+    readers: "every_member",
+  },
+  level: 2,
+  repeat: "key",
+  undo: { kind: "final" },
+  readBack: "bake_plan_read",
+  card: async (
+    { scope, now }: OperationCardContext<Env>,
+    input: BakePlanWithdrawInput,
+  ): Promise<OperationCard<PlanRefusal>> => {
+    const planned = await planStepWithdrawal(scope, input, now);
+    return planned.ok
+      ? {
+          kind: "card",
+          facts: planned.value.flatMap(({ step, backPieces }) => [
+            productFact(step.productName),
+            weekdayLevelFact(step, step.toValue, backPieces),
+          ]),
+        }
+      : refused(planned.error.code);
+  },
+  say: {
+    en: ({ levelPieces }) =>
+      `The level of that weekday is ${String(levelPieces)} pieces again.`,
+    ja: ({ levelPieces }) =>
+      `その曜日の目安を${String(levelPieces)}個に戻しました。`,
+  },
+  run: async (
+    { scope, actor, now }: OperationContext<Env>,
+    input,
+  ): Promise<OperationRun<Static<typeof withdrawOutcome>, PlanRefusal>> => {
+    const withdrawn = await withdrawBakePlanSteps(
+      scope,
+      input,
+      actor.member.userId,
+      now,
+    );
+    if (!withdrawn.ok) return refused(withdrawn.error.code);
+    const [{ step, backPieces }] = withdrawn.value;
+    return {
+      kind: "done",
+      outcome: { firstDate: step.firstDate, levelPieces: backPieces },
+    };
   },
 });
 

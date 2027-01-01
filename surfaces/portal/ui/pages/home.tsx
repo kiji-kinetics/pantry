@@ -427,7 +427,12 @@ function HomeReady(props: {
       <React.Suspense fallback={null}>
         <KitchenMode
           organisationId={snapshot.workspace.organisationId}
-          memberName={kitchen.memberName}
+          viewer={{
+            kind: "person",
+            name: kitchen.memberName,
+            elsewhere: workElsewhere(props.waitingKinds),
+            close: kitchen.close,
+          }}
           day={todayWords(snapshot.generatedAt, messages)}
           blocks={{
             tiles: (
@@ -442,8 +447,6 @@ function HomeReady(props: {
             counter: blocks.counter,
             bakeFacts: blocks.bakeFacts,
           }}
-          elsewhere={workElsewhere(props.waitingKinds)}
-          close={kitchen.close}
         />
       </React.Suspense>,
     );

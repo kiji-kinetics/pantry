@@ -1,0 +1,9 @@
+.kitchen-screens-pair {
+  margin-block-start: 16px;
+}
+
+.kitchen-screens-pair .kitchen-screens-code {
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}

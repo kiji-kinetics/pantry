@@ -139,7 +139,9 @@ import type {
   OrganisationWorkspace,
 } from "@kiji-kinetics/control-api/portal/portal-types";
 import type { PortalState, SessionSnapshot } from "./portal-types";
-import { PAGES, ProductPhotosProvider } from "./pages";
+import { KITCHEN_SCREEN_ADDRESS } from "@kiji-kinetics/control-api/portal/kitchen-screens";
+import { PAGES } from "./pages";
+import { ProductPhotosProvider } from "./product-photos-provider";
 import { DEMO_HOME, demoOrganisation } from "./demo-organisation";
 import { renderOrganisationGlance } from "./organisation-glance";
 
@@ -385,6 +387,10 @@ export class ControlPortalApp extends React.Component<
         forgetControlReads();
         document.title = portalDocumentTitle(portalMessages().signInDocument);
         this.setState({ kind: "signed_out" }, focusPortalPage);
+        return;
+      }
+      if (session.sharedScreen) {
+        window.location.replace(KITCHEN_SCREEN_ADDRESS);
         return;
       }
       const route = this.props.route;

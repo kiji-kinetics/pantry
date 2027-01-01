@@ -39,21 +39,29 @@ export function productFact(
   };
 }
 
+export function weekdayLevelFact(
+  day: Readonly<{ weekday: number; firstDate: string }>,
+  fromPieces: number,
+  toPieces: number,
+): OperationFact {
+  const weekday = weekdayWords(day.weekday);
+  return {
+    label: {
+      en: `${weekday.en} level from ${day.firstDate}`,
+      ja: `${weekday.ja}の目安（${day.firstDate}から）`,
+    },
+    before: piecesText(fromPieces),
+    after: piecesText(toPieces),
+  };
+}
+
 export function dayLevelFacts(
   day: Readonly<{ weekday: number; firstDate: string; reasonText: string }>,
   fromPieces: number,
   toPieces: number,
 ): readonly OperationFact[] {
-  const weekday = weekdayWords(day.weekday);
   return [
-    {
-      label: {
-        en: `${weekday.en} level from ${day.firstDate}`,
-        ja: `${weekday.ja}の目安（${day.firstDate}から）`,
-      },
-      before: piecesText(fromPieces),
-      after: piecesText(toPieces),
-    },
+    weekdayLevelFact(day, fromPieces, toPieces),
     {
       label: { en: "Reason", ja: "理由" },
       before: null,

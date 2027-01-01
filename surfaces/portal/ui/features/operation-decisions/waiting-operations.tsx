@@ -18,12 +18,12 @@ export function WaitingOperations(
   const { organisationId, onCount } = props;
   const text = useMessages(MESSAGES);
   const { read: latest, reload } = useWaitingOperations(organisationId);
-  const count = latest.kind === "ready" ? latest.value.length : 0;
+  const count = latest.kind === "ready" ? latest.value.operations.length : 0;
   React.useEffect(() => onCount(count), [onCount, count]);
   if (latest.kind !== "ready" || count === 0) return null;
   return (
     <section className="waiting-operations" aria-label={text.title}>
-      {latest.value.map((operation) => (
+      {latest.value.operations.map((operation) => (
         <OperationCard
           key={operation.id}
           organisationId={organisationId}

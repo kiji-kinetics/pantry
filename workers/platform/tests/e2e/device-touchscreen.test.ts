@@ -1,6 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
-import { parseMenuScreenPairing } from "@kiji-kinetics/cafe-control-api";
+import { parseScreenPairing } from "@kiji-kinetics/control-api/portal/screen-pairing";
 import {
   parsePanelWorkspace,
   parsePanelFeed,
@@ -36,7 +36,7 @@ async function start(path: string) {
   const result = await exports.default.fetch(screens + "/" + path, {
     method: "POST",
   });
-  const pairing = parseMenuScreenPairing(await result.json());
+  const pairing = parseScreenPairing(await result.json());
   if (!pairing) throw new Error("No pairing code");
   return pairing;
 }
