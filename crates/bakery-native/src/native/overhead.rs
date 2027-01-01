@@ -32,6 +32,10 @@ pub enum Scenario {
     HotTray,
     HotOffset,
     UnevenHeat,
+    #[serde(rename = "cycle-1")]
+    Cycle1,
+    #[serde(rename = "cycle-12")]
+    Cycle12,
     BlockedView,
     MissedLatch,
     CarriageConflict,
@@ -94,6 +98,7 @@ struct Setup {
     hot: HeatedTray,
     uneven: HeatedTray,
     cooling: Cooling,
+    cycles: [ColdShape; 12],
 }
 #[derive(Deserialize)]
 struct HeatedTray {
@@ -115,6 +120,13 @@ struct Cooling {
     rack_capacity: f64,
     rack_air: f64,
     bend_per_k: f64,
+    across_link: f64,
+}
+
+#[derive(Serialize, Deserialize, Default, Clone, Copy)]
+struct ColdShape {
+    bend: [f64; 2],
+    twist: [f64; 2],
 }
 
 #[derive(Serialize, Clone, Copy)]
@@ -124,21 +136,34 @@ struct ThermalFrame {
     rim_c: [f64; 3],
     rack_c: f64,
     free_bend: [f64; 2],
+    free_twist: [f64; 2],
+    set_bend: [f64; 2],
+    set_twist: [f64; 2],
 }
 
 struct TrayCooling {
     settings: Cooling,
     deck_capacity: [f64; 3],
     rim_capacity: [f64; 3],
-    rack_impulse: [f64; 3],
+    rack_impulse: [[f64; 3]; 2],
+    deck: [[f64; 3]; 2],
+    rim: [[f64; 3]; 2],
+    cycles: Vec<ColdShape>,
     previous: Point,
     state: ThermalFrame,
 }
 
 impl TrayCooling {
-    fn new(model: &Model, arm: &Arm, settings: Cooling, initial: [f64; 3]) -> Self {
+    fn new(
+        model: &Model,
+        arm: &Arm,
+        settings: Cooling,
+        initial: [f64; 3],
+        cycles: Vec<ColdShape>,
+    ) -> Self {
+        let cold = cycles.last().copied().unwrap_or_default();
         let sections = [arm.ends[0], arm.bodies[0], arm.ends[1]];
-        let capacity = sections.map(|body| model.body_mass()[body] * settings.specific_heat);
+        let capacity = sections.map(|body| model.body_mass()[body] * settings.specific_heat / 2.);
         let rim_capacity = std::array::from_fn(|i| capacity[i] * settings.rim_fraction[i]);
         Self {
             state: ThermalFrame {
@@ -146,11 +171,17 @@ impl TrayCooling {
                 rim_c: initial,
                 rack_c: settings.room,
                 free_bend: arm.bend.map(|pos| model.qpos_spring()[pos]),
+                free_twist: arm.twist.map(|pos| model.qpos_spring()[pos]),
+                set_bend: cold.bend,
+                set_twist: cold.twist,
             },
             settings,
             deck_capacity: std::array::from_fn(|i| capacity[i] - rim_capacity[i]),
             rim_capacity,
-            rack_impulse: [0.; 3],
+            rack_impulse: [[0.; 3]; 2],
+            deck: [initial; 2],
+            rim: [initial; 2],
+            cycles,
             previous: Point::zeros(),
         }
     }
@@ -167,32 +198,45 @@ impl TrayCooling {
         let p = &self.settings;
         let state = &mut self.state;
         let air = p.air_still + p.air_motion * speed.sqrt();
-        let deck = state.deck_c;
+        let before = self.deck;
         let mut rack_power = p.rack_air * (p.room - state.rack_c);
-        for (i, (start, length)) in [(0.15, 0.095), (0.055, 0.11), (-0.055, 0.095)]
-            .into_iter()
-            .enumerate()
-        {
-            let exposed = ((travel + start) / length).clamp(0., 1.);
-            let rim = state.rim_c[i];
-            let edge = (deck[i] - rim) * p.rim_link[i];
-            let rack = (deck[i] - state.rack_c) * p.rack_link * impulse[i] / (weight * INTERVAL);
-            rack_power += rack;
-            let mut power = (p.room - deck[i]) * air * exposed * p.deck_area[i] - edge - rack;
-            if i > 0 {
-                power += (deck[i - 1] - deck[i]) * p.deck_link;
+        let mut angles = [[0.; 2]; 2];
+        for side in 0..2 {
+            let deck = before[side];
+            for (i, (start, length)) in [(0.15, 0.095), (0.055, 0.11), (-0.055, 0.095)]
+                .into_iter()
+                .enumerate()
+            {
+                let exposed = ((travel + start) / length).clamp(0., 1.);
+                let rim = self.rim[side][i];
+                let edge = (deck[i] - rim) * p.rim_link[i] / 2.;
+                let rack =
+                    (deck[i] - state.rack_c) * p.rack_link * impulse[side][i] / (weight * INTERVAL);
+                rack_power += rack;
+                let mut power =
+                    (p.room - deck[i]) * air * exposed * p.deck_area[i] / 2. - edge - rack;
+                power += (before[1 - side][i] - deck[i]) * p.across_link;
+                if i > 0 {
+                    power += (deck[i - 1] - deck[i]) * p.deck_link / 2.;
+                }
+                if i < 2 {
+                    power += (deck[i + 1] - deck[i]) * p.deck_link / 2.;
+                }
+                self.deck[side][i] += INTERVAL * power / self.deck_capacity[i];
+                let rim_loss = (rim - p.room) * air * exposed * p.rim_area[i] / 2.;
+                self.rim[side][i] += INTERVAL * (edge - rim_loss) / self.rim_capacity[i];
             }
-            if i < 2 {
-                power += (deck[i + 1] - deck[i]) * p.deck_link;
-            }
-            state.deck_c[i] += INTERVAL * power / self.deck_capacity[i];
-            let rim_loss = (rim - p.room) * air * exposed * p.rim_area[i];
-            state.rim_c[i] += INTERVAL * (edge - rim_loss) / self.rim_capacity[i];
+            let [front, centre, rear] =
+                std::array::from_fn(|i| self.deck[side][i] - self.rim[side][i]);
+            angles[side] =
+                [-(front + centre), rear + centre].map(|delta| 0.5 * p.bend_per_k * delta);
         }
         state.rack_c += INTERVAL * rack_power / p.rack_capacity;
-        let [front, centre, rear] = std::array::from_fn(|i| state.deck_c[i] - state.rim_c[i]);
-        state.free_bend =
-            [-(front + centre), rear + centre].map(|delta| 0.5 * p.bend_per_k * delta);
+        state.deck_c = std::array::from_fn(|i| (self.deck[0][i] + self.deck[1][i]) / 2.);
+        state.rim_c = std::array::from_fn(|i| (self.rim[0][i] + self.rim[1][i]) / 2.);
+        let [left, right] = angles;
+        state.free_bend = std::array::from_fn(|i| (left[i] + right[i]) / 2.);
+        state.free_twist = std::array::from_fn(|i| (left[i] - right[i]) * [-0.095, 0.095][i] / 0.4);
     }
 }
 #[derive(Deserialize)]
@@ -223,6 +267,7 @@ struct ArmFrame {
     compression: [f64; 2],
     shear: [f64; 2],
     bend: [f64; 2],
+    twist: [f64; 2],
     sensed_lift_n: f64,
     tab_drop_mm: f64,
     source_force_n: f64,
@@ -249,6 +294,7 @@ struct ArmReport {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
+    cycles: Vec<ColdShape>,
     physics_hz: usize,
     steps: usize,
     min_arm_distance_mm: f64,
@@ -380,6 +426,7 @@ struct Arm {
     bodies: [usize; 4],
     ends: [usize; 2],
     bend: [usize; 2],
+    twist: [usize; 2],
     mass: f64,
     path: Vec<[f64; 8]>,
     grasps: Vec<Grasp>,
@@ -446,7 +493,14 @@ impl Arm {
             required(model, Object::Body, &format!("{load}_front"), "overhead")?,
             required(model, Object::Body, &format!("{load}_rear"), "overhead")?,
         ];
-        let bend = ends.map(|id| model.jnt_qposadr()[model.body_jntadr()[id] as usize] as usize);
+        let bend = [
+            Joint::bind(model, &format!("{load}_bend_front"))?.pos,
+            Joint::bind(model, &format!("{load}_bend_rear"))?.pos,
+        ];
+        let twist = [
+            Joint::bind(model, &format!("{load}_twist_front"))?.pos,
+            Joint::bind(model, &format!("{load}_twist_rear"))?.pos,
+        ];
         let mass = bodies
             .iter()
             .chain(&ends)
@@ -504,6 +558,7 @@ impl Arm {
             bodies,
             ends,
             bend,
+            twist,
             mass,
             path,
             grasps,
@@ -632,6 +687,7 @@ impl Arm {
             compression: self.inserts.map(|pos| data.qpos()[pos]),
             shear: self.shear.map(|pos| data.qpos()[pos]),
             bend: self.bend.map(|pos| data.qpos()[pos]),
+            twist: self.twist.map(|pos| data.qpos()[pos]),
             sensed_lift_n: self.sensor.reading.lift,
             tab_drop_mm: self.sensor.reading.drop * 1000.,
             source_force_n: self.forces.source.iter().sum(),
@@ -996,7 +1052,7 @@ impl Exchange {
     fn new(assets: &Assets, scenario: Scenario) -> Result<(Self, String)> {
         let heat = match scenario {
             Scenario::HotTray | Scenario::HotOffset => TrayHeat::Uniform,
-            Scenario::UnevenHeat => TrayHeat::Uneven,
+            Scenario::UnevenHeat | Scenario::Cycle1 | Scenario::Cycle12 => TrayHeat::Uneven,
             _ => TrayHeat::Ambient,
         };
         let (xml, setup, hash) = assets.overhead(heat)?;
@@ -1016,6 +1072,8 @@ impl Exchange {
             | Scenario::MissedPickup
             | Scenario::RetryPickup
             | Scenario::UnevenHeat
+            | Scenario::Cycle1
+            | Scenario::Cycle12
             | Scenario::BlockedView
             | Scenario::HotOffset => {}
             Scenario::OffCentre => {
@@ -1136,11 +1194,18 @@ impl Exchange {
                 setup.rack_gain,
                 [0., tray.offset],
             );
-            TrayCooling::new(&model, unloader, setup.cooling, tray.temperatures)
+            let cycles = match scenario {
+                Scenario::Cycle1 => vec![setup.cycles[0]],
+                Scenario::Cycle12 => setup.cycles.to_vec(),
+                _ => Vec::new(),
+            };
+            TrayCooling::new(&model, unloader, setup.cooling, tray.temperatures, cycles)
         });
         let shift = match scenario {
             Scenario::RetryPickup | Scenario::BlockedView => [0., 0.002],
-            Scenario::HotOffset | Scenario::UnevenHeat => [0.0008, 0.0015],
+            Scenario::HotOffset | Scenario::UnevenHeat | Scenario::Cycle1 | Scenario::Cycle12 => {
+                [0.0008, 0.0015]
+            }
             Scenario::MissedPickup => [0., 0.006],
             _ => [0., 0.],
         };
@@ -1309,6 +1374,8 @@ impl Exchange {
                         -contact.frame[2]
                     };
                     let vertical = normal * up.max(0.);
+                    let tray = self.arms[arm].bodies[0];
+                    let side = usize::from(contact.pos[0] > self.data.xpos()[3 * tray]);
                     if let Contact::Support(1, _) = rule
                         && let Some(cooling) = &mut self.cooling
                     {
@@ -1323,10 +1390,8 @@ impl Exchange {
                         } else {
                             1
                         };
-                        cooling.rack_impulse[zone] += vertical * DT;
+                        cooling.rack_impulse[side][zone] += vertical * DT;
                     }
-                    let tray = self.arms[arm].bodies[0];
-                    let side = usize::from(contact.pos[0] > self.data.xpos()[3 * tray]);
                     let surface = if matches!(rule, Contact::Source(_)) {
                         &mut forces[arm].source
                     } else {
@@ -1356,14 +1421,18 @@ impl Exchange {
         let mut frames = Vec::new();
         let until = (self.tick + steps).min(END);
         loop {
-            if self.tick > 0
-                && self.tick.is_multiple_of(HZ / FRAME_HZ)
+            if self.tick.is_multiple_of(HZ / FRAME_HZ)
                 && let Some(cooling) = &mut self.cooling
             {
                 let arm = &self.arms[1];
-                cooling.advance(point(self.data.xpos(), arm.bodies[0]), arm.mass * 9.81);
-                for (pos, angle) in arm.bend.into_iter().zip(cooling.state.free_bend) {
-                    self.model.qpos_spring_mut()[pos] = angle;
+                if self.tick > 0 {
+                    cooling.advance(point(self.data.xpos(), arm.bodies[0]), arm.mass * 9.81);
+                }
+                let state = cooling.state;
+                let springs = self.model.qpos_spring_mut();
+                for i in 0..2 {
+                    springs[arm.bend[i]] = state.free_bend[i] + state.set_bend[i];
+                    springs[arm.twist[i]] = state.free_twist[i] + state.set_twist[i];
                 }
             }
             self.model.step1(&mut self.data);
@@ -1386,6 +1455,11 @@ impl Exchange {
             }
             if self.tick == END {
                 let report = Report {
+                    cycles: self
+                        .cooling
+                        .as_mut()
+                        .map(|tray| std::mem::take(&mut tray.cycles))
+                        .unwrap_or_default(),
                     steps: END,
                     physics_hz: HZ,
                     min_arm_distance_mm: self.min_distance * 1000.,

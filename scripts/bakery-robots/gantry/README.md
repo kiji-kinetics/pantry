@@ -94,6 +94,9 @@ Its mass and inertia use an estimated 25 g metal disk and wall of uniform thickn
 **Retry pickup** places the baked tray 2 mm too deep. **Tray 6 mm too deep** exceeds the correction limit and stops the exchange.
 **Hot baked tray** starts at 180 °C. **Hot tray · misaligned** adds a 0.8 mm lateral offset and a 1.5 mm depth error.
 **Uneven heat · misaligned tray** uses the same offsets. Select **Heat map** on any heated run to follow the deck, rim and rack.
+**Restrained cooling** repeats the same pickup after one or twelve prior heat cycles. Both cases open with the heat map on.
+After the run, use the purple slider to inspect the cold, unloaded tray after each cycle. Zero shows the original flat sheet.
+The slider changes the inspection only. Use the replay time to see how the gripper, rails and rack change the loaded shape.
 Use **Unloader · Set-down** to inspect the first transfer of weight to the rack. Seek forward to see the supported tray cool.
 **Retry pickup · blocked camera** hides the tab after a miss. The jaws stay open and the tray stays on the oven rails.
 The other fault scenarios show a missed latch, a wrist collision, a low rack and a missing rack.
@@ -173,10 +176,10 @@ When the destination bears at least 88% of the weight and tilt is below 0.04°, 
 This adjustment integrates the difference between the support force and the weight while both pads remain loaded.
 The controller knows the model masses. The release and collision checks use solved contacts independently of sensor noise.
 
-The tray has a 110 mm centre section and two 95 mm end sections. Two damped joints approximate bending of the folded sheet.
-Each joint has an estimated stiffness of 1,200 N·m/rad and damping of 1.4 N·m·s/rad.
+The tray has a 110 mm centre section and two 95 mm end sections. Each end can bend and twist relative to the centre.
+The estimated bending stiffness is 1,200 N·m/rad with 1.4 N·m·s/rad damping. For twist, the values are 850 N·m/rad and 1.8 N·m·s/rad.
 The tab moves with the front section. The model distributes the sheet mass by volume and includes all three sections in the wrist load.
-The Portal and Blender replay the joint angles at actual scale. This approximation does not model local dents or torsion of the sheet.
+The Portal and Blender replay both rotations at true scale. The three sections approximate sheet deformation. They do not resolve dents or local buckling.
 The prep table, oven rails and rack use a 3 ms contact response with an initial MuJoCo impedance of 0.90.
 This reduces the sensitivity of the peak load to small changes in the order of edge contacts. The tins retain their own 1.5 ms response.
 
@@ -214,18 +217,37 @@ The model keeps these initial in-plane dimensions and the material stiffness thr
 #### Cooling and bending
 
 As the leading edge clears the oven, the controller updates the temperature of each deck section and folded rim every 10 ms.
-The three sections exchange heat. Exposed metal loses heat to 22 °C air. The loss increases with measured tray speed.
+Each section now has left and right halves. Heat flows along the deck, across it and between each half and its rim.
+Exposed metal loses heat to 22 °C air. The loss increases with measured tray speed. The display averages both sides for each section.
 The centre has less exposed area under the tins. The model does not solve heat transfer inside the food.
 The [Hydro 6063 data sheet](https://www.hydro.com/Document/Doc/Hydro%20EN%20AW%206063.PDF?docId=7823#page=2) gives 901 J/(kg·K) and 201 W/(m·K) for T6 at room temperature.
 These values approximate the sheet over the whole temperature range. The [cooling inputs](exchange.mjs) are estimates.
 The air coefficient starts at 12 W/(m²·K), within the [typical free convection range](https://pages.mtu.edu/~fmorriso/cm3120/typical_values_heat_transfer_coefficient.pdf).
-The flow to the rack depends on the upward contact impulse on each section divided by the weight impulse over the same interval.
+The flow to the rack depends on each half's upward contact impulse divided by the weight impulse over the same interval.
 At full support the assumed conductance is 2.5 W/K. The rack takes up this heat with a capacity of 1,000 J/K and loses heat to air at 4 W/K.
 
 The model estimates curvature from the difference in thermal strain between deck and rim over a 17 mm height.
 It averages the neighbouring curvatures over 102.5 mm to set each hinge's unloaded angle. MuJoCo solves the actual angles under gravity, grip and rack forces.
-The side view magnifies vertical displacement 150 times. The dashed line shows the shape from heat alone. The solid line shows the solved shape.
-The 3D tray uses the solved angles at true scale. This approximation covers reversible bending along the tray. It excludes twist and permanent deformation.
+The side view magnifies vertical displacement 150 times. Green and blue show the left and right edges. The dashed line shows the centre under heat alone.
+Twist is the absolute difference between the front and rear left-to-right height drops over the nominal 400 mm width. Rolling the whole tray does not count.
+
+#### Prior cycles and permanent shape
+
+The [conditioning model](tray_heat.py) simulates a deliberately severe fixture test. Each cycle heats an unloaded tray in 180 °C air for 15 minutes.
+A flat restraint then holds it for 40 seconds. Two 22 °C contacts cool the front left and rear right corners at 22 and 14 W/K.
+It cools without the restraint for 30 minutes. The inspection requires every region to return within 0.1 °C of the room.
+Air coefficients for heating, restraint and final cooling are 38, 12 and 18 W/(m²·K). During restraint the solver takes 0.25 s steps. Otherwise it takes 1 s steps.
+
+At each folded edge, the flat restraint opposes thermal curvature and any previous permanent angle.
+Only mismatch above the estimated yield angle produces a permanent change. The threshold falls from 8 mrad at 22 °C to 2.8 mrad at 180 °C.
+Excess angle relaxes with a 24 s time constant. The threshold increases by 0.22 mrad per mrad of accumulated permanent rotation.
+These are illustrative fold parameters. The [ASM temperature data](https://materialsdata.nist.gov/bitstream/handle/11115/179/Properties%20of%20Wrought%20Aluminum.pdf?isAllowed=y&sequence=3#page=43) describe tensile specimens, not this tray.
+Do not use the results to predict tray life. Cycle count alone does not cause deformation.
+
+The exporter saves the twelve cold shapes in the model inputs. The Python reference repeats the selected conditioning history.
+The 39.5 s MuJoCo exchange starts with the selected permanent angles. It adds reversible bending and twist due to heat and contact.
+The supports can flatten a twisted tray without erasing its unloaded shape. The cold inspection drawing magnifies vertical displacement 800 times.
+Each run starts from its selected history. Replaying the exchange does not add cycles. The transfer itself does not add permanent strain.
 
 The two carriages translate independently. Each FR10 has six driven joints with the model's inertias, collision hulls and effort caps.
 The jaws grip the tabs by contact. Each jaw uses a MuJoCo force actuator limited to ±100 N.
@@ -269,7 +291,7 @@ The tray must stay supported after release for the last 0.25 seconds. Tin moveme
 Rust returns 100 measured samples each second. The Portal streams those samples directly. Blender reads the exported recording.
 The overlay shows the current tilt and load transfer of each tray. Blender checks the export against measured positions at eight points in the cycle.
 
-[The native and browser check](../../production-simulation/verify-overhead-journey.mjs) covers interrupted runs, eight successful exchanges and nine faults.
+[The native and browser check](../../production-simulation/verify-overhead-journey.mjs) covers interrupted runs, ten successful exchanges and nine faults.
 It checks that the pad torque during carry agrees with the difference in rail reactions after release for the off-centre load.
 The faults cover overlapping carriages, wrist contact, a 10 mm gap between carriages, a missed latch, a 6 mm pickup error, a blocked camera, excessive slip, a low rack and a missing rack.
 The check compares the raw force peaks from both engines for each successful exchange. The allowed difference is less than 2 N per destination.

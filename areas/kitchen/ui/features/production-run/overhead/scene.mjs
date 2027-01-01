@@ -235,7 +235,12 @@ function move(arm, loads, a, b, u) {
     finger.pad.position.y = THREE.MathUtils.lerp(a.shear[i], b.shear[i], u);
   }
   for (const [i, end] of loads.ends.entries()) {
-    end.rotation.x = THREE.MathUtils.lerp(a.bend[i], b.bend[i], u);
+    end.rotation.set(
+      THREE.MathUtils.lerp(a.bend[i], b.bend[i], u),
+      0,
+      -THREE.MathUtils.lerp(a.twist[i], b.twist[i], u),
+      "XYZ",
+    );
   }
   for (const [i, body] of loads.bodies.entries()) {
     setMjPose(body, a.poses[i]);
@@ -403,7 +408,12 @@ export class OverheadScene extends SpannerStationScene {
     if (replay?.scenario === "hot-tray" || replay?.scenario === "hot-offset") {
       profile = hotTray;
     }
-    if (replay?.scenario === "uneven-heat") profile = unevenTray;
+    if (
+      replay?.scenario === "uneven-heat" ||
+      replay?.scenario === "cycle-1" ||
+      replay?.scenario === "cycle-12"
+    )
+      profile = unevenTray;
     this.baked = tray(loads, true, false, profile);
     station(this.root, "Prep", stations.prep);
     station(this.root, "Oven base", stations.stand);

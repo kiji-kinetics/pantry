@@ -31,6 +31,18 @@ def check_edge_support(path):
     return rejected(narrow, "tray not supported at release")
 
 
+def cycle_control(path, contacts):
+    trial = deepcopy(path)
+    trial["cooling"]["fixture_link"] = contacts
+    run = simulate(trial, payload="cycle-12")
+    front, rear = run["frames"][18 * run["hz"]]["unloader"]["twist"]
+    return {
+        "cold": run["report"]["cycles"][-1],
+        "carryTwistRad": front - rear,
+        "placementErrorMm": run["report"]["unloader"]["placementErrorMm"],
+    }
+
+
 def verify():
     path = program()
     conflict = deepcopy(path)
@@ -119,7 +131,14 @@ def verify():
     left, right = uneven["frames"][-1]["loader"]["supportN"]
     assert left > right > 0 and abs(left + right - 1.875 * 9.81) < 0.5
     oven_runs = {}
-    for payload in ("retry-pickup", "hot-tray", "hot-offset", "uneven-heat"):
+    for payload in (
+        "retry-pickup",
+        "hot-tray",
+        "hot-offset",
+        "uneven-heat",
+        "cycle-1",
+        "cycle-12",
+    ):
         run = simulate(path, payload=payload)
         unloader = run["report"]["unloader"]
         assert unloader["placementErrorMm"] < 0.5
@@ -145,10 +164,23 @@ def verify():
             front, rear = thermal["freeBend"]
             assert front > rear
         oven_runs[payload] = {
+            "cycles": run["report"]["cycles"],
             "report": unloader,
             "recovery": recovery,
             "thermal": thermal,
         }
+    history = oven_runs["cycle-12"]["cycles"]
+    assert history[:1] == oven_runs["cycle-1"]["cycles"]
+    assert abs(history[-1]["twist"][0]) > abs(history[0]["twist"][0]) > 0
+    mirrored = cycle_control(path, path["cooling"]["fixture_link"][::-1])
+    unforced = cycle_control(path, [[0, 0, 0], [0, 0, 0]])
+    for forward, reverse in zip(
+        history[-1]["twist"], mirrored["cold"]["twist"], strict=True
+    ):
+        assert abs(forward + reverse) < 1e-9
+    assert mirrored["carryTwistRad"] < -0.0001
+    assert abs(unforced["carryTwistRad"]) < 0.00001
+    assert unforced["cold"]["twist"] == [0, 0] and unforced["cold"]["bend"] == [0, 0]
     output = OUTPUT.with_name("overhead-journey.json")
     output.parent.mkdir(exist_ok=True, parents=True)
     output.write_text(
@@ -172,6 +204,7 @@ def verify():
                 "lowFriction": reduced["report"],
                 "offCentre": uneven["report"],
                 "ovenPickups": oven_runs,
+                "cycleControls": {"mirrored": mirrored, "unforced": unforced},
             },
             indent=2,
         )

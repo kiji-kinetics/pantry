@@ -20,6 +20,7 @@ from overhead_cell import (
     build,
     empty_tin,
 )
+from tray_heat import TrayCooling, panel_angles
 
 OUTPUT = ROOT / "output/gantry/overhead.json"
 STEP_HZ = 4000
@@ -173,7 +174,7 @@ class ContactAudit:
         self.source = np.zeros((2, 2))
         self.source_steps = [0, 0]
         self.support = np.zeros((2, 2))
-        self.rack_impulse = np.zeros(3)
+        self.rack_impulse = np.zeros((2, 3))
         self.rack_zones = {
             model.geom(f"baked_{part}_deck").id: zone
             for zone, part in enumerate(("front", "tray", "rear"))
@@ -232,7 +233,7 @@ class ContactAudit:
                 surface_force[i, side] += up * force[0]
                 if i == 1 and destination:
                     deck = a if model.geom_bodyid[a] else b
-                    self.rack_impulse[self.rack_zones[deck]] += (
+                    self.rack_impulse[side, self.rack_zones[deck]] += (
                         up * force[0] * model.opt.timestep
                     )
         for i in range(2):
@@ -373,71 +374,11 @@ class TabCamera:
         return shift, len(samples), spread * 1000
 
 
-class TrayCooling:
-    def __init__(self, model, settings, profile, weight):
-        self.settings = settings
-        self.deck = np.array(profile["temperatures"], dtype=float)
-        self.rim = self.deck.copy()
-        self.rack = settings["room"]
-        self.weight = weight
-        self.previous = np.zeros(3)
-        self.free_bend = np.zeros(2)
-        sections = [
-            model.body("baked_" + part).id for part in ("front", "tray", "rear")
-        ]
-        capacity = model.body_mass[sections] * settings["specific_heat"]
-        self.rim_capacity = capacity * settings["rim_fraction"]
-        self.deck_capacity = capacity - self.rim_capacity
-
-    def advance(self, position, rack_impulse):
-        dt = 1 / FRAME_HZ
-        speed = np.linalg.norm(position - self.previous) / dt
-        self.previous[:] = position
-        # The mouth is 198 mm forward of the oven centre. The rack sits
-        # outboard, so the sheet stays exposed as the wrist moves back in.
-        travel = max(-position[1] - 0.198, abs(position[0]) - 0.25)
-        if travel <= -0.15:
-            return
-        exposure = np.clip(
-            (travel + np.array([0.15, 0.055, -0.055])) / [0.095, 0.11, 0.095], 0, 1
-        )
-        p = self.settings
-        air = exposure * (p["air_still"] + p["air_motion"] * np.sqrt(speed))
-        edge = (self.deck - self.rim) * p["rim_link"]
-        rails = (
-            (self.deck - self.rack) * p["rack_link"] * rack_impulse / (dt * self.weight)
-        )
-        power = (p["room"] - self.deck) * air * p["deck_area"] - edge - rails
-        flow = np.diff(self.deck) * p["deck_link"]
-        power[:-1] += flow
-        power[1:] -= flow
-        self.deck += dt * power / self.deck_capacity
-        rim_loss = (self.rim - p["room"]) * air * p["rim_area"]
-        self.rim += dt * (edge - rim_loss) / self.rim_capacity
-        self.rack += (
-            dt
-            * (rails.sum() - p["rack_air"] * (self.rack - p["room"]))
-            / p["rack_capacity"]
-        )
-        strain = self.deck - self.rim
-        self.free_bend = (
-            (strain[1] + strain[[0, 2]]) * np.array([-0.5, 0.5]) * p["bend_per_k"]
-        )
-
-    def frame(self):
-        return {
-            "deckC": self.deck.tolist(),
-            "rimC": self.rim.tolist(),
-            "rackC": self.rack,
-            "freeBend": self.free_bend.tolist(),
-        }
-
-
 def simulate(path, hz=STEP_HZ, *, payload="exchange"):
     profile = None
     if payload in ("hot-tray", "hot-offset"):
         profile = path["hot"]
-    elif payload == "uneven-heat":
+    elif payload in ("uneven-heat", "cycle-1", "cycle-12"):
         profile = path["uneven"]
     model = build(path, hz, profile=profile)
     data = mj.MjData(model)
@@ -466,6 +407,8 @@ def simulate(path, hz=STEP_HZ, *, payload="exchange"):
         "hot-tray",
         "hot-offset",
         "uneven-heat",
+        "cycle-1",
+        "cycle-12",
         "blocked-view",
         "retry-pickup",
         "missed-pickup",
@@ -478,6 +421,8 @@ def simulate(path, hz=STEP_HZ, *, payload="exchange"):
         "retry-pickup": (0, 0.002),
         "hot-offset": (0.0008, 0.0015),
         "uneven-heat": (0.0008, 0.0015),
+        "cycle-1": (0.0008, 0.0015),
+        "cycle-12": (0.0008, 0.0015),
         "blocked-view": (0, 0.002),
         "missed-pickup": (0, 0.006),
     }
@@ -559,14 +504,35 @@ def simulate(path, hz=STEP_HZ, *, payload="exchange"):
             for kind in KINDS
         ]
     )
-    bend = model.jnt_qposadr[model.body_jntadr[wings]]
+    bend, twist = [
+        np.array(
+            [
+                [
+                    model.joint(f"{kind}_{axis}_{end}").qposadr[0]
+                    for end in ("front", "rear")
+                ]
+                for kind in KINDS
+            ]
+        )
+        for axis in ("bend", "twist")
+    ]
     payloads = np.column_stack((bodies, wings))
     masses = model.body_mass[payloads].sum(axis=1)
     mass_fractions = model.body_mass[payloads] / masses[:, None]
     weights = masses * 9.81
-    cooling = (
-        TrayCooling(model, path["cooling"], profile, weights[1]) if profile else None
-    )
+    cooling = None
+    history = []
+    if profile:
+        settings = path["cooling"]
+        cooling = TrayCooling(model, settings, profile["temperatures"])
+        cycles = {"cycle-1": 1, "cycle-12": 12}.get(payload, 0)
+        if cycles:
+            bench = TrayCooling(model, settings, [settings["room"]] * 3)
+            history = bench.condition(cycles)
+            cooling.set_angles[:] = bench.set_angles
+            model.qpos_spring[bend[1]], model.qpos_spring[twist[1]] = panel_angles(
+                bench.set_angles
+            )
     confirm = round(CONFIRM * hz)
     release_steps = confirm + round(RELAX * hz)
     audit = ContactAudit(model)
@@ -582,9 +548,13 @@ def simulate(path, hz=STEP_HZ, *, payload="exchange"):
     for tick, target in enumerate(targets):
         t = tick / hz
         if cooling and tick and tick % (hz // FRAME_HZ) == 0:
-            cooling.advance(data.xpos[bodies[1, 0]], audit.rack_impulse)
+            cooling.advance(
+                1 / FRAME_HZ, data.xpos[bodies[1, 0]], audit.rack_impulse, weights[1]
+            )
             audit.rack_impulse.fill(0)
-            model.qpos_spring[bend[1]] = cooling.free_bend
+            model.qpos_spring[bend[1]], model.qpos_spring[twist[1]] = panel_angles(
+                cooling.free_angles() + cooling.set_angles
+            )
         # Resolve geometry at the current clock time before issuing either arm command.
         mj.mj_step1(model, data)
         pairs = audit.check(model, data, t)
@@ -704,6 +674,7 @@ def simulate(path, hz=STEP_HZ, *, payload="exchange"):
                     "compression": data.qpos[inserts[i]].tolist(),
                     "shear": data.qpos[shear[i]].tolist(),
                     "bend": data.qpos[bend[i]].tolist(),
+                    "twist": data.qpos[twist[i]].tolist(),
                     "sensedLiftN": audit.sensors[i].reading,
                     "tabDropMm": 1000 * audit.sensors[i].drop,
                     "sourceForceN": float(audit.source[i].sum()),
@@ -749,6 +720,7 @@ def simulate(path, hz=STEP_HZ, *, payload="exchange"):
             f"Drive limit exceeded: speed {peak_speed}, effort {peak_effort}"
         )
     report = {
+        "cycles": history,
         "physicsHz": hz,
         "steps": len(targets) - 1,
         "minArmDistanceMm": round(audit.minimum * 1000, 3),

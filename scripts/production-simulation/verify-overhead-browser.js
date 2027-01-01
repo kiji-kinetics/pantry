@@ -95,7 +95,7 @@ async function verifyOverheadBrowser(page) {
   await viewer.getByRole("button", { name: "Replay", exact: true }).waitFor();
   await page.screenshot({ path: "overhead-slip.png" });
   await viewer.getByRole("button", { name: "Close", exact: true }).click();
-  await chooseOption(page, scenario, { value: "uneven-heat" });
+  await chooseOption(page, scenario, { value: "cycle-12" });
   await run.click();
   await viewer
     .locator(
@@ -104,7 +104,6 @@ async function verifyOverheadBrowser(page) {
     .waitFor({ timeout: 150000 });
   if ((await result.getAttribute("data-state")) !== "completed")
     throw Error(await result.innerText());
-  await viewer.getByRole("button", { name: "Heat map", exact: true }).click();
   await viewer
     .getByRole("button", { name: "Heat map", pressed: true })
     .waitFor();
@@ -127,6 +126,20 @@ async function verifyOverheadBrowser(page) {
   const profile = viewer.locator(".overhead-temperature");
   await seek.fill("20");
   const inTransit = await profile.innerText();
+  const inspection = viewer.getByRole("slider", {
+    name: "Cold inspection cycle",
+  });
+  const cold = viewer.locator(".overhead-cycles");
+  const twelveCycles = await cold.innerText();
+  await inspection.fill("1");
+  const firstCycle = await cold.innerText();
+  if (firstCycle === twelveCycles || (await seek.inputValue()) !== "20")
+    throw Error(
+      "Cold inspection did not change independently of live playback",
+    );
+  await inspection.fill("12");
+  if ((await cold.innerText()) !== twelveCycles)
+    throw Error("Cycle selection changed the permanent shape");
   const loadedShape = await profile
     .locator("polyline")
     .first()
@@ -157,6 +170,8 @@ async function verifyOverheadBrowser(page) {
     throw Error(blocked);
   await page.screenshot({ path: "overhead-occluded.png" });
   return {
+    firstCycle,
+    twelveCycles,
     inTransit,
     cooled,
     blocked,

@@ -24,6 +24,7 @@ const arm = Type.Object({
   compression: pair,
   shear: pair,
   bend: pair,
+  twist: pair,
   sensedLiftN: number,
   tabDropMm: number,
   sourceForceN: number,
@@ -64,6 +65,9 @@ const thermal = Type.Object({
   rimC: temperatures,
   rackC: number,
   freeBend: pair,
+  freeTwist: pair,
+  setBend: pair,
+  setTwist: pair,
 });
 const frame = Type.Object({
   thermal: Type.Union([Type.Null(), thermal]),
@@ -81,6 +85,9 @@ const measured = Type.Object({
   peakSpeedRatio: number,
 });
 const report = Type.Object({
+  cycles: Type.Array(Type.Object({ bend: pair, twist: pair }), {
+    maxItems: 12,
+  }),
   physicsHz: Type.Literal(4000),
   steps: Type.Literal(158000),
   minArmDistanceMm: number,
@@ -110,7 +117,7 @@ const replySchema = Type.Union([
 ]);
 type Reply = Static<typeof replySchema>;
 export type Frame = Static<typeof frame>;
-type Report = Static<typeof report>;
+export type Report = Static<typeof report>;
 export type Status =
   | { kind: "starting" }
   | { kind: "running"; fraction: number }

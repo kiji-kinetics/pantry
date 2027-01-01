@@ -11,6 +11,7 @@ from pathlib import Path
 import mujoco as mj
 import numpy as np
 from lift import PIE, TAB, TIN, TRAY, box, model_xml, tab_contacts
+from tray_heat import TrayCooling
 
 ROOT = Path(__file__).resolve().parents[3]
 ROBOT = ROOT / "assets/bakery-robots/fairino-fr10"
@@ -262,8 +263,6 @@ def add_arm(world, drives, equality, robot, bench, arm, config):
 
 
 def split_tray(body, kind):
-    # Two damped bending joints approximate the folded sheet. All sections
-    # use the same rest frame, so each rim and the tab rotate with its deck.
     body.remove(body.find("inertial"))
     front, rear = [
         ET.SubElement(body, "body", name=f"{kind}_{part}") for part in ("front", "rear")
@@ -278,6 +277,16 @@ def split_tray(body, kind):
             pos=f"0 {y} .0015",
             stiffness="1200",
             damping="1.4",
+        )
+        ET.SubElement(
+            section,
+            "joint",
+            name=f"{kind}_twist_{end}",
+            type="hinge",
+            axis="0 1 0",
+            pos=f"0 {y} .0015",
+            stiffness="850",
+            damping="1.8",
         )
     deck = body.find("geom")
     sheet = []
@@ -406,9 +415,8 @@ def expand_baked_tray(xml, profile):
     front, centre, rear = profile["scales"]
     for name, scale in (("front", front), ("tray", centre), ("rear", rear)):
         panel = xml.find(f".//body[@name='baked_{name}']")
-        joint = panel.find("joint")
         translation = np.zeros(3)
-        if joint is not None:
+        for joint in panel.findall("joint"):
             pivot = np.fromstring(joint.get("pos"), sep=" ")
             joint.set("pos", " ".join(map(str, pivot * centre)))
             translation = pivot * (centre - scale)
@@ -483,6 +491,10 @@ def export():
     }
     setup["velocity"] = VELOCITY.tolist()
     setup["empty_tin"] = empty_tin()
+    cold = mj.MjModel.from_xml_path(str(files[0]))
+    setup["cycles"] = TrayCooling(
+        cold, path["cooling"], [path["cooling"]["room"]] * 3
+    ).condition(12)
     files[1].write_text(json.dumps(setup, separators=(",", ":"), allow_nan=False))
     manifest = {
         file.relative_to(ROOT).as_posix(): hashlib.sha256(file.read_bytes()).hexdigest()
