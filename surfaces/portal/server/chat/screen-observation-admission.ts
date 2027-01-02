@@ -1,6 +1,7 @@
 import {
   isOperatorChatPage,
   sharedChatMayCarry,
+  type OperatorChatPage,
   type SurfaceObservationV2,
 } from "@kiji-kinetics/control-api";
 import {
@@ -74,10 +75,11 @@ export function screenObservationReachesModel(
   );
 }
 
-export function latestRequestCarriesOperatorPage(
+export function latestOperatorPage(
   conversation: Conversation,
-): boolean {
-  return isOperatorChatPage(latestUserObservation(conversation)?.surface);
+): OperatorChatPage | null {
+  const page = latestUserObservation(conversation)?.surface;
+  return isOperatorChatPage(page) ? page : null;
 }
 
 function latestUserObservation(

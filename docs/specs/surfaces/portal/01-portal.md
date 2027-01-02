@@ -203,6 +203,9 @@ Operators can open **Ask** on Register, Order queue and Production requests.
 Each message carries the current page. The chat is private and shows no workspace
 directory or history search. An operator can stop a response and answer a card
 that they have permission to decide. The shop's tool permissions still apply.
+When an operator opens a conversation link without a return address, the server
+checks that the conversation is private to that operator. The Portal opens it
+beside the last supported page recorded with the operator's latest message.
 
 **Ask** opens the `chat` route and keeps the address of the page in the router state
 (`chatReturnPath`). The page stays on screen, with the record that it has open, such as an

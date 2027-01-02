@@ -1,4 +1,8 @@
 import type React from "react";
+import {
+  isConversationId,
+  type ConversationId,
+} from "@kiji-kinetics/control-api/ids";
 import type { To } from "react-router";
 
 type ChatRouteState = Readonly<{ chatReturnPath: string }>;
@@ -8,6 +12,11 @@ type RouterLocation = Readonly<{
   search: string;
   state: unknown;
 }>;
+
+export function chatConversationId(search: string): ConversationId | null {
+  const raw = new URLSearchParams(search).get("conversation");
+  return isConversationId(raw) ? raw : null;
+}
 
 export function chatRouteState(
   pathname: string,

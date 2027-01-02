@@ -1,4 +1,5 @@
 import "./operation-events";
+import { chatConversationId } from "@kiji-kinetics/ui/page-address";
 import { ChatGoalControl } from "./goal";
 import { effortLabel } from "@kiji-kinetics/ui/features/chat/effort-labels";
 import { useUserPreferences } from "@kiji-kinetics/ui/preferences/context";
@@ -139,7 +140,6 @@ import {
   chatWorkIsActive,
   chatWorkIsRetryable,
   focusBranchPoint,
-  initialConversationId,
   projectHasId,
   renderChatAttachmentPart,
   streamAfterConversationRefresh,
@@ -275,7 +275,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   private readonly onThreadsViewportChange =
     this.cancelThreadsResize.bind(this);
   forkPending = false;
-  conversationId = initialConversationId();
+  conversationId = chatConversationId(window.location.search);
   pending: {
     readonly requestId: string;
     readonly model: string;
@@ -1305,7 +1305,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     return chatThreadSidebar.openThread.apply(this, args);
   }
   private restoreLocation(): void {
-    void this.selectThread(initialConversationId(), false);
+    void this.selectThread(chatConversationId(window.location.search), false);
   }
   previewThread(...args: Parameters<typeof chatThreadSidebar.previewThread>) {
     return chatThreadSidebar.previewThread.apply(this, args);

@@ -182,7 +182,10 @@ async function operatorRegisterChatJourney(): Promise<void> {
     null,
   );
   expect(state.status, await state.clone().text()).toBe(200);
-  expect(await state.json()).toMatchObject({ work: { kind: "ready" } });
+  expect(await state.json()).toMatchObject({
+    operatorPage: "register",
+    work: { kind: "ready" },
+  });
   const read = await post(operator, `${paths.chat}?conversation=${chat}`, null);
   expect(read.status, await read.clone().text()).toBe(200);
   const thread = (await read.json()) as {
@@ -212,6 +215,7 @@ async function operatorRegisterChatJourney(): Promise<void> {
     `${paths.chat}?conversation=${ownerChat}`,
     `${paths.chat}?view=state&conversation=${ownerChat}`,
     `${paths.chat}?conversation=${shared}`,
+    `${paths.chat}?view=state&conversation=${shared}`,
     paths.chat,
   ]) {
     const refused = await post(operator, path, null);
