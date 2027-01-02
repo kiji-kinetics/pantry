@@ -173,6 +173,42 @@ it(
       model: { kind: "ready" },
       conversations: [],
     });
+    await model.turn(
+      fixture,
+      operator,
+      operatorChat,
+      "Which production and purchasing actions can I use? What is waiting?",
+      [
+        model.find("definitions_read"),
+        model.call("definitions_read", {
+          kind: "operation",
+          text: "production purchasing",
+          after: null,
+        }),
+        model.find("definition_read"),
+        model.call("definition_read", { id: "production_plan.accept" }),
+        model.find("production_requests_read"),
+        model.call("production_requests_read", { status: "requested" }),
+        model.reply("One cookie request is waiting."),
+      ],
+      production,
+    );
+    const reviewed = await send(
+      `${controlBase(organisationId)}/chat?conversation=${operatorChat}`,
+      operator.session,
+      "GET",
+    );
+    expect(reviewed.status, JSON.stringify(reviewed.body)).toBe(200);
+    expect(reviewed.body).toMatchObject({
+      conversation: {
+        timeline: expect.arrayContaining([
+          expect.objectContaining({
+            kind: "assistant",
+            text: "One cookie request is waiting.",
+          }),
+        ]),
+      },
+    });
     const step = { requestId: request.id, expectedRevision: null };
     await model.turn(
       fixture,
@@ -332,6 +368,7 @@ it(
       requests: [{ requestId: request.id, status: "completed" }],
     });
     results.operatorChat = {
+      historyAfterCatalogue: reviewed.status,
       accepted,
       scheduled,
       card,

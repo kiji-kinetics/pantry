@@ -115,7 +115,9 @@ function sourceNeedsNoCaseGrant(
     case "organisation_record":
       return (
         source.organisationId === own.organisationId &&
-        (source.recordId === "order_queue" ||
+        (source.recordId === "definitions" ||
+          source.recordId.startsWith("definition:") ||
+          source.recordId === "order_queue" ||
           source.recordId === "production_requests" ||
           source.recordId.startsWith("production_plan:"))
       );
