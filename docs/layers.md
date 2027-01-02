@@ -454,7 +454,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/kitchen
 
-- Folders: 42
+- Folders: 43
   - `apps/portal/src/espresso/`
   - `areas/kitchen/server/`
   - `areas/kitchen/server/actors/`
@@ -469,6 +469,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/kitchen/server/data/`
   - `areas/kitchen/server/market-indicators/`
   - `areas/kitchen/server/operations/`
+  - `areas/kitchen/server/production/`
   - `areas/kitchen/server/purchasing/`
   - `areas/kitchen/server/reads/`
   - `areas/kitchen/server/scenarios/`

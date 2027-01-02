@@ -151,6 +151,7 @@ import {
 import {
   ProductionPlanRooms,
   type ProductionPlanChange,
+  type ProductionPlanReadInput,
 } from "@kiji-kinetics/area-kitchen/server/actors/production-plan";
 import {
   openCanvasPages,
@@ -1601,10 +1602,11 @@ export class OrganisationDO
   }
 
   async readProductionPlan(
-    input: Readonly<{ organisationId: OrganisationId; locationId: string }>,
+    input: ProductionPlanReadInput &
+      Readonly<{ organisationId: OrganisationId }>,
   ) {
-    return this.#roomCommand(input.organisationId, async () =>
-      this.#productionPlans.read(input.locationId),
+    return this.#roomCommand(input.organisationId, () =>
+      this.#productionPlans.read(input),
     );
   }
 

@@ -1292,41 +1292,52 @@ export function openRouterText(
   ]);
 }
 
+type ScriptedCall = Readonly<{
+  name: string;
+  args: Readonly<Record<string, unknown>>;
+  callId: string;
+}>;
+
 export function openRouterToolCall(
   name: string,
-  args: Readonly<Record<string, unknown>>,
+  args: ScriptedCall["args"],
   callId: string,
   usage?: OpenRouterUsage,
 ): Response {
+  return openRouterToolCalls([{ name, args, callId }], usage);
+}
+
+export function openRouterToolCalls(
+  calls: readonly [ScriptedCall, ...ScriptedCall[]],
+  usage?: OpenRouterUsage,
+): Response {
+  const chunk = {
+    id: `chatcmpl_${calls[0].callId}`,
+    object: "chat.completion.chunk",
+    created: 1_787_500_000,
+    model: PLATFORM_DEFAULT_PI_MODEL,
+  };
   return openRouterStream([
     {
-      id: `chatcmpl_${callId}`,
-      object: "chat.completion.chunk",
-      created: 1_787_500_000,
-      model: PLATFORM_DEFAULT_PI_MODEL,
+      ...chunk,
       choices: [
         {
           index: 0,
           delta: {
             role: "assistant",
-            tool_calls: [
-              {
-                index: 0,
-                id: callId,
-                type: "function",
-                function: { name, arguments: JSON.stringify(args) },
-              },
-            ],
+            tool_calls: calls.map(({ name, args, callId }, index) => ({
+              index,
+              id: callId,
+              type: "function",
+              function: { name, arguments: JSON.stringify(args) },
+            })),
           },
           finish_reason: null,
         },
       ],
     },
     {
-      id: `chatcmpl_${callId}`,
-      object: "chat.completion.chunk",
-      created: 1_787_500_000,
-      model: PLATFORM_DEFAULT_PI_MODEL,
+      ...chunk,
       choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }],
       ...(usage === undefined ? {} : { usage }),
     },

@@ -45,6 +45,7 @@ import {
 import { momentText } from "@kiji-kinetics/operations/card-text";
 import { sha256Hex } from "@kiji-kinetics/std";
 import { Type } from "typebox";
+import { PRODUCTION_LIST } from "../production/request-pages";
 import { listEntryText } from "../purchasing/purchasing-lists";
 import {
   DECIMAL,
@@ -61,7 +62,6 @@ import {
   written,
 } from "./stock-parts";
 
-export const PRODUCTION_LIST = "production_requests";
 const PURCHASE_LIST = "replenishment_queue";
 
 const REQUEST_REFUSALS = {

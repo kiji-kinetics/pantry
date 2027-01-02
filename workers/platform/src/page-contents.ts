@@ -402,7 +402,8 @@ export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
     tools: [
       {
         tool: "production_plan_read",
-        shows: "The production requests and the plan of a location",
+        shows:
+          "The plan of a location, and the ingredients that are short for it",
       },
     ],
   },

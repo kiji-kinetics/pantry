@@ -103,8 +103,9 @@ The journey `e2e/chat-weekend-goal-live` runs with a real model 20 times, with d
 sales. The target is 18 complete runs of 20, and zero wrong changes with a consequence (levels 2 to
 4). A run that asks a person when it is not sure is a complete run.
 
-This gate is open. Two paid runs completed 0 of 2 days each, and their causes are corrected. No paid
-run proved the second correction yet, and the run of 20 days did not start. `e2e/chat-weekend-goal` runs the same goal with a scripted model in CI.
+This gate is open. Three paid runs completed 0 of 2 days each, and their causes are corrected. No
+paid run proved the third correction yet, and the run of 20 days did not start.
+`e2e/chat-weekend-goal` runs the same goal with a scripted model in CI.
 
 ### 9.2 A shop day with no screen (after wave 6)
 

@@ -1,7 +1,20 @@
 import type { Quantity } from "@kiji-kinetics/commerce-contracts";
 
+const EXACT_SCALE = 6;
+
+export function exactAmount({
+  amount,
+  scale,
+}: Pick<Quantity, "amount" | "scale">): bigint {
+  return BigInt(amount) * 10n ** BigInt(EXACT_SCALE - scale);
+}
+
+export function exactText(amount: bigint): string {
+  return quantityText({ amount, scale: EXACT_SCALE });
+}
+
 export function quantityText(
-  quantity: Readonly<{ amount: number; scale: number }>,
+  quantity: Readonly<{ amount: number | bigint; scale: number }>,
 ): string {
   const digits = String(quantity.amount).padStart(quantity.scale + 1, "0");
   const whole = digits.slice(0, digits.length - quantity.scale);

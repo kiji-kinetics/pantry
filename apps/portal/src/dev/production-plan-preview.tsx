@@ -8,6 +8,7 @@ import {
 import type {
   InventoryProductionPlanOutcome,
   InventoryProductionRequest,
+  PlanIngredientsView,
 } from "@kiji-kinetics/kitchen-control-api";
 import {
   ProductionPlanDoc,
@@ -212,6 +213,46 @@ async function acceptPreview(
   });
 }
 
+const BATCH_PIECES = 24;
+const USED = [
+  { inventoryItemId: "inventory_butter", item: "Butter", grams: 480 },
+  { inventoryItemId: "inventory_sugar", item: "Sugar", grams: 360 },
+] as const;
+const STOCK_GRAMS = 2_000;
+
+async function readIngredientsPreview(): Promise<PlanIngredientsView> {
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  const planned = new Map(
+    room.doc.read().lines.map((line) => [line.requestId, line.quantity]),
+  );
+  const batches = REQUESTS.reduce(
+    (sum, { id, quantity }) =>
+      sum +
+      Math.ceil(Number(planned.get(id) ?? quantity.amount) / BATCH_PIECES),
+    0,
+  );
+  return {
+    checked: USED.length,
+    countedAll: true,
+    short: USED.flatMap(({ inventoryItemId, item, grams }) => {
+      const needed = batches * grams;
+      return needed <= STOCK_GRAMS
+        ? []
+        : [
+            {
+              inventoryItemId,
+              item,
+              unit: "gram" as const,
+              needed: String(needed),
+              inStock: String(STOCK_GRAMS),
+              missing: String(needed - STOCK_GRAMS),
+            },
+          ];
+    }),
+    more: false,
+  };
+}
+
 function Preview(): React.ReactNode {
   const { theme, toggleTheme } = usePortalTheme();
   return (
@@ -265,6 +306,7 @@ function Preview(): React.ReactNode {
             settledRequestIds={[]}
             canOperate
             accept={acceptPreview}
+            readIngredients={readIngredientsPreview}
             onAccepted={() => undefined}
           />
         </section>

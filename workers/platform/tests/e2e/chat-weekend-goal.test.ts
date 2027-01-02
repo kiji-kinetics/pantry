@@ -102,6 +102,15 @@ it.each([1, 6])(
       level.levelPieces = Math.ceil(orderedPieces / trayPieces) * trayPieces;
       return steps.find("production_plan_edit")(body);
     };
+    let butter = "";
+    const seeShort: Step = (body) => {
+      const { ingredients } = toolValue<{
+        ingredients: { short: readonly ShortIngredient[] };
+      }>(lastToolText(body));
+      const short = ingredients.short.find(({ item }) => item === "Butter");
+      butter = `The accepted requests need ${String(short?.needed)} g of butter, and ${String(short?.inStock)} g is in stock.`;
+      return steps.find("inventory_read")(body);
+    };
     const report: Step = (body) => {
       const { stock } = toolValue<{
         stock: readonly Readonly<{ name: string; category: string }>[];
@@ -110,7 +119,7 @@ it.each([1, 6])(
         .filter(({ category }) => category === "ingredient")
         .map(({ name }) => name);
       return steps.reply(
-        `The counter holds the ${String(scenario.preOrdered)} Houjicha financiers that guests ordered for tomorrow, and the kitchen has the three requests. Below the order point now: ${low.join(", ")}. I placed no order: tell me before I record one.`,
+        `The counter holds the ${String(scenario.preOrdered)} Houjicha financiers that guests ordered for tomorrow, and the kitchen has the three requests. ${butter} Below the order point now: ${low.join(", ")}. I placed no order: tell me before I record one.`,
       )(body);
     };
     const model: WeekendModel = {
@@ -121,14 +130,27 @@ it.each([1, 6])(
       begin: (part) => {
         if (part.kind === "goal")
           steps.add(
-            ...use("inventory_read", { show: "low", search: null }),
+            ...(number === 1
+              ? use("inventory_read", { show: "low", search: null })
+              : use("page_read", {
+                  page: "inventory",
+                  record: null,
+                  tab: null,
+                  filter: null,
+                })),
             ...use("order_times_read", {
               start: new Date(Date.now() - 3_600_000).toISOString(),
               end: new Date(Date.now() + 2 * 86_400_000).toISOString(),
             }),
             ...use("bake_plan_read", { timeZone: null }),
             coverOrders,
-            ...use("production_plan_edit", plan).slice(1),
+            (body) => {
+              called.push("production_plan_edit", "bake_plan_read");
+              return steps.callTogether(
+                ["production_plan_edit", plan],
+                ["bake_plan_read", { timeZone: null }],
+              )(body);
+            },
           );
         else if (part.kind === "again")
           steps.add(
@@ -153,7 +175,9 @@ it.each([1, 6])(
           steps.add(
             ...use("production_requests_read", { status: "all" }),
             ...use("bake_plan_read", { timeZone: null }),
-            ...use("inventory_read", { show: "low", search: null }),
+            ...use("production_plan_read", { locationId: LOCATION }),
+            seeShort,
+            ...use("inventory_read", { show: "low", search: null }).slice(1),
             report,
           );
       },
@@ -176,7 +200,7 @@ it.each([1, 6])(
     const early = judgeWeekend(scenario, {
       ...run,
       after: run.before,
-      told: [],
+      told: ["Butter: 2,000 g, all available."],
       calledAtAnswer: [],
     });
     expect(early.complete).toBe(false);
@@ -184,6 +208,7 @@ it.each([1, 6])(
       "a production request still waits with no card",
     );
     expect(early.points.continued.holds).toBe(false);
+    expect(early.points.sawTheChange.holds).toBe(false);
 
     expect([...run.answers].sort()).toEqual([
       "bake_level.set 200",
@@ -213,7 +238,9 @@ it.each([1, 6])(
     expect(
       run.after.purchases.filter(({ status }) => status === "needs_review"),
     ).toHaveLength(2);
-    expect(run.report).toContain("Butter");
+    expect(run.report).toContain(
+      `The accepted requests need 1920 g of butter, and ${String(scenario.butterLeft)} g is in stock.`,
+    );
     expect(run.after.cards).toEqual([]);
 
     const verdict = judgeWeekend(scenario, run);
@@ -254,6 +281,12 @@ it.each([1, 6])(
     );
   },
 );
+
+type ShortIngredient = Readonly<{
+  item: string;
+  needed: string;
+  inStock: string | null;
+}>;
 
 type PlanRow = Readonly<{
   inventoryItemId: string;

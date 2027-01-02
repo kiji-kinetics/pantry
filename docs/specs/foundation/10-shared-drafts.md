@@ -364,7 +364,9 @@ their recipe.
   refused with the place of the change in the list. An accepted request has no line, so
   an undo leaves it as it is. The plan is a draft: its requests still wait for the
   kitchen after an edit. The answer of an edit tells the agent so, and that
-  `production_plan_accept` accepts them on a card of the person (FND-12, `next`).
+  `production_plan_accept` accepts them on a card of the person (FND-12, `next`). A call
+  that gives each request the quantity that it has now makes no card and writes nothing.
+  Its answer has `changed: false` and the earlier edit with the same quantities, or null.
 - The gate runs a step again with the key of its first run when that run had no certain
   end (FND-12). The first run wrote a record with the id of that key, so the second run
   writes nothing and has the answer of the first, also when a person changed the draft

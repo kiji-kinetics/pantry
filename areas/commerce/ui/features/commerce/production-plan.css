@@ -20,10 +20,26 @@
   color: var(--ink-2);
   font-size: 14px;
 }
-.production-plan-people {
+.production-plan-people,
+.production-plan-note {
   margin: 0;
   color: var(--ink-2);
   font-size: 14px;
+}
+.production-plan-short {
+  display: grid;
+  gap: 8px;
+}
+.production-plan-short h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.production-plan-missing {
+  color: var(--warn-text);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .production-plan-lines {
   margin: 0;

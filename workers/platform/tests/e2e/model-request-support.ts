@@ -51,6 +51,17 @@ export function calledToolNames(body: unknown): string[] {
   return requestMessages(body).flatMap(toolNamesCalledIn);
 }
 
+export function newestCalls(body: unknown): readonly CalledTool[] {
+  const messages = requestMessages(body);
+  const answered = messages.findLastIndex(({ role }) => role === "tool");
+  const asked = messages
+    .slice(0, answered + 1)
+    .findLast(({ role }) => role === "assistant");
+  return asked === undefined || !Array.isArray(asked.tool_calls)
+    ? []
+    : asked.tool_calls.flatMap((call: unknown) => calledTool(call) ?? []);
+}
+
 export function toolNamesCalledIn(message: unknown): string[] {
   if (
     !isRecord(message) ||

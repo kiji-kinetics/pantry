@@ -24,6 +24,7 @@ import {
   createDraftEditSchema,
   draftEditId,
   forgetDraftEdits,
+  standingDraftEdit,
   type DraftChanged,
 } from "@kiji-kinetics/collaboration/worker/draft-edits";
 import { assertNever, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
@@ -60,17 +61,25 @@ type StoredPlan = Readonly<{
 }>;
 type PlanResult<T> = Result<T, Readonly<{ code: PlanFailureCode }>>;
 
+type ProductionPlanLine = Readonly<{ requestId: string; quantity: string }>;
+type ProductionPlanEditLine = ProductionPlanLine &
+  Readonly<{ requested: string }>;
+
+export type ProductionPlanReadInput = Readonly<{
+  locationId: string;
+  edit?: readonly ProductionPlanLine[];
+}>;
 type ProductionPlanRead = Readonly<{
   locationId: string;
   revision: number;
-  lines: readonly Readonly<{ requestId: string; quantity: string }>[];
+  lines: readonly ProductionPlanLine[];
+  madeBy: string | null;
 }>;
-type ProductionPlanLine = Readonly<{ requestId: string; quantity: string }>;
 
 export type ProductionPlanChange = Readonly<{
   locationId: string;
   change:
-    | Readonly<{ kind: "edit"; lines: readonly ProductionPlanLine[] }>
+    | Readonly<{ kind: "edit"; lines: readonly ProductionPlanEditLine[] }>
     | Readonly<{ kind: "undo"; editId: string }>;
   key: string;
   userId: UserId;
@@ -158,11 +167,18 @@ export class ProductionPlanRooms {
     );
   }
 
-  read(locationId: string): PlanResult<ProductionPlanRead> {
+  async read({
+    locationId,
+    edit,
+  }: ProductionPlanReadInput): Promise<PlanResult<ProductionPlanRead>> {
+    const inputDigest = edit === undefined ? null : await editDigest(edit);
     const stored = readStoredPlanIfAny(this.#storage.sql, locationId);
     if (!stored.ok) return stored;
     if (stored.value === null)
-      return { ok: true, value: { locationId, revision: 0, lines: [] } };
+      return {
+        ok: true,
+        value: { locationId, revision: 0, lines: [], madeBy: null },
+      };
     try {
       return {
         ok: true,
@@ -170,6 +186,14 @@ export class ProductionPlanRooms {
           locationId,
           revision: stored.value.revision,
           lines: stored.value.document.read().lines,
+          madeBy:
+            inputDigest === null
+              ? null
+              : standingDraftEdit(this.#storage.sql, {
+                  document: planDocument(locationId),
+                  inputDigest,
+                  now: Date.now(),
+                }),
         },
       };
     } finally {
@@ -207,11 +231,10 @@ export class ProductionPlanRooms {
       );
       if (!created.ok) return created;
     }
-    const inputDigest = await sha256Hex(
+    const inputDigest =
       change.kind === "edit"
-        ? canonicalJson(["edit", change.lines])
-        : canonicalJson(["undo", change.editId]),
-    );
+        ? await editDigest(change.lines)
+        : await sha256Hex(canonicalJson(["undo", change.editId]));
     const editId = draftEditId(await sha256Hex(input.key));
     return this.#room(organisationId, locationId).mutate(
       {
@@ -512,6 +535,15 @@ function clearPlanLines(
   }
 }
 
+function editDigest(lines: readonly ProductionPlanLine[]): Promise<string> {
+  return sha256Hex(
+    canonicalJson([
+      "edit",
+      lines.map(({ requestId, quantity }) => ({ requestId, quantity })),
+    ]),
+  );
+}
+
 function planDocument(locationId: string) {
   return { kind: "production_plan", key: locationId } as const;
 }
@@ -563,9 +595,19 @@ function applyPlanChange(
 
 function setPlanLines(
   document: ProductionPlanDoc,
-  lines: readonly ProductionPlanLine[],
+  lines: readonly ProductionPlanEditLine[],
 ): ReturnType<ProductionPlanDoc["setQuantities"]> | { ok: true; value: null } {
-  const set = document.setQuantities(lines);
+  const planned = new Set(
+    document.read().lines.map(({ requestId }) => requestId),
+  );
+  const changes = lines.filter(
+    ({ requestId, quantity, requested }) =>
+      planned.has(requestId) || quantity !== requested,
+  );
+  if (changes.length === 0) return { ok: true, value: null };
+  const set = document.setQuantities(
+    changes.map(({ requestId, quantity }) => ({ requestId, quantity })),
+  );
   return !set.ok && set.error.code === "record_conflict"
     ? { ok: true, value: null }
     : set;

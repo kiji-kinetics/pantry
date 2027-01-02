@@ -109,7 +109,9 @@ page on the screen, or about another one, and no browser has to be open.
   have, and it names the tabs.
 - The server runs the reads of the place, each one through the gate, with the role of the
   person. The answer has the view of each read, which is the full answer of that read: the
-  agent does not call it again for the same content. A read that the person may not use
+  agent does not call it again for the same content. `about` is the description of the
+  read, so that the agent knows what a number means. An outside app gets no `about`,
+  because its tool list has each description. A read that the person may not use
   says so in `notRead` with the reason, and the other reads still answer.
 - `tools` lists what the agent calls itself: a read that needs an input that the place does
   not give, or a tool of an area with its permission. If the turn does not hold that
@@ -795,8 +797,8 @@ not to a role. `authority.readRole: "asker"` says so.
    its outcome first ("A repeated call" below).
 7. **The card.** If the step needs a decision, `card` reads the values of today. A step
    that its store refuses today gets no card. The person gets the reason.
-   If the queue, production request or purchase request already has the requested
-   state, the read can return `unchanged`. Pantry records the outcome for the person
+   If the queue, production request, purchase request or production plan already has the
+   requested state, the read can return `unchanged`. Pantry records the outcome for the person
    without a new card or a write to the shop. This also applies if another member
    completed the step while the card was open.
 8. **The activity line** starts with the status `unknown`.

@@ -316,3 +316,27 @@ export function repeatedDraftEdit(
     .toArray()[0];
   return typeof row?.edit_id === "string" ? row.edit_id : null;
 }
+
+export function standingDraftEdit(
+  sql: SqlStorage,
+  input: Readonly<{
+    document: DraftDocument;
+    inputDigest: string;
+    now: number;
+  }>,
+): string | null {
+  const row = sql
+    .exec(
+      `SELECT edit_id FROM collaboration_draft_edit
+       WHERE room_kind = ? AND document_key = ? AND input_digest = ?
+         AND undone_by IS NULL AND created_at >= ?
+       ORDER BY revision_after DESC
+       LIMIT 1`,
+      input.document.kind,
+      input.document.key,
+      input.inputDigest,
+      oldestAnsweringReceiptAt(input.now),
+    )
+    .toArray()[0];
+  return typeof row?.edit_id === "string" ? row.edit_id : null;
+}

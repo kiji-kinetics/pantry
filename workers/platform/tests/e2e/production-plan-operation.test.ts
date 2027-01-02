@@ -26,17 +26,67 @@ import {
 import { providerClient } from "./pi-sdk-effect-support";
 import { LOCATION, PlanRoomClient } from "./production-plan-support";
 
-import { pageOnScreen } from "./read-journey-support";
+import { pageOnScreen, readOnPage } from "./read-journey-support";
 
 const MERCHANT = "merchant_production_plan_operation";
 const DAY = 86_400_000;
+const LINES = 9;
+const SHORT = [
+  {
+    item: "Butter",
+    needed: "5760",
+    inStock: "2000",
+    missing: "3760",
+    words: {
+      en: "Butter · all requests need 5,760 g · 2,000 g in stock · 3,760 g short",
+      ja: "Butter · 全依頼で必要 5,760 g · 在庫 2,000 g · 不足 3,760 g",
+    },
+  },
+  {
+    item: "Flour",
+    needed: "10800",
+    inStock: "4000",
+    missing: "6800",
+    words: {
+      en: "Flour · all requests need 10,800 g · 4,000 g in stock · 6,800 g short",
+      ja: "Flour · 全依頼で必要 10,800 g · 在庫 4,000 g · 不足 6,800 g",
+    },
+  },
+  {
+    item: "Sugar",
+    needed: "4320",
+    inStock: "1500",
+    missing: "2820",
+    words: {
+      en: "Sugar · all requests need 4,320 g · 1,500 g in stock · 2,820 g short",
+      ja: "Sugar · 全依頼で必要 4,320 g · 在庫 1,500 g · 不足 2,820 g",
+    },
+  },
+] as const;
+const INGREDIENTS = {
+  checked: 4,
+  countedAll: true,
+  short: SHORT.map(({ item, needed, inStock, missing }) => ({
+    inventoryItemId: `inventory_${item.toLowerCase()}`,
+    item,
+    unit: "gram",
+    needed,
+    inStock,
+    missing,
+  })),
+  more: false,
+};
 function line(quantity: string): unknown {
   return expect.stringMatching(
     new RegExp(String.raw` \(\d{4}-\d{2}-\d{2}\) · ${quantity}$`, "u"),
   );
 }
 
-type Changed = Readonly<{ edit: string; changed: boolean; revision: number }>;
+type Changed = Readonly<{
+  edit: string | null;
+  changed: boolean;
+  revision: number;
+}>;
 type Answer = Readonly<{ kind: string; outcome?: Changed }>;
 
 function plan(...lines: readonly (readonly [string, string])[]) {
@@ -276,6 +326,45 @@ it(
         .poll(() => page.lines(), { timeout: 15_000 })
         .toEqual({ [first]: "48", [second]: "20", [third]: "40" });
 
+      const [, , , fourth] = ids;
+      if (fourth === undefined) throw new Error("The kitchen has no fourth");
+      await page.submit("hand-third-more", page.set(third, "41"));
+      const same = [
+        await ask(
+          "Plan 48 and 20 again.",
+          "production_plan_edit",
+          plan([first, "48"], [second, "20"]),
+        ),
+        await ask(
+          "Plan 15 cookies for the fourth request.",
+          "production_plan_edit",
+          plan([fourth, "15"]),
+        ),
+      ];
+      expect(same).toMatchObject([
+        { edit: called.edit, changed: false },
+        { edit: null, changed: false },
+      ]);
+      const pressedSame = await operate(
+        fixture,
+        operator,
+        "production_plan.edit",
+        plan([fourth, "15"]),
+      );
+      expect(pressedSame.body).toMatchObject({
+        outcome: { edit: null, changed: false },
+        said: { ja: "製造計画はすでにこの数量です。" },
+      });
+      expect(cards).toHaveLength(1);
+      await page.sync();
+      expect(page.lines()).toEqual({
+        [first]: "48",
+        [second]: "20",
+        [third]: "41",
+      });
+      await page.submit("hand-third-back", page.set(third, "40"));
+      results.same = { agent: same, press: pressedSame.body };
+
       await page.submit("hand-first", page.set(first, "50"));
 
       const uncalled = await ask(
@@ -348,8 +437,10 @@ it(
           plannedQuantity: string | null;
           requestedQuantity: string;
         }[];
+        ingredients: unknown;
       }>();
       expect(review.requests).toHaveLength(waiting.length);
+      expect(review.ingredients).toEqual(INGREDIENTS);
       await model.turn(
         fixture,
         operator,
@@ -387,8 +478,15 @@ it(
         operation: "production_plan.accept",
         level: 2,
       });
-      expect(acceptCard.facts).toHaveLength(9);
-      expect(acceptCard.facts.at(-1)).toMatchObject({ after: line("21") });
+      expect(acceptCard.facts).toHaveLength(LINES + SHORT.length);
+      expect(acceptCard.facts[LINES - 1]).toMatchObject({ after: line("21") });
+      expect(acceptCard.facts.slice(LINES)).toEqual(
+        SHORT.map(({ words }) => ({
+          label: { en: "Not enough stock", ja: "在庫不足" },
+          before: null,
+          after: words,
+        })),
+      );
       expect(
         (await decideOperation(fixture, admin, acceptCard, "allow")).status,
       ).toBe(404);
@@ -404,7 +502,7 @@ it(
       expect(changed.body).toMatchObject({ error: "operation_values_changed" });
       const [updated] = await waitingOperations(fixture, operator);
       if (!updated) throw new Error("No updated plan to review");
-      expect(updated.facts.at(-1)).toMatchObject({
+      expect(updated.facts[LINES - 1]).toMatchObject({
         before: { en: expect.stringContaining("25 planned") },
         after: line("21"),
       });
@@ -427,6 +525,13 @@ it(
         9,
       );
       results.reviewed = updated;
+      const left = await readOnPage(operator, "production_plan.read", {
+        locationId: LOCATION,
+      });
+      expect(left.body).toMatchObject({
+        view: { requests: [], ingredients: INGREDIENTS },
+      });
+      results.ingredients = { card: acceptCard.facts.slice(LINES), left };
       await expect.poll(() => page.lines(), { timeout: 15_000 }).toEqual({});
       const late = await operate(
         fixture,
@@ -450,7 +555,7 @@ it(
     expect(lines).toMatchObject({
       agent: [
         { operation: "production_plan.accept", status: "done", n: 1 },
-        { operation: "production_plan.edit", status: "done", n: 1 },
+        { operation: "production_plan.edit", status: "done", n: 3 },
         { operation: "production_plan.edit_undo", status: "done", n: 1 },
       ],
     });

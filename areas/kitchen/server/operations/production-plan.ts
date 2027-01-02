@@ -25,17 +25,14 @@ import {
   draftChangeOutcome,
   type DraftChangeOutcome,
 } from "@kiji-kinetics/operations/draft-change";
-import { Type } from "typebox";
+import { orNull } from "@kiji-kinetics/operations/read";
+import { parseInventoryQuantityText } from "@kiji-kinetics/kitchen-control-api";
+import { Type, type Static } from "typebox";
 import type { KitchenOrganisationActor } from "../actors/organisation-kitchen-rpc";
 import type { ProductionPlanChange } from "../actors/production-plan";
-import { quantityText, textWithUnit } from "../quantity-text";
-import {
-  PRODUCTION_LIST,
-  entryOf,
-  itemName,
-  openDesk,
-  type Desk,
-} from "./requests";
+import { exactAmount, quantityText, textWithUnit } from "../quantity-text";
+import { PRODUCTION_LIST } from "../production/request-pages";
+import { entryOf, itemName, openDesk, type Desk } from "./requests";
 import { RECORD_ID } from "./stock-parts";
 
 const PLAN_CHANGES_LIMIT = 20;
@@ -72,6 +69,13 @@ type EditInput = Readonly<{
 type Changed = DraftChangeOutcome;
 
 const changedSchema = draftChangeOutcome(DRAFT_EDIT_ID_PATTERN);
+
+const editedSchema = Type.Object(
+  { ...changedSchema.properties, edit: orNull(changedSchema.properties.edit) },
+  { additionalProperties: false },
+);
+
+type Edited = Static<typeof editedSchema>;
 
 const EDIT_REFUSALS = {
   plan_edit_invalid: {
@@ -175,25 +179,86 @@ async function planLines(
   return lines;
 }
 
-export async function plannedQuantities(
-  context: Pick<OperationCardContext<Env>, "env" | "scope">,
+type PlanContext = Pick<OperationCardContext<Env>, "env" | "scope">;
+
+async function sharedPlan(
+  context: PlanContext,
   locationId: string,
+  edit?: EditInput["edits"],
 ) {
   const organisation = await planActor(context);
   const plan = await organisation.readProductionPlan({
     organisationId: context.scope.organisationId,
     locationId,
+    ...(edit === undefined ? {} : { edit }),
   });
   if (!plan.ok) throw new Error("The production plan could not be read");
-  return new Map(
-    plan.value.lines.map((line) => [line.requestId, line.quantity]),
-  );
+  return {
+    revision: plan.value.revision,
+    madeBy: plan.value.madeBy,
+    planned: new Map(
+      plan.value.lines.map((line) => [line.requestId, line.quantity]),
+    ),
+  };
 }
 
-async function planActor({
-  env,
-  scope,
-}: Pick<OperationCardContext<Env>, "env" | "scope">) {
+export async function plannedQuantities(
+  context: PlanContext,
+  locationId: string,
+): Promise<ReadonlyMap<string, string>> {
+  return (await sharedPlan(context, locationId)).planned;
+}
+
+function sameAmount(
+  one: string,
+  other: string,
+  unit: PlannedLine["unit"],
+): boolean {
+  const [left, right] = [one, other].map((text) =>
+    exactAmount(parseInventoryQuantityText(text, unit)),
+  );
+  return left === right;
+}
+
+async function planEditCard(
+  context: OperationCardContext<Env>,
+  input: EditInput,
+): Promise<OperationCard<EditRefusal, Edited>> {
+  const desk = await openDesk(context);
+  const lines = desk === null ? null : await planLines(desk, input);
+  if (lines === null) throw new Error("Commerce gave no production request");
+  if ("kind" in lines) return lines;
+  const { revision, planned, madeBy } = await sharedPlan(
+    context,
+    input.locationId,
+    input.edits,
+  );
+  const items = lines.map(({ item }) => item);
+  const facts = lines.map((line): OperationFact => {
+    const name = lineName(
+      line,
+      items.indexOf(line.item) !== items.lastIndexOf(line.item),
+    );
+    const before = planned.get(line.requestId) ?? line.requested;
+    return {
+      label: LABELS.planned,
+      before: `${name} · ${textWithUnit(before, line.unit)}`,
+      after: `${name} · ${textWithUnit(line.quantity, line.unit)}`,
+      written: true,
+    };
+  });
+  return lines.every(({ requestId, requested, quantity, unit }) =>
+    sameAmount(planned.get(requestId) ?? requested, quantity, unit),
+  )
+    ? {
+        kind: "unchanged",
+        facts,
+        outcome: { edit: madeBy, changed: false, revision },
+      }
+    : { kind: "card", facts };
+}
+
+async function planActor({ env, scope }: PlanContext) {
   return requireActiveOrganisationActor<KitchenOrganisationActor>({
     env,
     organisationId: scope.organisationId,
@@ -235,7 +300,7 @@ export const productionPlanEdit = defineOperation({
     `Give locationId and edits, a list of 1 to ${String(PLAN_CHANGES_LIMIT)} changes: each has a requestId from production_plan_read and its quantity. Give all changes of one request of the person in one call: either each quantity is set, or none. ` +
     "A quantity is a positive decimal in the unit of its request; a request that counts pieces takes a whole number. A request is in the list one time. " +
     "This changes the shared draft only: it accepts no request, bakes nothing and changes no stock. The requests still wait for the kitchen after it. To accept them with the planned quantities, call production_plan_accept: the person answers its card. " +
-    "The result names the edit. To take the whole call back, call production_plan_edit_undo with it: each later change of a person stays. changed false: the plan had these quantities already, and nothing was written.",
+    "The result names the edit. To take the whole call back, call production_plan_edit_undo with it: each later change of a person stays. changed false: the plan had these quantities already, and nothing was written. edit is then the earlier call that set them, or null.",
   input: Type.Object(
     {
       locationId: Type.String({ pattern: RECORD_ID }),
@@ -254,7 +319,7 @@ export const productionPlanEdit = defineOperation({
     },
     { additionalProperties: false },
   ),
-  outcome: changedSchema,
+  outcome: editedSchema,
   refusals: EDIT_REFUSALS,
   subject: ({ locationId }) => ({ type: "production_plan", id: locationId }),
   authority: AUTHORITY,
@@ -264,37 +329,12 @@ export const productionPlanEdit = defineOperation({
   undo: {
     kind: "operation",
     id: "production_plan.edit_undo",
-    input: ({ locationId }, { edit }) => ({ locationId, edit }),
+    input: ({ locationId }, { edit }) =>
+      edit === null ? null : { locationId, edit },
   },
   readBack: "production_plan_read",
   next: "The plan is a draft, and its requests still wait for the kitchen. When the person wants the production prepared, call production_plan_accept with these requests and quantities: the person answers its card. If the person only wanted to see a plan, say that the requests are not accepted yet.",
-  card: async (
-    context: OperationCardContext<Env>,
-    input,
-  ): Promise<OperationCard<EditRefusal>> => {
-    const desk = await openDesk(context);
-    const lines = desk === null ? null : await planLines(desk, input);
-    if (lines === null) throw new Error("Commerce gave no production request");
-    if ("kind" in lines) return lines;
-    const planned = await plannedQuantities(context, input.locationId);
-    const items = lines.map(({ item }) => item);
-    return {
-      kind: "card",
-      facts: lines.map((line): OperationFact => {
-        const name = lineName(
-          line,
-          items.indexOf(line.item) !== items.lastIndexOf(line.item),
-        );
-        const before = planned.get(line.requestId) ?? line.requested;
-        return {
-          label: LABELS.planned,
-          before: `${name} · ${textWithUnit(before, line.unit)}`,
-          after: `${name} · ${textWithUnit(line.quantity, line.unit)}`,
-          written: true,
-        };
-      }),
-    };
-  },
+  card: planEditCard,
   say: {
     en: ({ changed }) =>
       changed
@@ -308,17 +348,31 @@ export const productionPlanEdit = defineOperation({
   run: async (
     context: OperationContext<Env>,
     input,
-  ): Promise<OperationRun<Changed, EditRefusal>> => {
+  ): Promise<OperationRun<Edited, EditRefusal>> => {
     const desk = await openDesk(context);
-    if (desk === null) return { kind: "unavailable" };
-    const lines = await planLines(desk, input);
+    const lines = desk === null ? null : await planLines(desk, input);
     if (lines === null) return { kind: "unavailable" };
     if ("kind" in lines) return lines;
     const changed = await changePlan(context, input.locationId, {
       kind: "edit",
-      lines: lines.map(({ requestId, quantity }) => ({ requestId, quantity })),
+      lines: lines.map(({ requestId, quantity, requested }) => ({
+        requestId,
+        quantity,
+        requested,
+      })),
     });
-    if (changed.ok) return draftChangeDone(changed.value);
+    if (changed.ok)
+      return changed.value.changed
+        ? draftChangeDone(changed.value)
+        : {
+            kind: "done",
+            outcome: {
+              edit: (await sharedPlan(context, input.locationId, input.edits))
+                .madeBy,
+              changed: false,
+              revision: changed.value.revision,
+            },
+          };
     switch (changed.error.code) {
       case "quantity_invalid":
       case "invalid_document_shape":

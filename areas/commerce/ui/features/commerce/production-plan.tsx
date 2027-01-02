@@ -9,6 +9,7 @@ import { isPlanQuantity } from "@kiji-kinetics/production-plan-crdt";
 import type { Quantity } from "@kiji-kinetics/commerce-contracts";
 import { assertNever } from "@kiji-kinetics/std";
 import { acceptProductionPlan } from "./requests";
+import { PlanStock, type ReadPlanIngredients } from "./plan-stock";
 import { formatNeededBy } from "./needed-by";
 import {
   ProductionPlanClient,
@@ -102,11 +103,13 @@ type Props = Readonly<{
   settledRequestIds: readonly string[];
   canOperate: boolean;
   accept?: typeof acceptProductionPlan;
+  readIngredients?: ReadPlanIngredients;
   onAccepted: () => void;
 }>;
 
 type State = Readonly<{
   view: ProductionPlanView | null;
+  saved: string | null;
   editing: Readonly<{ requestId: string; text: string }> | null;
   work:
     | Readonly<{ kind: "idle" }>
@@ -120,7 +123,12 @@ type State = Readonly<{
 }>;
 
 export class ProductionPlanPanel extends React.Component<Props, State> {
-  state: State = { view: null, editing: null, work: { kind: "idle" } };
+  state: State = {
+    view: null,
+    saved: null,
+    editing: null,
+    work: { kind: "idle" },
+  };
   readonly #surface = React.createRef<HTMLElement>();
   #client: ProductionPlanClient | null = null;
 
@@ -135,7 +143,12 @@ export class ProductionPlanPanel extends React.Component<Props, State> {
     ) {
       this.#client?.dispose();
       this.#client = null;
-      this.setState({ view: null, editing: null, work: { kind: "idle" } });
+      this.setState({
+        view: null,
+        saved: null,
+        editing: null,
+        work: { kind: "idle" },
+      });
       this.#open();
     }
   }
@@ -158,6 +171,8 @@ export class ProductionPlanPanel extends React.Component<Props, State> {
 
   #viewed(view: ProductionPlanView): void {
     this.setState({ view });
+    if (view.kind === "synced")
+      this.setState({ saved: JSON.stringify([...view.lines].sort()) });
     if (
       !this.props.canOperate ||
       view.kind !== "synced" ||
@@ -294,6 +309,15 @@ export class ProductionPlanPanel extends React.Component<Props, State> {
           <button type="button" onClick={this.#retry.bind(this)}>
             {text.retryConnection}
           </button>
+        )}
+        {this.state.saved !== null && (
+          <PlanStock
+            key={this.props.locationId}
+            organisationId={this.props.organisationId}
+            locationId={this.props.locationId}
+            version={`${this.state.saved} ${this.props.requests.map(requestVersion).join(" ")}`}
+            read={this.props.readIngredients}
+          />
         )}
         {this.props.requests.length === 0 ? (
           <p>{text.noRequests}</p>
@@ -485,6 +509,10 @@ function participantName(
   participant: ProductionPlanView["participants"][number],
 ): string {
   return participant.displayName;
+}
+
+function requestVersion(request: InventoryProductionRequest): string {
+  return `${request.id}:${String(request.revision)}`;
 }
 
 function requestIdentity(

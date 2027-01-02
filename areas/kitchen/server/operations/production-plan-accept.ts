@@ -31,8 +31,10 @@ import { isPlanQuantity } from "@kiji-kinetics/production-plan-crdt";
 import { sha256Hex } from "@kiji-kinetics/std";
 import { Type, type Static } from "typebox";
 import type { KitchenOrganisationActor } from "../actors/organisation-kitchen-rpc";
-import { quantityText, textWithUnit } from "../quantity-text";
-import { PRODUCTION_LIST, itemName, openDesk, type Desk } from "./requests";
+import { planIngredients, shortFacts } from "../production/plan-ingredients";
+import { PRODUCTION_LIST } from "../production/request-pages";
+import { exactAmount, quantityText, textWithUnit } from "../quantity-text";
+import { itemName, openDesk, type Desk } from "./requests";
 import { RECORD_ID } from "./stock-parts";
 
 const STEP_ATTEMPTS = 3;
@@ -162,11 +164,7 @@ async function readEntry(
 }
 
 function sameQuantity(left: Quantity, right: Quantity): boolean {
-  return (
-    left.unit === right.unit &&
-    BigInt(left.amount) * 10n ** BigInt(6 - left.scale) ===
-      BigInt(right.amount) * 10n ** BigInt(6 - right.scale)
-  );
+  return left.unit === right.unit && exactAmount(left) === exactAmount(right);
 }
 
 function plannedQuantity(
@@ -176,8 +174,7 @@ function plannedQuantity(
   if (unit === "each" && text.includes(".")) return null;
   try {
     const planned = parseInventoryQuantityText(text, unit);
-    return BigInt(planned.amount) * 10n ** BigInt(6 - planned.scale) >
-      BigInt(Number.MAX_SAFE_INTEGER)
+    return exactAmount(planned) > BigInt(Number.MAX_SAFE_INTEGER)
       ? null
       : planned;
   } catch {
@@ -358,6 +355,7 @@ export const productionPlanAccept = defineOperation({
   repeat: "key",
   undo: { kind: "final" },
   readBack: "production_requests_read",
+  next: "Then call production_plan_read for the same location: ingredients counts the accepted requests too. Tell the person each ingredient in short with the missing quantity, because the kitchen cannot make everything until it arrives.",
   card: async (
     context: OperationCardContext<Env>,
     { locationId, lines },
@@ -405,6 +403,23 @@ export const productionPlanAccept = defineOperation({
         before: null,
         after: String(lines.length - waiting.length),
       });
+    const ingredients = await planIngredients(
+      {
+        merchantId: desk.plane.merchantId,
+        plane: desk.plane.client,
+        snapshot: desk.shop.snapshot,
+      },
+      locationId,
+      waiting.flatMap(({ line, fields }) => {
+        const quantity = plannedQuantity(line.quantity, fields.quantity.unit);
+        return quantity === null
+          ? []
+          : [{ recipeId: fields.recipeId, quantity }];
+      }),
+    );
+    if (ingredients === null)
+      throw new Error("Commerce gave no accepted production request");
+    facts.push(...shortFacts(ingredients));
     return { kind: "card", facts };
   },
   say: {

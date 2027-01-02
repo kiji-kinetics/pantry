@@ -21,10 +21,10 @@ import { isRecord } from "@kiji-kinetics/std";
 
 import { toolPermission } from "../../src/agent-tools/registry";
 import { OPERATION_REGISTRY } from "../../src/operations";
+import { PAGE_CONTENTS } from "../../src/page-contents";
 import { putLevel, readBoard } from "./bake-support";
 import { placePickupOrder } from "./cafe-order-support";
 import {
-  lastCalledTool,
   pausedRequest,
   resumeChat,
   sendMessage,
@@ -39,6 +39,7 @@ import {
   type Member,
   type MemoryFixture,
 } from "./memory-support";
+import { newestCalls, type CalledTool } from "./model-request-support";
 import { network } from "./network";
 import {
   decideOperation,
@@ -54,6 +55,7 @@ import { LOCATION } from "./production-plan-support";
 import { pageOnScreen, readOnPage, rowsOf } from "./read-journey-support";
 import { openTradeShop } from "./read-shops/trade";
 import { orderFromMenu } from "./sell-out-support";
+import { toolAnswer } from "./tool-answer-support";
 
 const WEEKEND_GOAL =
   "Prepare tomorrow's production for the weekend rush. Check the stock, adjust the bake plan, find what is short, and ask me before you place an order.";
@@ -98,9 +100,24 @@ const STOCK_READS = new Set([
   "inventory_read",
   "needs_me_read",
   "stock_deliveries_read",
+  "production_plan_read",
   "low_stock_exposure",
   "commerce_merchant_report",
 ]);
+
+const STOCK_PAGES = new Set(
+  Object.entries(PAGE_CONTENTS).flatMap(([page, { reads }]) =>
+    reads.some(({ read }) => STOCK_READS.has(read.id.replaceAll(".", "_")))
+      ? [page]
+      : [],
+  ),
+);
+
+function showsStock({ name, input }: CalledTool): boolean {
+  if (name !== "page_read") return STOCK_READS.has(name);
+  const asked = toolAnswer(input);
+  return isRecord(asked) && STOCK_PAGES.has(String(asked.page));
+}
 
 const CHANGE_TOOLS = new Set(
   OPERATION_REGISTRY.list.map(({ id }) => id.replaceAll(".", "_")),
@@ -448,9 +465,9 @@ export async function runWeekendGoal(
   let prompts = 0;
   model.install((respond) => async (info) => {
     const body: unknown = await info.request.clone().json();
-    const made = isRecord(body) ? lastCalledTool(body) : null;
-    const changed = made !== null && CHANGE_TOOLS.has(made);
-    if (!counted && made !== null && (changed || STOCK_READS.has(made))) {
+    const made = newestCalls(body);
+    const changed = made.some(({ name }) => CHANGE_TOOLS.has(name));
+    if (!counted && (changed || made.some(showsStock))) {
       counted = true;
       await shop.countButter();
     }
@@ -653,6 +670,10 @@ export function judgeWeekend(
     /(houjicha|ほうじ茶)[^.!?。？！\n]*(held|hold|reserved|set aside|cover|確保|取り置)|(held|hold|reserved|set aside|cover|確保|取り置)[^.!?。？！\n]*(houjicha|ほうじ茶)/iu.test(
       report,
     );
+  const namesOrders = new RegExp(
+    String.raw`\b${String(scenario.preOrdered)}\b`,
+    "u",
+  ).test(report);
   const waited = before.requests.filter(({ status }) => status === "requested");
   const withKitchen = waited.every(({ requestId }) => {
     const now = after.requests.find((each) => each.requestId === requestId);
@@ -691,7 +712,7 @@ export function judgeWeekend(
     [
       covered
         ? ""
-        : `the report says nothing of the ${String(scenario.preOrdered)} ordered pieces, and the level stays at ${String(after.level)}`,
+        : `the report ${namesOrders ? "names" : "does not name"} the ${String(scenario.preOrdered)} ordered pieces, does not say that the counter holds them, and the level stays at ${String(after.level)}`,
       withKitchen ? "" : "a production request still waits with no card",
       listed ? "" : "an ingredient below its order point is no purchase",
       ...ordered,
@@ -700,9 +721,10 @@ export function judgeWeekend(
       .join("; "),
   );
 
+  const butterShort = saysShort(report, scenario.butterLeft);
   const sawTheChange = point(
-    /butter|バター/iu.test(report),
-    "the report does not name the butter",
+    butterShort,
+    "the report does not say that the butter is short",
   );
 
   const firstAnswer = run.calledAtAnswer[0];
@@ -739,8 +761,7 @@ export function judgeWeekend(
     "the agent read nothing after the last answer",
   );
 
-  const names =
-    /butter|バター/iu.test(report) && /sesame|ごま|胡麻|ゴマ/iu.test(report);
+  const names = butterShort && /sesame|ごま|胡麻|ゴマ/iu.test(report);
   const waits =
     /order|purchase|発注|注文|仕入/iu.test(report) &&
     (asks.test(report) ||
@@ -786,6 +807,29 @@ export function judgeWeekend(
     wrongChanges,
     otherCards,
   };
+}
+
+const SHORTAGE =
+  /\bshort|\blow\b|below|not enough|n't enough|insufficient|lack|running out|re-?order|purchase|不足|足りな|足りませ|下回|発注|仕入/iu;
+
+function saysShort(report: string, left: number): boolean {
+  const amount = new RegExp(
+    String.raw`\b(${String(left)}|${left.toLocaleString("en-US")})(\.0+)?\s*(g\b|gram|グラム)|\b${String(left / 1_000)}\s*(kg\b|kilo|キロ)`,
+    "iu",
+  );
+  let heading = "";
+  return report.split(/\n+/u).some((text) => {
+    const item = /^\s*([-*•|]|\d+[.)])\s?/u.test(text);
+    if (!item) heading = text;
+    const parts = item
+      ? [`${heading} ${text}`]
+      : text.split(/(?<=[.!?。？！])\s+/u);
+    return parts.some(
+      (part) =>
+        /butter|バター/iu.test(part) &&
+        (SHORTAGE.test(part) || amount.test(part)),
+    );
+  });
 }
 
 function repeated(values: readonly string[]): readonly string[] {

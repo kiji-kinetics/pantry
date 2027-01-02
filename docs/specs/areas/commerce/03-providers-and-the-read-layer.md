@@ -223,7 +223,7 @@ it holds the capability.
 | `commerce_merchant_report`    | `commerce.entity_plane.context`       | Read      | `open_orders`, `low_stock_exposure`, `payment_failures`, `fulfillment_exceptions`, `product_sales`. `low_stock_exposure` uses the rows of the inventory views    |
 | `stock_receive`               | `commerce.stock.change`               | Operation | A delivery of one item: the quantity, the lot code and the expiry, the slip number and the purchase request. The person who asked confirms it on a card (FND-12) |
 | `stock_count`, `stock_adjust` | `commerce.stock.change`               | Operation | A count of an item or of one lot by its code; waste, damage or a correction by a quantity. The card shows the quantity before and after                          |
-| `production_plan_read`        | `portal.pages.read`                   | Read      | Review the quantities and revisions of waiting requests at one location.                                                                                         |
+| `production_plan_read`        | `portal.pages.read`                   | Read      | Review the quantities and revisions of waiting requests at one location, and the ingredients that are short for them.                                            |
 | `production_plan_accept`      | `commerce.production_request.advance` | Operation | Confirm all lines on one card.                                                                                                                                   |
 | `production_request_create`   | `commerce.stock_request.change`       | Operation | Request a finished good. The server finds the position, recipe and revision.                                                                                     |
 | `production_request_advance`  | `commerce.production_request.advance` | Operation | Accept, schedule or complete one request from `production_requests_read`. Only completion normally requires the operator to confirm in chat.                     |
@@ -310,11 +310,23 @@ An insufficient role on an inventory route or operation gives 404.
   command of that line. The page and chat send the revision of each request they read.
   Chat uses `commerce.production_request.advance`. The card shows all waiting lines.
   A change to a planned quantity during review requires another confirmation.
-  A changed request must be read again before it can be updated. Purchasing stays separate. Each command has an id from the key of the call, and a request that is accepted
+  A changed request must be read again before it can be updated. Purchasing stays separate.
+  After the lines, the card names up to 6 ingredients that the stock does not cover. Each
+  command has an id from the key of the call, and a request that is accepted
   with the planned quantity counts as accepted, so a second run accepts no request two
   times. When the engine gives no answer to a command, the end is not known, and the
   same call again finishes it. Accepted lines and lines of requests that are gone leave
   the shared plan.
+- **The ingredients of a whole plan** (`areas/kitchen/server/production/plan-ingredients.ts`).
+  `production_plan.read`, the card of "Accept plan" and the page of the plan use one sum
+  for a location. It has the waiting requests in their planned quantities, and the
+  accepted and scheduled requests without the pieces that the kitchen made already.
+  Each request takes whole batches of its recipe. An ingredient is short when the sum is
+  more than the usable stock of the location; with no stock record, the whole sum is
+  missing. `countedAll` is false when a request has no stocked recipe in its unit, or when
+  more than 100 accepted requests wait. The card gives only totals, so the text stays the
+  same when an interrupted acceptance goes on. The gate reads the card again at the yes:
+  if the stock changed the shortage, the person gets the new card first.
 
 | Limit                              | Value                | Constant                                                                    |
 | ---------------------------------- | -------------------- | --------------------------------------------------------------------------- |

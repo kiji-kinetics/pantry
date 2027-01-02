@@ -2,6 +2,7 @@ import { harnessCapabilitiesFromCapabilityKeys } from "@kiji-kinetics/agent-tool
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import type { PageReadRequest } from "@kiji-kinetics/agent-tools/reads/page-read";
 import { pageAnswers } from "@kiji-kinetics/agent-tools/reads/page-answers";
+import { sousChefDescription } from "@kiji-kinetics/agent-tools/reads/reads";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
@@ -48,7 +49,10 @@ export async function readPageForEmbeddedHarness(
     place,
     async (read, input) => {
       try {
-        return { view: readValue(read, await gate(read, input)) };
+        return {
+          about: sousChefDescription(read),
+          view: readValue(read, await gate(read, input)),
+        };
       } catch (error) {
         if (!(error instanceof ToolRequestError)) throw error;
         return { notRead: error.message };

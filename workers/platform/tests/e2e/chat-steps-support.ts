@@ -9,12 +9,18 @@ import { isRecord } from "@kiji-kinetics/std";
 import { ask } from "./chat-permission-support";
 import { workKind, type Member, type MemoryFixture } from "./memory-support";
 import { network } from "./network";
-import { openRouterText, openRouterToolCall } from "./slack-journey-support";
+import {
+  openRouterText,
+  openRouterToolCall,
+  openRouterToolCalls,
+} from "./slack-journey-support";
 import { toolValue } from "./tool-answer-support";
 
 export type Step = (
   body: Record<string, unknown>,
 ) => Response | Promise<Response>;
+
+type ScriptedStep = readonly [tool: string, args: Record<string, unknown>];
 
 const MODEL_URL = "https://openrouter.ai/api/v1/chat/completions";
 const TURN_TIMEOUT = { timeout: 90_000 } as const;
@@ -66,6 +72,17 @@ export class ChatSteps {
 
   call(tool: string, args: Record<string, unknown>): Step {
     return () => openRouterToolCall(tool, args, this.id(tool));
+  }
+
+  callTogether(...calls: readonly [ScriptedStep, ...ScriptedStep[]]): Step {
+    const [first, ...others] = calls;
+    const scripted = ([name, args]: ScriptedStep) => ({
+      name,
+      args,
+      callId: this.id(name),
+    });
+    return () =>
+      openRouterToolCalls([scripted(first), ...others.map(scripted)]);
   }
 
   reply(text: string): Step {

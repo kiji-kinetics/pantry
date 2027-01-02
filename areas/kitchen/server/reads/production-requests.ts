@@ -1,10 +1,9 @@
-import {
-  parseAttributeDefinitionId,
-  parseAttributeOptionId,
-  parseCommerceGraphQuery,
-  parseProductionRequestFields,
-} from "@kiji-kinetics/commerce-client";
-import type { CommerceFilter } from "@kiji-kinetics/commerce-contracts";
+import { openMemberMerchant } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
+import { parseProductionRequestFields } from "@kiji-kinetics/commerce-client";
+import type {
+  CommerceFilter,
+  Quantity,
+} from "@kiji-kinetics/commerce-contracts";
 import { PRODUCTION_REQUEST_STATUSES as STATUSES } from "@kiji-kinetics/commerce-contracts/records/lifecycle-states";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
@@ -18,48 +17,28 @@ import {
   writtenText,
   type ReadContext,
 } from "@kiji-kinetics/operations/read";
+import { readerOf } from "@kiji-kinetics/operations/read-member";
 import { Type } from "typebox";
-import { PRODUCTION_PLAN_ACCEPT_LIMIT } from "@kiji-kinetics/kitchen-control-api";
+import {
+  parseInventoryQuantityText,
+  PRODUCTION_PLAN_ACCEPT_LIMIT,
+} from "@kiji-kinetics/kitchen-control-api";
 import { plannedQuantities } from "../operations/production-plan";
+import { planIngredients } from "../production/plan-ingredients";
+import {
+  atLocation,
+  inStatus,
+  PRODUCTION_LIST,
+  requestPage,
+  type RequestPlane,
+} from "../production/request-pages";
 import { quantityText } from "../quantity-text";
 import { openShopLists } from "./shop-lists";
 
-const LIST = "production_requests";
 const REQUESTS = 60;
+const SHORT_INGREDIENTS = 40;
 
 const QUANTITY = Type.String({ pattern: "^[0-9]+([.][0-9]+)?$" });
-
-function statusFilter(status: (typeof STATUSES)[number]): CommerceFilter {
-  return {
-    kind: "attribute",
-    filter: {
-      operator: "equals",
-      attributeId: parseAttributeDefinitionId("status"),
-      value: { kind: "status", value: parseAttributeOptionId(status) },
-    },
-  };
-}
-
-function waitingAt(locationId: string): CommerceFilter {
-  const location: CommerceFilter = {
-    kind: "attribute",
-    filter: {
-      operator: "equals",
-      attributeId: parseAttributeDefinitionId("location_id"),
-      value: { kind: "short_text", value: locationId },
-    },
-  };
-  return {
-    kind: "not",
-    filter: {
-      kind: "any",
-      filters: [
-        { kind: "not", filter: location },
-        { kind: "not", filter: statusFilter("requested") },
-      ],
-    },
-  };
-}
 
 async function productionRequests(
   context: ReadContext<Env>,
@@ -68,31 +47,18 @@ async function productionRequests(
 ) {
   const lists = await openShopLists(context);
   if (!lists.ok) return null;
-  if (!lists.published(LIST))
-    return { production: false, requests: [], more: false };
-  const page = await lists.plane.query(
-    lists.merchantId,
-    parseCommerceGraphQuery({
-      kind: "commerce_list_page",
-      listId: LIST,
-      filter,
-      sorts: [
-        {
-          field: { kind: "attribute", attributeId: "needed_by" },
-          direction: "ascending",
-        },
-      ],
-      pagination: { limit, cursor: null },
-    }),
-  );
-  if (!page.ok) return null;
+  const plane = { merchantId: lists.merchantId, plane: lists.plane };
+  if (!lists.published(PRODUCTION_LIST))
+    return { plane, production: false, requests: [], more: false };
+  const page = await requestPage(plane, filter, limit);
+  if (page === null) return null;
   const names = new Map(
-    page.value.entities.map(({ reference, displayName }) => [
+    page.entities.map(({ reference, displayName }) => [
       String(reference.entityId),
       displayName,
     ]),
   );
-  const requests = page.value.listEntries.map(
+  const requests = page.listEntries.map(
     ({ entryId, revision, entityRef, attributeValues }) => {
       const fields = parseProductionRequestFields(attributeValues);
       const inventoryItemId = String(entityRef.entityId);
@@ -109,7 +75,12 @@ async function productionRequests(
       };
     },
   );
-  return { production: true, requests, more: page.value.nextCursor !== null };
+  return {
+    plane,
+    production: true,
+    requests,
+    more: page.nextCursor !== null,
+  };
 }
 
 export const productionRequestsRead = defineRead({
@@ -149,7 +120,7 @@ export const productionRequestsRead = defineRead({
   run: async (context: ReadContext<Env>, input) => {
     const page = await productionRequests(
       context,
-      input.status === "all" ? { kind: "all" } : statusFilter(input.status),
+      input.status === "all" ? { kind: "all" } : inStatus(input.status),
       REQUESTS,
     );
     if (page === null) return { kind: "unavailable" };
@@ -182,14 +153,52 @@ export const productionRequestsRead = defineRead({
   },
 });
 
+function plannedOr(requested: Quantity, planned: string | undefined): Quantity {
+  return planned === undefined
+    ? requested
+    : parseInventoryQuantityText(planned, requested.unit);
+}
+
+async function ingredientsOf(
+  context: ReadContext<Env>,
+  plane: RequestPlane,
+  locationId: string,
+  planned: Parameters<typeof planIngredients>[2],
+  morePlanned: boolean,
+) {
+  const merchant = await openMemberMerchant(context.env, readerOf(context));
+  if (!merchant.ok) return null;
+  const snapshot = await merchant.value.client.readStockSnapshot(
+    plane.merchantId,
+  );
+  if (!snapshot.ok) return null;
+  const counted = await planIngredients(
+    { ...plane, snapshot: snapshot.value },
+    locationId,
+    planned,
+  );
+  return counted === null
+    ? null
+    : {
+        checked: counted.checked,
+        countedAll: counted.countedAll && !morePlanned,
+        short: counted.short.slice(0, SHORT_INGREDIENTS),
+        more: counted.short.length > SHORT_INGREDIENTS,
+      };
+}
+
 export const productionPlanRead = defineRead({
   id: "production_plan.read",
   title: { en: "Production plan", ja: "製造計画" },
   description:
-    "Read the waiting requests and shared planned quantities at one location. Use the requestId and requestRevision of each line for production_plan_accept. If more is true, this is only part of the plan.",
+    "Read the waiting requests and shared planned quantities at one location. Use the requestId and requestRevision of each line for production_plan_accept. If more is true, this is only part of the plan. " +
+    "ingredients adds up what these requests in their planned quantities, and the accepted and scheduled requests of the location, take from its stock together, in whole batches: short names each ingredient that the stock does not cover (needed, inStock, null when the location has no stock record of it, and missing), and checked is how many ingredients were compared. " +
+    "countedAll false: a request has no stocked recipe or there are more requests than this read counts, so more can be short. ingredients null: the stock could not be read.",
+  sousChefNote:
+    "Name each ingredient in short to the person, with the missing quantity, before you propose to accept the plan.",
   words: {
-    en: "production plan, planned quantities, how much to make, review before accepting",
-    ja: "製造計画、予定数量、製造数、受付前の確認",
+    en: "production plan, planned quantities, how much to make, review before accepting, do we have enough ingredients for the plan, what is short for tomorrow's production",
+    ja: "製造計画、予定数量、製造数、受付前の確認、計画の材料は足りるか、明日の製造で足りない材料",
   },
   role: "viewer",
   readers: "page_roles",
@@ -215,11 +224,29 @@ export const productionPlanRead = defineRead({
       }),
       PRODUCTION_PLAN_ACCEPT_LIMIT,
     ),
+    ingredients: orNull(
+      Type.Object({
+        checked: Type.Integer({ minimum: 0 }),
+        countedAll: Type.Boolean(),
+        ...boundedList(
+          "short",
+          Type.Object({
+            inventoryItemId: RECORD_ID,
+            item: writtenText("member", 160),
+            unit: writtenText("member", 40),
+            needed: QUANTITY,
+            inStock: orNull(QUANTITY),
+            missing: QUANTITY,
+          }),
+          SHORT_INGREDIENTS,
+        ),
+      }),
+    ),
   }),
   run: async (context: ReadContext<Env>, { locationId }) => {
     const page = await productionRequests(
       context,
-      waitingAt(locationId),
+      atLocation(locationId, ["requested"]),
       PRODUCTION_PLAN_ACCEPT_LIMIT,
     );
     if (page === null) return { kind: "unavailable" };
@@ -235,6 +262,23 @@ export const productionPlanRead = defineRead({
       unit: line.quantity.unit,
       neededBy: line.neededBy,
     }));
-    return { kind: "found", view: { locationId, requests, more: page.more } };
+    return {
+      kind: "found",
+      view: {
+        locationId,
+        requests,
+        more: page.more,
+        ingredients: await ingredientsOf(
+          context,
+          page.plane,
+          locationId,
+          page.requests.map(({ requestId, recipeId, quantity }) => ({
+            recipeId,
+            quantity: plannedOr(quantity, planned.get(requestId)),
+          })),
+          page.more,
+        ),
+      },
+    };
   },
 });

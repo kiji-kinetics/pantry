@@ -186,6 +186,9 @@ it(
       ).toEqual(
         (CLOSED[name] ?? []).map((words) => expect.stringContaining(words)),
       );
+      for (const read of reads)
+        if (isRecord(read) && "view" in read)
+          expect(read.about, name).toEqual(expect.stringMatching(/\w{3}/u));
       const tools = rowsOf(view, "tools");
       expect(reads.length + tools.length, name).toBeGreaterThan(0);
       expect(
@@ -210,6 +213,9 @@ it(
           .view,
       ),
     ).toContain("commerce.supplier_payout.read");
+    expect(JSON.stringify(lookAt(looks, pageOf("bakes")).view)).toContain(
+      "An order holds its pieces out of the counter stock",
+    );
     expect(lookAt(looks, NO_SUCH_TAB).refusal).toContain(
       "orders has no tab archive. Its tabs: list, timeline, review.",
     );

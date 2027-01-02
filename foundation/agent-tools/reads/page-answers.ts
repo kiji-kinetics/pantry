@@ -8,7 +8,7 @@ import type { Read } from "@kiji-kinetics/operations/read";
 import { readToolName } from "./reads";
 
 export type PageReadAnswer =
-  Readonly<{ view: unknown }> | Readonly<{ notRead: string }>;
+  Readonly<{ about?: string; view: unknown }> | Readonly<{ notRead: string }>;
 
 type ReadToolOfPage = Readonly<{ tool: string; shows: string }>;
 

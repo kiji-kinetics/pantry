@@ -31,6 +31,7 @@ import type {
 } from "./costs-sheet-draft";
 import type {
   ProductionPlanChange,
+  ProductionPlanReadInput,
   ProductionPlanChanged,
 } from "./production-plan";
 
@@ -95,13 +96,15 @@ export interface OrganisationKitchenRpc {
     input: Readonly<{ organisationId: OrganisationId }>,
   ): Promise<Result<null, never>>;
   readProductionPlan(
-    input: Readonly<{ organisationId: OrganisationId; locationId: string }>,
+    input: ProductionPlanReadInput &
+      Readonly<{ organisationId: OrganisationId }>,
   ): Promise<
     Result<
       Readonly<{
         locationId: string;
         revision: number;
         lines: readonly Readonly<{ requestId: string; quantity: string }>[];
+        madeBy: string | null;
       }>,
       OrganisationCommandFailure | Readonly<{ code: string }>
     >

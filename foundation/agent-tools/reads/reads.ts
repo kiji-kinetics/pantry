@@ -29,14 +29,18 @@ export function readToolDescription({
   return `${description}${role === "viewer" ? "" : ` For the ${role} role or higher.`} It reads only.`;
 }
 
+export function sousChefDescription<Bindings>(read: Read<Bindings>): string {
+  return [readToolDescription(read), read.sousChefNote]
+    .filter((part) => part !== undefined)
+    .join(" ");
+}
+
 function readTool<Bindings, const Id extends string>(
   read: Read<Bindings, Id>,
 ): RegisteredTool<ReadToolName<Id>, "reads", ReadToolServices> {
   return defineReadToolIn({
     name: readToolName(read.id),
-    description: [readToolDescription(read), read.sousChefNote]
-      .filter((part) => part !== undefined)
-      .join(" "),
+    description: sousChefDescription(read),
     input: read.input,
     decodeOnly: true,
     decode: (input): unknown => input,

@@ -2,9 +2,11 @@ import {
   parseInventoryProductionContext,
   parseInventoryQuantityText,
   parseInventoryReceiptContext,
+  parsePlanIngredients,
   type InventoryProductionContext,
   type InventoryProductionPlanOutcome,
   type InventoryReceiptContext,
+  type PlanIngredientsView,
   type ProductionRequestAdvanceInput,
   type ProductionRequestCreateInput,
   type PurchaseRequestUpdateInput,
@@ -16,6 +18,7 @@ import {
 import type { SupplierCreation } from "@kiji-kinetics/commerce-control-api";
 import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
+import { readOnPage } from "@kiji-kinetics/control/portal/page-read";
 import type { Quantity } from "@kiji-kinetics/commerce-contracts";
 import { isRecord } from "@kiji-kinetics/std";
 
@@ -193,6 +196,19 @@ export type ProductionPlanLine = Readonly<{
   quantity: string;
   unit: Quantity["unit"];
 }>;
+
+export function readPlanIngredients(
+  organisationId: string,
+  locationId: string,
+  signal: AbortSignal,
+): Promise<PlanIngredientsView> {
+  return readOnPage(
+    organisationId,
+    { id: "production_plan.read", input: { locationId } },
+    parsePlanIngredients,
+    signal,
+  );
+}
 
 export async function acceptProductionPlan(
   organisationId: string,

@@ -34,6 +34,7 @@ import {
   type InventoryControlMutation,
 } from "@kiji-kinetics/area-kitchen-contract/server/inventory-control";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { usableStock } from "../../production/plan-ingredients";
 
 type ProductionAction =
   InventoryProductionCreation | InventoryProductionTransition;
@@ -252,24 +253,14 @@ function productionContext(
       const ingredient = snapshot.commerce.resources.inventoryItems.find(
         itemIdentity.bind(null, input.inventoryItemId),
       );
-      const ingredientPosition =
-        snapshot.commerce.resources.inventoryPositions.find(
-          itemLocationMatches.bind(
-            null,
-            input.inventoryItemId,
-            position.locationId,
-          ),
-        );
-      const usable =
-        ingredientPosition === undefined
-          ? undefined
-          : snapshot.usable.find(
-              usableIdentity.bind(null, ingredientPosition.id),
-            );
       inputs.push({
         name: ingredient?.name ?? input.inventoryItemId,
         quantity: input.quantity,
-        available: usable?.quantity ?? null,
+        available: usableStock(
+          snapshot,
+          input.inventoryItemId,
+          position.locationId,
+        ),
       });
     }
     const option = {
@@ -525,19 +516,4 @@ function itemIdentity(
   item: CommerceStockSnapshot["commerce"]["resources"]["inventoryItems"][number],
 ): boolean {
   return item.id === id;
-}
-function itemLocationMatches(
-  itemId: string,
-  locationId: string,
-  position: CommerceStockSnapshot["commerce"]["resources"]["inventoryPositions"][number],
-): boolean {
-  return (
-    position.inventoryItemId === itemId && position.locationId === locationId
-  );
-}
-function usableIdentity(
-  id: string,
-  usable: CommerceStockSnapshot["usable"][number],
-): boolean {
-  return usable.positionId === id;
 }

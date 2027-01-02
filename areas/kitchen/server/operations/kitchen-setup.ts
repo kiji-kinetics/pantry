@@ -18,6 +18,7 @@ import { orNull } from "@kiji-kinetics/operations/read";
 import { sha256Hex } from "@kiji-kinetics/std";
 import { Type } from "typebox";
 import { recipeRevisionsSaved } from "../actors/recipe-sheet-rooms";
+import { PRODUCTION_LIST } from "../production/request-pages";
 import {
   PLACE_LABELS,
   PLACE_REFUSALS,
@@ -26,7 +27,6 @@ import {
   written,
 } from "./stock-parts";
 
-const PRODUCTION_LIST = "production_requests";
 const PURCHASE_LIST = "replenishment_queue";
 
 const ON: Words = { en: "on", ja: "有効" };

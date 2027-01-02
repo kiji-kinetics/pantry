@@ -121,6 +121,7 @@ export {
   type StockReceiveInput,
 } from "./inventory-receipt.ts";
 export * from "./inventory-production.ts";
+export * from "./plan-ingredients.ts";
 export * from "./recipes.ts";
 export {
   madeItems,

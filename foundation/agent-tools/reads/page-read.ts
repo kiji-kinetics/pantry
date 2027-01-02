@@ -33,7 +33,7 @@ export const pageRead = defineReadToolIn({
   description:
     "Read what a page of the Kiji Pantry Portal shows to the person who asks: the page on their screen (the request names its page, record, tab and filter), or any other page. " +
     "Use it before you say that you cannot see something. record, tab and filter are null when there is none; without a tab you read the tab that opens first. " +
-    "answers holds the content of the page: each one is the full answer of the tool that it names, so do not call that tool again for the same content. tools names the tools that read the rest of the page: find one by its name with tool_search. If the search does not find it, this turn does not hold its permission: ask for that with request_permission, or say which permission is missing. It reads only, and the screen does not move.",
+    "answers holds the content of the page: each one is the full answer of the tool that it names, and about says what its values mean, so do not call that tool again for the same content. tools names the tools that read the rest of the page: find one by its name with tool_search. If the search does not find it, this turn does not hold its permission: ask for that with request_permission, or say which permission is missing. It reads only, and the screen does not move.",
   input: pageReadInput,
   decode: (input): PageReadRequest => ({
     ...input,
