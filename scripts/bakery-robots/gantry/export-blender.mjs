@@ -11,7 +11,9 @@ function exportMaterial(material) {
     side: THREE.DoubleSide,
     vertexColors: material.vertexColors,
     metalness: material.metalness ?? 0,
+    metalnessMap: material.metalnessMap ?? null,
     roughness: material.roughness ?? 0.64,
+    roughnessMap: material.roughnessMap ?? null,
     transparent: material.transparent,
     opacity: material.opacity,
   });
@@ -35,6 +37,7 @@ function poseGeometry(mesh) {
 function copyTree(node, objects, materials) {
   let part;
   if (node.isMesh) {
+    if (node.name === "Contact shadow") return;
     if (node.material.side === THREE.BackSide || node.material.opacity === 0)
       return;
     if (!materials.has(node.material))

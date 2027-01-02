@@ -422,6 +422,10 @@ It repeats these checks throughout the 90 ms release ramp. A rack 1 mm too low t
 The [exchange guide](../../../../scripts/bakery-robots/gantry/README.md#watch-the-overhead-exchange) gives the thresholds and fault cases.
 The station tops, legs, lower decks and rack shelves use the same dimensions in the scene and the collision model.
 The model includes the studio floor and rear wall. The lighting and visible steam are rendering effects.
+The Portal renders brushed metal, enamel, rubber, glass, sealed flooring and pastry with separate surface properties.
+On supported GPUs a single HDR capture of the stationary workcell supplies indirect light and reflections. Moving objects do not appear in that capture.
+The door angle controls the warm light outside the oven. Tray position and height control contact shadows at the table and rack.
+Surface wear affects appearance only. The heat map still uses the simulated section temperatures.
 The Portal streams those poses while the job runs. Closing the viewer terminates the worker. Blender can read an exported recording.
 The study checks contact pairs, minimum arm clearance, grip, tilt and final supports.
 The drive, sensor and compliance parameters are estimates. The [offline fitter](../../../../scripts/bakery-robots/gantry/fit_grip.py) can compare them with bench measurements.

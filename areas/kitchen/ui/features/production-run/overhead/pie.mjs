@@ -1,14 +1,15 @@
 import * as THREE from "three";
 import { crust } from "./finishes.mjs";
+import { steel } from "./surfaces.mjs";
 
 const fresh = crust(false);
 const baked = crust(true);
-const tinMetal = new THREE.MeshStandardMaterial({
-  color: 0xb4bcc0,
-  metalness: 0.84,
-  roughness: 0.27,
-  side: THREE.DoubleSide,
-});
+const tinMetal = steel.clone();
+tinMetal.color.setHex(0xb4bcc0);
+tinMetal.side = THREE.DoubleSide;
+tinMetal.roughness = 0.51;
+tinMetal.anisotropy = 0;
+tinMetal.bumpScale = 0.000016;
 function contactMaterial() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
@@ -105,8 +106,11 @@ export function makePie(cooked, index = 0) {
   const rim = new THREE.Mesh(crimp, pastry);
   rim.position.z = 0.033;
   top.add(rim);
-  const slit = new THREE.MeshStandardMaterial({
-    color: cooked ? 0x713110 : 0xb87b41,
+  const slit = new THREE.MeshPhysicalMaterial({
+    color: cooked ? 0x6a2010 : 0xb87b41,
+    clearcoat: cooked ? 0.85 : 0.1,
+    roughness: cooked ? 0.24 : 0.6,
+    clearcoatRoughness: 0.12,
   });
   for (const offset of [-0.012, 0, 0.012]) {
     const vent = new THREE.Mesh(new THREE.SphereGeometry(0.009, 12, 8), slit);

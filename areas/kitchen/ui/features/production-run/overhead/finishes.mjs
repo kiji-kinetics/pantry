@@ -4,48 +4,12 @@ import {
   finish,
 } from "../../workflow-simulator/spatial/furniture-parts.ts";
 
-function texture(canvas) {
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.anisotropy = 8;
-  return map;
-}
-
-function surface(color) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 512;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = color;
-  ctx.fillRect(0, 0, 512, 512);
-  return ctx;
-}
-
-function brushedSteel() {
-  const ctx = surface("#c5cdd3");
-  for (let i = 0; i < 3200; i++) {
-    const x = THREE.MathUtils.seededRandom() * 512;
-    const y = THREE.MathUtils.seededRandom() * 512;
-    const length = 12 + THREE.MathUtils.seededRandom() * 240;
-    ctx.fillStyle = i % 2 ? "rgba(255,255,255,.16)" : "rgba(40,44,52,.035)";
-    ctx.fillRect(x, y, length, 0.65);
-    ctx.fillRect(x - 512, y, length, 0.65);
-  }
-  const map = texture(ctx.canvas);
-  const mat = new THREE.MeshStandardMaterial({
-    map,
-    metalness: 0.84,
-    roughness: 0.45,
-    roughnessMap: map,
-    bumpMap: map,
-    bumpScale: 0.00006,
-  });
-  mat.name = "Brushed stainless";
-  return mat;
-}
+import { grain, steel, surface, texture } from "./surfaces.mjs";
 
 function ceramic(dark, width, height) {
   const ctx = surface(dark ? "#4c6167" : "#b6b2a7");
+  const relief = surface("#22fd00");
+  relief.fillStyle = "#83ad00";
   for (let x = 0; x < 512; x += 128) {
     for (let y = 0; y < 512; y += 128) {
       const lightness = (dark ? 20 : 86) + THREE.MathUtils.seededRandom() * 4;
@@ -57,25 +21,32 @@ function ceramic(dark, width, height) {
       glaze.addColorStop(1, "hsl(" + hue + (lightness - 6) + "%)");
       ctx.fillStyle = glaze;
       ctx.fillRect(x + 1, y + 1, 126, 126);
+      relief.beginPath();
+      relief.roundRect(x + 1, y + 1, 126, 126, 3);
+      relief.fill();
     }
   }
   const map = texture(ctx.canvas);
   map.repeat.set(width / 0.8, height / 0.4);
+  const detail = texture(relief.canvas, THREE.NoColorSpace);
+  detail.repeat.copy(map.repeat);
   return new THREE.MeshStandardMaterial({
     map,
-    bumpMap: map,
-    bumpScale: dark ? 0.0009 : 0.0018,
-    roughness: dark ? 0.24 : 0.36,
+    bumpMap: detail,
+    roughnessMap: detail,
+    bumpScale: 0.0025,
+    roughness: dark ? 0.34 : 0.48,
   });
 }
 
-export function stoneFloor() {
-  const ctx = surface("#8f8a80");
+export function stoneFloor(span = 1) {
+  const ctx = surface("#878987");
+  const wear = grain(512, 18, 38);
   for (let i = 0; i < 29000; i++) {
     const x = THREE.MathUtils.seededRandom() * 512;
     const y = THREE.MathUtils.seededRandom() * 512;
-    const r = THREE.MathUtils.seededRandom() ** 3 * 1.6 + 0.36;
-    ctx.fillStyle = i % 2 ? "rgba(255,251,232,.4)" : "rgba(65,54,45,.32)";
+    const r = THREE.MathUtils.seededRandom() ** 3 * 1.4 + 0.32;
+    ctx.fillStyle = i % 2 ? "rgba(255,251,232,.29)" : "rgba(44,42,39,.27)";
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
@@ -83,22 +54,30 @@ export function stoneFloor() {
   ctx.fillStyle = "rgba(40,38,34,.36)";
   ctx.fillRect(0, 0, 512, 1.5);
   ctx.fillRect(0, 0, 1.5, 512);
+  wear.fillStyle = "#14f800";
+  wear.fillRect(0, 0, 512, 1.5);
+  wear.fillRect(0, 0, 1.5, 512);
   const map = texture(ctx.canvas);
-  map.repeat.setScalar(1 / 0.75);
-  return new THREE.MeshStandardMaterial({
+  map.repeat.setScalar(span / 0.75);
+  const detail = texture(wear.canvas, THREE.NoColorSpace);
+  detail.repeat.copy(map.repeat);
+  return new THREE.MeshPhysicalMaterial({
+    name: "Sealed aggregate",
     map,
-    bumpMap: map,
-    bumpScale: 0.00045,
-    roughness: 0.56,
+    bumpMap: detail,
+    roughnessMap: detail,
+    bumpScale: 0.0008,
+    roughness: 0.57,
+    clearcoat: 0.32,
+    clearcoatRoughness: 0.25,
   });
 }
 
 export function studio(root, wallZ) {
   const floor = root.getObjectByProperty("isMesh", true);
   floor.material.dispose();
-  floor.material = stoneFloor();
   floor.scale.setScalar(2);
-  floor.material.map.repeat.setScalar(24);
+  floor.material = stoneFloor(floor.geometry.parameters.width * floor.scale.x);
   const wall = backsplash(24);
   wall.position.z = wallZ;
   root.parent.add(wall);
@@ -122,7 +101,7 @@ export function studio(root, wallZ) {
   }
 }
 
-function daylight() {
+function daylight(highQuality) {
   const ctx = surface("#686868");
   ctx.filter = "blur(6px)";
   ctx.fillStyle = "#fff";
@@ -130,17 +109,17 @@ function daylight() {
     ctx.fillRect(x, 50, 98, 132);
     ctx.fillRect(x, 192, 98, 230);
   }
-  const sun = new THREE.SpotLight(0xffebd3, 265, 0, 0.42, 0.35);
+  const sun = new THREE.SpotLight(0xffedd5, 315, 0, 0.38, 0.28);
   sun.map = texture(ctx.canvas);
   sun.position.set(-6, 5.55, 4.5);
   sun.target.position.set(0, 1.15, 0);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.near = 4;
+  sun.shadow.mapSize.setScalar(highQuality ? 2048 : 1024);
+  sun.shadow.camera.near = 5;
   sun.shadow.camera.far = 14;
   sun.shadow.bias = -0.00008;
-  sun.shadow.normalBias = 0.0016;
-  sun.shadow.radius = 1.8;
+  sun.shadow.normalBias = 0.001;
+  sun.shadow.radius = 2.7;
   return sun;
 }
 
@@ -166,17 +145,26 @@ export function backsplash(width) {
 }
 
 export function crust(cooked) {
-  const ctx = surface(cooked ? "#b56824" : "#ddba7c");
+  const ctx = surface(cooked ? "#bc732a" : "#ddba7c");
+  const pores = grain(512, 46, 53);
   for (let i = 0; i < 5200; i++) {
     const x = THREE.MathUtils.seededRandom() * 512;
     const y = THREE.MathUtils.seededRandom() * 512;
-    const radius = 1 + 22 * THREE.MathUtils.seededRandom() ** 4;
+    const radius = 1 + 21 * THREE.MathUtils.seededRandom() ** 4;
     const patch = ctx.createRadialGradient(x, y, 0, x, y, radius);
     const tone = i % 2 ? "255,220,143" : "95,32,3";
     patch.addColorStop(0, "rgba(" + tone + (cooked ? ",.36)" : ",.16)"));
     patch.addColorStop(1, "rgba(" + tone + ",0)");
     ctx.fillStyle = patch;
     ctx.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
+    const blister = pores.createRadialGradient(x, y, 0, x, y, radius);
+    blister.addColorStop(
+      0,
+      i % 2 ? "rgba(212,110,0,.8)" : "rgba(55,244,0,.75)",
+    );
+    blister.addColorStop(1, "rgba(128,195,0,0)");
+    pores.fillStyle = blister;
+    pores.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
   }
   if (cooked) {
     const edge = ctx.createRadialGradient(256, 256, 162, 256, 256, 262);
@@ -187,28 +175,33 @@ export function crust(cooked) {
     ctx.fillRect(0, 0, 512, 512);
   }
   const map = texture(ctx.canvas);
-  const mat = new THREE.MeshStandardMaterial({
+  const detail = texture(pores.canvas, THREE.NoColorSpace);
+  const mat = new THREE.MeshPhysicalMaterial({
     map,
-    bumpMap: map,
-    bumpScale: 0.00055,
-    roughness: cooked ? 0.43 : 0.62,
+    bumpMap: detail,
+    roughnessMap: detail,
+    bumpScale: 0.00068,
+    roughness: cooked ? 0.65 : 0.93,
+    clearcoat: cooked ? 0.32 : 0,
+    clearcoatRoughness: 0.31,
   });
   mat.name = cooked ? "Egg wash" : "Fresh pastry";
   return mat;
 }
 
-export function lightCell(host, site) {
+export function lightCell(host, site, highQuality) {
   host.scene.environmentIntensity = site ? 0.42 : 0.33;
-  host.renderer.toneMappingExposure = site ? 0.81 : 0.9;
+  host.renderer.toneMappingExposure = site ? 0.81 : 0.82;
+  host.renderer.toneMapping = THREE.ACESFilmicToneMapping;
   for (const light of [...host.scene.children]) {
-    if (light.isHemisphereLight) light.intensity = site ? 0.46 : 0.32;
+    if (light.isHemisphereLight) light.intensity = site ? 0.46 : 0.16;
     if (!light.isDirectionalLight) continue;
     if (light.castShadow) {
       if (!site) {
         light.removeFromParent();
         light.dispose();
         host.renderer.shadowMap.type = THREE.PCFShadowMap;
-        const sun = daylight();
+        const sun = daylight(highQuality);
         host.scene.add(sun, sun.target);
         host.signal.addEventListener("abort", sun.map.dispose.bind(sun.map), {
           once: true,
@@ -224,10 +217,7 @@ export function lightCell(host, site) {
       light.shadow.camera.updateProjectionMatrix();
     } else {
       light.color.setHex(0xc2e3ff);
-      light.intensity = site ? 1.3 : 0.88;
+      light.intensity = site ? 1.3 : 0.69;
     }
   }
 }
-
-THREE.MathUtils.seededRandom(431);
-export const steel = brushedSteel();

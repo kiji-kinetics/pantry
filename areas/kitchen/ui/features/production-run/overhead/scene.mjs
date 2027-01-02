@@ -5,6 +5,7 @@ import {
   setMjPose,
 } from "../shared/spanner-station-scene.ts";
 import { loadRobotVisual } from "../../scene/robot-visual.ts";
+import { prepareStationVisual } from "../../scene/shadow-meshes.ts";
 import { createStationPostPipeline } from "../../scene/bakery-post.ts";
 import {
   buildSteamPlumeGroup,
@@ -18,7 +19,21 @@ import {
   finish,
 } from "../../workflow-simulator/spatial/furniture-parts.ts";
 import { ovenGlbSha256 } from "../../../../../../assets/bakery-mujoco/two-arm-workcell/setup.json";
-import { steel, studio, lightCell } from "./finishes.mjs";
+import { studio, lightCell } from "./finishes.mjs";
+import {
+  coatLink,
+  enamel,
+  freshSheet,
+  seasonedSheet,
+  steel,
+  toolFinish,
+} from "./surfaces.mjs";
+import {
+  captureWorkcell,
+  footShadow,
+  followTray,
+  trayShadow,
+} from "./workcell-light.mjs";
 import { CableCarrier, dressTool } from "./hardware.mjs";
 import { makePie, makeTin } from "./pie.mjs";
 import { ParallelGripper } from "../../../../../../scripts/bakery-robots/gantry/gripper.mjs";
@@ -38,11 +53,15 @@ import {
   wallZ,
 } from "../../../../../../scripts/bakery-robots/gantry/exchange.mjs";
 
-const gripper = new ParallelGripper({ THREE, block, finish });
+const gripper = new ParallelGripper({ THREE, block, finish: toolFinish });
 
 const navy = finish(0x213449, 0.45, 0.36);
-const enamel = finish(0xe2e7e8, 0.23, 0.32);
-const aluminium = finish(0xadb9c4, 0.76, 0.35);
+const frameSteel = steel.clone();
+frameSteel.color.setHex(0xa6b1b8);
+frameSteel.roughness = 0.56;
+frameSteel.metalness = 0.86;
+frameSteel.anisotropy = 0;
+
 const views = {
   overview: { position: [1.32, 2.68, 5.07], target: [0.04, 1.42, 0.34] },
   mouth: { position: [-0.69, 1.72, 1.86], target: [0, 1.27, 0.32] },
@@ -180,6 +199,7 @@ function rail(parent, ceiling, site) {
   return beam;
 }
 function carriage(parent, robot, name, color) {
+  robot.traverse(coatLink);
   const trolley = group(parent, name);
   trolley.position.set(0, cell.rail.height, cell.rail.z);
   block(trolley, navy, 0.35, 0.025, 0.24, 0, 0.115, 0);
@@ -261,21 +281,34 @@ function move(arm, loads, a, b, u) {
   }
 }
 function traySection(parent, depth, z, { deck, rim }) {
-  block(parent, deck, 0.4, 0.003, depth, 0, 0.0015, z, 0);
+  const sheet = block(parent, deck, 0.4, 0.003, depth, 0, 0.0015, z, 0);
+  const { position, uv } = sheet.geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    uv.setXY(
+      i,
+      0.5 + position.getX(i) / 0.4,
+      0.5 - (z + position.getZ(i)) / 0.3,
+    );
+  }
   for (const side of [-1, 1]) {
     block(parent, rim, 0.004, 0.019, depth, side * 0.198, 0.0115, z, 0);
   }
 }
 
-function trayMaterials() {
-  return { deck: aluminium.clone(), rim: aluminium.clone() };
+function trayMaterials(sheet) {
+  return { deck: sheet.clone(), rim: steel.clone() };
 }
 
 function tray(parent, baked, emptyRight, profile, tabRoll) {
   const carrier = group(parent, baked ? "Baked" : "Fresh");
   const [front, centre, rear] = profile?.scales ?? [1, 1, 1];
   carrier.scale.setScalar(centre);
-  const materials = [trayMaterials(), trayMaterials(), trayMaterials()];
+  const sheet = baked ? seasonedSheet : freshSheet;
+  const materials = [
+    trayMaterials(sheet),
+    trayMaterials(sheet),
+    trayMaterials(sheet),
+  ];
   const pan = group(carrier, "Tray");
   pan.rotation.x = Math.PI / 2;
   traySection(pan, 0.11, 0, materials[1]);
@@ -293,7 +326,7 @@ function tray(parent, baked, emptyRight, profile, tabRoll) {
     const lip = cylinder(end, steel, 0.0019, 0.396, 0, 0.019, side * 0.148);
     lip.rotation.z = Math.PI / 2;
     if (side === 1) {
-      block(end, material.deck, 0.114, 0.022, 0.006, 0, 0.012, 0.151);
+      block(end, material.rim, 0.114, 0.022, 0.006, 0, 0.012, 0.151);
       const tab = gripper.addGripTab(end);
       tab.position.set(0, gripInterface.tabHeight, gripInterface.tabDistance);
       tab.rotation.z = -tabRoll;
@@ -320,13 +353,14 @@ function station(parent, name, { x, z, parts }) {
   for (const part of parts) {
     block(
       stand,
-      steel,
+      part === top ? steel : frameSteel,
       ...part.size,
       ...part.center,
       part === top ? 0.006 : 0.002,
     );
     if (!part.name.includes("_leg_")) continue;
     const [legX, , legZ] = part.center;
+    footShadow(stand, legX, legZ);
     cylinder(stand, steel, 0.014, 0.04, legX, 0.036, legZ);
     cylinder(stand, navy, 0.026, 0.018, legX, 0.009, legZ);
     cylinder(stand, navy, 0.022, 0.012, legX, 0.057, legZ);
@@ -344,8 +378,9 @@ function station(parent, name, { x, z, parts }) {
   return stand;
 }
 
-function fitOven(parent, model) {
+function fitOven(parent, model, highQuality) {
   takeOvenTray(model)?.traverse(disposeObject);
+  prepareStationVisual(model);
   model.scale.x = -1;
   for (const panel of model.getObjectsByProperty("isMesh", true)) {
     if (!panel.material.name.endsWith("_display")) continue;
@@ -356,22 +391,26 @@ function fitOven(parent, model) {
   }
   model.position.set(-0.09, 0.85, -0.14);
   parent.add(model);
-  const lamp = new THREE.SpotLight(0xffa24a, 1.65, 0.62, 1.37, 0.6, 2);
+  const lamp = new THREE.SpotLight(0xffad60, 0.85, 0.62, 1.27, 0.6, 2);
   lamp.position.set(-0.262, 0.351, 0.235);
   lamp.target.position.set(-0.07, 0.3, 0.1);
   lamp.castShadow = true;
-  lamp.shadow.mapSize.set(512, 512);
+  lamp.shadow.mapSize.setScalar(highQuality ? 1024 : 512);
+  lamp.shadow.radius = 2.6;
   lamp.shadow.camera.near = 0.01;
   lamp.shadow.camera.far = lamp.distance;
   lamp.shadow.normalBias = 0.0007;
   model.add(lamp, lamp.target);
+  const spill = new THREE.PointLight(0xffa555, 0, 0.66, 2);
+  spill.position.set(0, 1.37, 0.18);
+  parent.add(spill);
   const steam = buildSteamPlumeGroup("Oven opening", 3);
   steam.group.position.set(-0.085, 1.345, 0.245);
   parent.add(steam.group);
   const door = model.getObjectByName("mbco4_door");
   const handle = model.getObjectByName("mbco4_handle");
   const swivel = gripper.gripLever(handle, ovenLever);
-  return { door, handle, swivel, steam };
+  return { door, handle, swivel, steam, spill };
 }
 export class OverheadScene extends SpannerStationScene {
   constructor(container, replay, site = null) {
@@ -392,26 +431,32 @@ export class OverheadScene extends SpannerStationScene {
       {
         enableBloom: false,
         gtao: {
-          radius: 0.17,
-          thickness: 0.1,
-          blendIntensity: 0.85,
-          samples: 8,
+          radius: 0.096,
+          thickness: 0.058,
+          blendIntensity: 0.94,
+          samples: 12,
         },
       },
     );
     this.reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    lightCell(this.host, site);
+    lightCell(this.host, site, this.post.supportsPostFx);
     if (!site) studio(this.worldRoot, wallZ);
     this.replay = replay;
     this.site = site;
     this.empty = false;
     this.root = group(this.host.scene, "Rail frame");
     this.beam = rail(this.root, site?.height ?? 2.7, site);
-    const loads = group(this.root, "Tray contact replay");
-    loads.rotation.x = -Math.PI / 2;
-    this.fresh = tray(loads, false, replay?.scenario === "off-centre", null, 0);
+    this.trayGroup = group(this.root, "Tray contact replay");
+    this.trayGroup.rotation.x = -Math.PI / 2;
+    this.fresh = tray(
+      this.trayGroup,
+      false,
+      replay?.scenario === "off-centre",
+      null,
+      0,
+    );
     const tabRoll = tabRolls[replay?.scenario] ?? 0;
     let profile = null;
     if (replay?.scenario === "hot-tray" || replay?.scenario === "hot-offset") {
@@ -424,11 +469,13 @@ export class OverheadScene extends SpannerStationScene {
       tabRoll !== 0
     )
       profile = unevenTray;
-    this.baked = tray(loads, true, false, profile, tabRoll);
-    station(this.root, "Prep", stations.prep);
+    this.baked = tray(this.trayGroup, true, false, profile, tabRoll);
+    const prep = station(this.root, "Prep", stations.prep);
+    this.prepShadow = trayShadow(prep, stations.prep.parts[0]);
     station(this.root, "Oven base", stations.stand);
     if (replay?.scenario !== "missing-rack") {
       const rack = station(this.root, "Cooling rack", stations.rack);
+      this.rackShadow = trayShadow(rack, stations.rack.parts[0]);
       if (replay?.scenario === "low-rack") rack.position.y -= 0.001;
     }
     if (!site) this.setCameraPreset("overview");
@@ -441,10 +488,13 @@ export class OverheadScene extends SpannerStationScene {
   setHeatMap(enabled) {
     this.heatMap = enabled;
     for (const section of this.baked.materials) {
-      for (const material of [section.deck, section.rim]) {
-        material.color.copy(aluminium.color);
-        material.metalness = enabled ? 0.08 : aluminium.metalness;
-        material.roughness = enabled ? 0.68 : aluminium.roughness;
+      for (const [material, finish] of [
+        [section.deck, seasonedSheet],
+        [section.rim, steel],
+      ]) {
+        material.color.copy(finish.color);
+        material.metalness = enabled ? 0.08 : finish.metalness;
+        material.roughness = enabled ? 0.94 : finish.roughness;
       }
     }
     this.drawHeat();
@@ -501,8 +551,17 @@ export class OverheadScene extends SpannerStationScene {
       this.unloader.chain = new CableCarrier(this.beam, -1);
     }
     this.oven = oven;
-    this.latch = fitOven(this.root, oven);
+    this.latch = fitOven(this.root, oven, this.post.supportsPostFx);
     this.root.traverse(finishEquipment);
+    if (!this.site && this.post.supportsPostFx) {
+      const moving = [
+        this.trayGroup,
+        this.loader.trolley,
+        this.unloader.trolley,
+        this.latch.door,
+      ];
+      captureWorkcell(this.host, moving);
+    }
     this.root.visible = false;
   }
   show(frame) {
@@ -518,11 +577,14 @@ export class OverheadScene extends SpannerStationScene {
     const u = cursor - index;
     move(this.loader, this.fresh, a.loader, b.loader, u);
     move(this.unloader, this.baked, a.unloader, b.unloader, u);
-    const { door, handle, swivel, steam } = this.latch;
+    followTray(this.prepShadow, this.fresh.carrier);
+    if (this.rackShadow) followTray(this.rackShadow, this.baked.carrier);
+    const { door, handle, swivel, steam, spill } = this.latch;
     const [hinge, latch, adapter] = a.oven;
     const [nextHinge, nextLatch, nextAdapter] = b.oven;
     door.rotation.y = -THREE.MathUtils.lerp(hinge, nextHinge, u);
     const opening = THREE.MathUtils.smoothstep(-door.rotation.y, 0.03, 0.45);
+    spill.intensity = 0.064 * opening;
     const remaining = 1 - THREE.MathUtils.smoothstep(frame.time, 4, 10);
     updateSteamPlumeGroup(
       steam,
@@ -538,6 +600,11 @@ export class OverheadScene extends SpannerStationScene {
 }
 function finishEquipment(node) {
   if (!node.isMesh) return;
+  if (node.material.name === "mbco4_double_glazing") {
+    node.material.opacity = 0.19;
+    node.material.color.setHex(0x88a9ae);
+    node.material.roughness = 0.072;
+  }
   if (node.material.transparent) return;
   node.castShadow = true;
   node.receiveShadow = true;
@@ -546,7 +613,11 @@ function finishEquipment(node) {
     node.material.emissiveIntensity = 3;
   }
   if (node.material.name === "mbco4_chamber_stainless") {
-    node.material.roughness = 0.35;
+    node.material.roughness = 0.74;
     node.material.metalness = 0.72;
+  }
+  if (node.material.name.endsWith("_stainless")) {
+    node.material.bumpMap = steel.bumpMap;
+    node.material.bumpScale = 0.00008;
   }
 }

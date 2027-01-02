@@ -103,16 +103,21 @@ export class ParallelGripper {
     tip.name = keyed ? "Grooved insert" : "Flat insert";
     carrier.add(tip);
     const face = finish(keyed ? 0xd5843a : 0x337e80, 0.18, 0.34);
-    const pad = finish(0x1b2934, 0.04, 0.6);
+    const pad = finish(0x20262b, 0, 0.91);
+    const fastener = finish(0x7f8994, 0.9, 0.26);
     block(tip, face, 0.012, 0.036, 0.045, 0, 0, 0.0115, 0.002);
     for (const y of [-0.009, 0.009]) {
       const bolt = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.0038, 0.0038, 0.003, 12),
-        pad,
+        new THREE.CylinderGeometry(0.0038, 0.0038, 0.003, 32),
+        fastener,
       );
       bolt.rotation.z = Math.PI / 2;
       bolt.position.set(side * 0.007, y, -0.002);
       tip.add(bolt);
+      const socket = new THREE.Mesh(new THREE.CircleGeometry(0.0019, 6), pad);
+      socket.rotation.y = (side * Math.PI) / 2;
+      socket.position.set(side * 0.00852, y, -0.002);
+      tip.add(socket);
     }
     const insert = new THREE.Group();
     insert.name = "Grip pad";

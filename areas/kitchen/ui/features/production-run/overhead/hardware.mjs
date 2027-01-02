@@ -5,7 +5,7 @@ import {
   cylinder,
   finish,
 } from "../../workflow-simulator/spatial/furniture-parts.ts";
-import { steel } from "./finishes.mjs";
+import { steel } from "./surfaces.mjs";
 
 const jacket = finish(0x19212a, 0.1, 0.54);
 const anodized = finish(0x405064, 0.67, 0.3);
