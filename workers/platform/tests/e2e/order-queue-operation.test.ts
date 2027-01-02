@@ -271,6 +271,12 @@ it(
       page,
     );
     const threadPath = `${controlBase(organisationId)}/chat?conversation=${privateChat}`;
+    const statePath = `${threadPath}&view=state`;
+    const ownLink = await send(statePath, operator.session, "GET");
+    expect(ownLink.body).toMatchObject({ operatorPage: "order-queue" });
+    const otherLink = await send(statePath, otherOperator.session, "GET");
+    expect(otherLink.status).toBe(404);
+    results.standaloneLink = { own: ownLink.body, other: otherLink.status };
     const thread = await send(threadPath, operator.session, "GET");
     const handover = handoverCard(thread.body);
     expect(handover).toMatchObject({

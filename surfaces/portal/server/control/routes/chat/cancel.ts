@@ -29,7 +29,7 @@ import {
 } from "../../../chat/turn/admission";
 import { selectStoredConversationModel } from "@kiji-kinetics/conversation/chat/turn/model";
 import { publicConversation } from "../../../chat/public-conversation";
-import { operatorMayReadChat } from "../chat";
+import { operatorChatPage } from "../chat";
 import {
   chatError,
   chatNotFoundError,
@@ -65,7 +65,8 @@ export async function handlePortalChatCancel(
   const placement = authorized.executionScope;
   if (
     authorized.membership.role === "operator" &&
-    !(await operatorMayReadChat(placement.database, scope, body.conversationId))
+    (await operatorChatPage(placement.database, scope, body.conversationId)) ===
+      null
   )
     return controlError("organisation_role_insufficient", 404);
 

@@ -53,7 +53,13 @@ import {
   WorkspaceLayout,
   useRoutePageFocus,
 } from "./shell";
-import { pageLink, parseChatReturnPath } from "@kiji-kinetics/ui/page-address";
+import {
+  chatConversationId,
+  chatRouteState,
+  pageLink,
+  parseChatReturnPath,
+} from "@kiji-kinetics/ui/page-address";
+import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { PageSkeleton } from "@kiji-kinetics/ui/page-components";
 import {
   MutationLedger,
@@ -76,7 +82,7 @@ import type { CommerceActionSlackNotice } from "@kiji-kinetics/commerce-control-
 import { BakerySurfaceEffectBridge } from "@kiji-kinetics/area-kitchen/ui/features/bakery-surface-effect-bridge";
 import { registerPortalBoardChat } from "./portal-board-chat";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import { assertNever } from "@kiji-kinetics/std";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
 import { CommerceActionStatus } from "@kiji-kinetics/area-commerce/ui/features/governed-actions/commerce-action-status";
 import { fetchCodexUsagePercent } from "./features/integrations/codex-transport";
 import { signCommerceAction } from "@kiji-kinetics/area-commerce/ui/portal-commerce-approval";
@@ -319,7 +325,10 @@ export class ControlPortalApp extends React.Component<
   componentDidUpdate(previousProps: ControlPortalAppProps): void {
     if (
       previousProps.pathname !== this.props.pathname ||
-      previousProps.chatReturnPath !== this.props.chatReturnPath
+      previousProps.chatReturnPath !== this.props.chatReturnPath ||
+      (previousProps.search !== this.props.search &&
+        this.props.chatReturnPath === null &&
+        isPortalChatRoute(this.props.route))
     ) {
       this.applyRoute();
     }
@@ -365,6 +374,14 @@ export class ControlPortalApp extends React.Component<
           this.state.organisation.membership.organisationHandle &&
         route.workspaceHandle === this.state.workspace.workspaceHandle
       ) {
+        if (
+          this.state.organisation.membership.role === "operator" &&
+          this.pageSelection(selection).page === "chat" &&
+          chatConversationId(this.props.search) !== null
+        ) {
+          void this.load();
+          return;
+        }
         this.applyWorkspaceRoute(selection);
         return;
       }
@@ -468,6 +485,34 @@ export class ControlPortalApp extends React.Component<
         const selection = this.pageSelection(
           workspaceRouteSelection(route, membership.organisationId),
         );
+        if (selection.page === "chat" && membership.role === "operator") {
+          const id = chatConversationId(this.props.search);
+          if (id !== null) {
+            const status = await controlRead(
+              controlPath(
+                membership.organisationId,
+                `chat?view=state&conversation=${encodeURIComponent(id)}`,
+              ),
+            );
+            if (routeRevision !== this.routeRevision) return;
+            if (
+              !isRecord(status) ||
+              typeof status.operatorPage !== "string" ||
+              !isOperatorChatPage(status.operatorPage)
+            )
+              throw new Error(portalMessages().pageNotFound);
+            const path = workspacePagePath(
+              route.organisationHandle,
+              route.workspaceHandle,
+              status.operatorPage,
+            );
+            this.props.navigate(this.props.pathname + this.props.search, {
+              replace: true,
+              state: chatRouteState(path, ""),
+            });
+            return;
+          }
+        }
         await this.loadWorkspaceDetail(
           session,
           membership,

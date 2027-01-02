@@ -6,6 +6,7 @@ import {
   isOperatorChatPage,
   type ConversationId,
   type ChatEffort,
+  type OperatorChatPage,
 } from "@kiji-kinetics/control-api";
 import {
   readChatSubmission,
@@ -13,7 +14,7 @@ import {
   withChatAttachments,
 } from "@kiji-kinetics/conversation/chat/attachments";
 import {
-  latestRequestCarriesOperatorPage,
+  latestOperatorPage,
   withAdmittedScreenObservation,
 } from "../../chat/screen-observation-admission";
 import {
@@ -175,13 +176,13 @@ async function handlePortalChatRequest(
     userId: authorized.authenticated.session.userId,
   };
   const placement = authorized.executionScope;
+  let operatorPage: OperatorChatPage | null = null;
   if (request.method === "GET" && operatorOnly && !startPage) {
     const id = observation.get("conversation");
-    if (
-      !isConversationId(id) ||
-      (observation.get("search") ?? "") !== "" ||
-      !(await operatorMayReadChat(placement.database, scope, id))
-    )
+    if (!isConversationId(id) || (observation.get("search") ?? "") !== "")
+      return controlError("organisation_role_insufficient", 404);
+    operatorPage = await operatorChatPage(placement.database, scope, id);
+    if (operatorPage === null)
       return controlError("organisation_role_insufficient", 404);
   }
 
@@ -195,6 +196,7 @@ async function handlePortalChatRequest(
     );
     if (status === null) return controlError("chat_not_found", 404);
     return controlJson({
+      operatorPage,
       revision: status.revision,
       work: publicConversationWork(status.work),
     });
@@ -544,7 +546,7 @@ async function handlePortalChatRequest(
       operatorOnly &&
       (access.access.kind !== "private" ||
         (stored.conversation.timeline.length > 0 &&
-          !latestRequestCarriesOperatorPage(stored.conversation)))
+          latestOperatorPage(stored.conversation) === null))
     )
       return controlError("organisation_role_insufficient", 404);
     if (
@@ -976,20 +978,17 @@ const OPERATOR_DIRECTORY = {
   old: [],
 } as const;
 
-export async function operatorMayReadChat(
+export async function operatorChatPage(
   db: OrganisationDatabase,
   scope: ConversationScope,
   id: ConversationId,
-): Promise<boolean> {
+): Promise<OperatorChatPage | null> {
   const [access, stored] = await Promise.all([
     authorizeConversation(db, scope, id),
     readConversation(db, scope, id),
   ]);
-  return (
-    access?.access.kind === "private" &&
-    stored !== null &&
-    latestRequestCarriesOperatorPage(stored.conversation)
-  );
+  if (access?.access.kind !== "private" || stored === null) return null;
+  return latestOperatorPage(stored.conversation);
 }
 
 async function steerIntoRunningTurn(

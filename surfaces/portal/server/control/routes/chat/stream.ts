@@ -14,7 +14,7 @@ import { createPortalChatStreamResponse } from "../../../chat/portal-stream";
 import {
   type PortalChatExecution,
   authorizeStoredFork,
-  operatorMayReadChat,
+  operatorChatPage,
 } from "../chat";
 
 export async function handlePortalChatStream(
@@ -52,7 +52,7 @@ export async function handlePortalChatStream(
   const placement = authorized.executionScope;
   if (
     authorized.membership.role === "operator" &&
-    !(await operatorMayReadChat(placement.database, scope, conversationId))
+    (await operatorChatPage(placement.database, scope, conversationId)) === null
   )
     return controlError("organisation_role_insufficient", 404);
   const membershipRevision = await readActiveOrganisationMembershipRevision({

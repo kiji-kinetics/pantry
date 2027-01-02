@@ -64,7 +64,7 @@ import {
   timelineEventIsCancellation,
 } from "./turn/admission";
 import { failedConversation, settleConversationFailure } from "./turn/failure";
-import { latestRequestCarriesOperatorPage } from "./screen-observation-admission";
+import { latestOperatorPage } from "./screen-observation-admission";
 import {
   conversationUsesInferenceSource,
   selectStoredConversationModel,
@@ -280,7 +280,7 @@ export async function authorizeConversationExecution(
       (membership.role === "operator" &&
         (access.access.kind === "workspace_canvas" ||
           (access.access.kind === "private" &&
-            latestRequestCarriesOperatorPage(conversation)))))
+            latestOperatorPage(conversation) !== null))))
     ? { ok: true as const, membership, access }
     : {
         ok: false as const,

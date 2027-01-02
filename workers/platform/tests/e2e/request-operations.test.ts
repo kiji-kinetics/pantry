@@ -193,6 +193,12 @@ it(
       ],
       production,
     );
+    const link = await send(
+      `${controlBase(organisationId)}/chat?view=state&conversation=${operatorChat}`,
+      operator.session,
+      "GET",
+    );
+    expect(link.body).toMatchObject({ operatorPage: "production-requests" });
     const reviewed = await send(
       `${controlBase(organisationId)}/chat?conversation=${operatorChat}`,
       operator.session,
@@ -369,6 +375,7 @@ it(
     });
     results.operatorChat = {
       historyAfterCatalogue: reviewed.status,
+      standaloneLink: link.body,
       accepted,
       scheduled,
       card,

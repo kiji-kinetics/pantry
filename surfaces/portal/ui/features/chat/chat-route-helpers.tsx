@@ -1,4 +1,3 @@
-import { isConversationId } from "@kiji-kinetics/control-api";
 import {
   MESSAGE_ATTACHMENT_POLICY,
   type ConversationId,
@@ -220,11 +219,6 @@ export function summaryHasConversationId(
   summary: ChatConversationSummary,
 ): boolean {
   return summary.id === id;
-}
-
-export function initialConversationId(): ConversationId | null {
-  const raw = new URLSearchParams(window.location.search).get("conversation");
-  return isConversationId(raw) ? raw : null;
 }
 
 export function keepSelectedFile(removed: File, file: File): boolean {
