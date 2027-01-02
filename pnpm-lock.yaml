@@ -6,7 +6,7 @@ settings:
 
 patchedDependencies:
   '@cloudflare/vitest-plugin@1.0.0':
-    hash: b9ec2ad5ecd2c47bab0af04a5ab030d2a7b204351a8e8a5e74d5ee2b311a3ac9
+    hash: e34b79e4ceaed9b43bfd9d63df22c4f99f7a5be254d0ad288bec3e6204c11e29
     path: patches/@cloudflare__vitest-plugin@1.0.0.patch
 
 importers:
@@ -3659,7 +3659,7 @@ importers:
     devDependencies:
       '@cloudflare/vitest-plugin':
         specifier: 1.0.0
-        version: 1.0.0(patch_hash=b9ec2ad5ecd2c47bab0af04a5ab030d2a7b204351a8e8a5e74d5ee2b311a3ac9)(@cloudflare/workers-types@5.20260707.1)(@vitest/runner@4.1.9)(@vitest/snapshot@4.1.9)(vitest@4.1.9(@opentelemetry/api@1.9.1)(@types/node@25.9.3)(msw@2.15.0(@types/node@25.9.3)(typescript@5.9.3))(vite@8.0.16(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
+        version: 1.0.0(patch_hash=e34b79e4ceaed9b43bfd9d63df22c4f99f7a5be254d0ad288bec3e6204c11e29)(@cloudflare/workers-types@5.20260707.1)(@vitest/runner@4.1.9)(@vitest/snapshot@4.1.9)(vitest@4.1.9(@opentelemetry/api@1.9.1)(@types/node@25.9.3)(msw@2.15.0(@types/node@25.9.3)(typescript@5.9.3))(vite@8.0.16(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))
       '@cloudflare/workers-types':
         specifier: 5.20260707.1
         version: 5.20260707.1
@@ -8305,7 +8305,7 @@ snapshots:
     optionalDependencies:
       workerd: 1.20260820.1
 
-  '@cloudflare/vitest-plugin@1.0.0(patch_hash=b9ec2ad5ecd2c47bab0af04a5ab030d2a7b204351a8e8a5e74d5ee2b311a3ac9)(@cloudflare/workers-types@5.20260707.1)(@vitest/runner@4.1.9)(@vitest/snapshot@4.1.9)(vitest@4.1.9(@opentelemetry/api@1.9.1)(@types/node@25.9.3)(msw@2.15.0(@types/node@25.9.3)(typescript@5.9.3))(vite@8.0.16(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))':
+  '@cloudflare/vitest-plugin@1.0.0(patch_hash=e34b79e4ceaed9b43bfd9d63df22c4f99f7a5be254d0ad288bec3e6204c11e29)(@cloudflare/workers-types@5.20260707.1)(@vitest/runner@4.1.9)(@vitest/snapshot@4.1.9)(vitest@4.1.9(@opentelemetry/api@1.9.1)(@types/node@25.9.3)(msw@2.15.0(@types/node@25.9.3)(typescript@5.9.3))(vite@8.0.16(@types/node@25.9.3)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.1)))':
     dependencies:
       '@vitest/runner': 4.1.9
       '@vitest/snapshot': 4.1.9

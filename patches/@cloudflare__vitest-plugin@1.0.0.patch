@@ -1,3 +1,26 @@
+diff --git a/dist/worker/index.mjs b/dist/worker/index.mjs
+index ad85b590eae7e22fb1a8217147b3bcd5209214b1..e457a85de2f09b3fd65093e7f40f48d5773a393d 100644
+--- a/dist/worker/index.mjs
++++ b/dist/worker/index.mjs
+@@ -823,6 +823,18 @@ var __VITEST_POOL_WORKERS_RUNNER_DURABLE_OBJECT__ = class extends DurableObject
+ 				pendingConsoleLogs.shift();
+ 			}
+ 		};
++		const pendingConsoleLogsFlushInterval = setInterval(() => {
++			if (pendingConsoleLogs.length === 0) return;
++			try {
++				sendPendingConsoleLogs();
++			} catch (error) {
++				clearInterval(pendingConsoleLogsFlushInterval);
++				__console.error("Error flushing console logs from the runner:", error);
++			}
++		}, 50);
++		poolSocket.addEventListener("close", () => {
++			clearInterval(pendingConsoleLogsFlushInterval);
++		});
+ 		init({
+ 			post: (response) => {
+ 				try {
 diff --git a/dist/worker/lib/cloudflare/test-internal.mjs b/dist/worker/lib/cloudflare/test-internal.mjs
 index 2d20305ea4bfae4a240e23d6d0c5ba808b56d932..434b767d864b906738ea5abdf924348b198852cf 100644
 --- a/dist/worker/lib/cloudflare/test-internal.mjs

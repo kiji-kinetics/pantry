@@ -6,8 +6,10 @@
 # CI run 45107749694 (23 November 2026) printed no line for 2.5 hours in the
 # second shard of the E2E suite, with no failure and no time limit of Vitest.
 # The job limit is 300 minutes, and the next run on dev waits behind it. The
-# same shard passed on the same commit in a later run, so the cause is not
-# known. This guard ends such a run after <seconds> of silence, prints what
+# same shard passed on the same commit in a later run. Vitest waited without a
+# limit for the answer to a console line that the Cloudflare plugin still held;
+# patches/@cloudflare__vitest-plugin@1.0.0.patch sends such lines since
+# 2 January 2027. This guard ends a run after <seconds> of silence, prints what
 # the runner was doing, and exits with 124. In CI the E2E suite prints the
 # start of each file and test (workers/platform/tests/e2e-start-reporter.ts),
 # so the last "[e2e] … start" line before the stop names what waited.
