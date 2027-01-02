@@ -11,12 +11,13 @@ import {
   readDailyTypeSafeUsage,
   type TypeSafePurpose,
 } from "@kiji-kinetics/agent/typesafe/usage-store";
-import type {
-  SeededRandom,
-  SimulatedActor,
+import {
+  HOUR,
+  type SeededRandom,
+  type SimulatedActor,
 } from "@kiji-kinetics/std/simulation";
 
-import { HOUR, type Row } from "../support";
+import type { Row } from "../support";
 import {
   currentFunding,
   invalidateRuling,

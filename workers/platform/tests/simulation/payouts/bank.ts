@@ -5,14 +5,16 @@ import type {
 import type { PayoutRecoveryProvider } from "@kiji-kinetics/area-commerce/server/payouts/recovery";
 import type { SupplierPayoutEvidence } from "@kiji-kinetics/area-commerce/server/data/supplier-payout-event-inbox";
 import type { SupplierPayoutExecutionPlan } from "@kiji-kinetics/commerce-contracts";
-import type {
-  SeededRandom,
-  Simulation,
-  WorkerCall,
+import {
+  DAY,
+  HOUR,
+  MINUTE,
+  type SeededRandom,
+  type Simulation,
 } from "@kiji-kinetics/std/simulation";
-import { sha256HexSync } from "@kiji-kinetics/std";
 
-import { DAY, HOUR, MINUTE } from "../support";
+import type { PlatformCall } from "../support";
+import { sha256HexSync } from "@kiji-kinetics/std";
 
 export type BankAccount = Readonly<{
   spareAccountId: string;
@@ -78,7 +80,9 @@ export class SimulatedBank {
     ];
   }
 
-  provider(call: WorkerCall): SupplierPayoutProvider & PayoutRecoveryProvider {
+  provider(
+    call: PlatformCall,
+  ): SupplierPayoutProvider & PayoutRecoveryProvider {
     const ask = <Answer>(answer: () => Answer, longestMs = 0) =>
       call.outside(this.#name, async () => {
         const given = answer();

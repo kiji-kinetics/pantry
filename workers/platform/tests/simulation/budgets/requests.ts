@@ -1,10 +1,12 @@
 import { isRecord, sha256HexSync } from "@kiji-kinetics/std";
-import type {
-  SeededRandom,
-  SimulatedActor,
+import {
+  DAY,
+  HOUR,
+  MINUTE,
+  type SeededRandom,
+  type SimulatedActor,
 } from "@kiji-kinetics/std/simulation";
 
-import { DAY, HOUR, MINUTE } from "../support";
 import type { Entries, Outcome, Ruling } from "./judge";
 import type { BudgetsWorld, Ledger, LedgerInstance } from "./world";
 

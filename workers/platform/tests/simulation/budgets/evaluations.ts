@@ -6,7 +6,8 @@ import type {
   reserveTypeSafeEvaluation,
 } from "@kiji-kinetics/agent/typesafe/evaluation-ledger";
 
-import { DAY, type Row } from "../support";
+import { DAY } from "@kiji-kinetics/std/simulation";
+import type { Row } from "../support";
 import {
   applied,
   change,

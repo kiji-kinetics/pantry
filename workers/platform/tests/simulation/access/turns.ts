@@ -1,3 +1,4 @@
+import { HOUR, MINUTE, ask, pause } from "@kiji-kinetics/std/simulation";
 import {
   authorizeCapabilityUse,
   compileTurnAuthority,
@@ -44,8 +45,6 @@ import {
   requireConnectorId,
   requireIntegrationAccountId,
 } from "../../test-ids";
-import { ask, pause } from "../callers";
-import { HOUR, MINUTE } from "../support";
 import {
   answer,
   hold,

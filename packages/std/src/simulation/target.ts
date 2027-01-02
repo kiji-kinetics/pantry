@@ -1,8 +1,10 @@
-import type { SeededRandom } from "./random.ts";
+import { withSimulatedGlobals } from "./globals.ts";
+import { SeededRandom } from "./random.ts";
 import { shrinkFailure } from "./shrink.ts";
-import type { FaultKind, Simulation } from "./simulation.ts";
+import { Simulation, type FaultKind } from "./simulation.ts";
 
 const MAX_SHRINK_RUNS = 120;
+const MAX_STEPS = 60_000;
 
 class InvariantError extends Error {
   readonly invariant: string;
@@ -49,81 +51,111 @@ export type SimulationTarget = Readonly<{
   close: () => void;
 }>;
 
-export type FaultRates = Partial<Record<FaultKind, readonly number[]>>;
+const FAULTS = {
+  message: ["drop_request", "drop_reply", "delay", "duplicate"],
+  crash: ["crash_before_commit", "crash_after_commit", "crash_after_send"],
+  statement: ["statement_lost", "statement_unanswered"],
+} as const satisfies Record<string, readonly FaultKind[]>;
 
-export function chooseFaults(
+export type FaultChoices = Partial<
+  Record<keyof typeof FAULTS, readonly number[]>
+>;
+
+export type SimulatedRun = Readonly<{
+  healsAtMs: number;
+  endsAtMs: number;
+  start: () => void;
+  afterStep: () => void;
+  converged: (until: (atMs: number) => Promise<void>) => void | Promise<void>;
+  report: (warning: string, sinceMs: number) => void;
+  outcomes: () => ReadonlyMap<string, number>;
+  close: () => void;
+}>;
+
+export function simulationTarget(
+  options: Readonly<{
+    command: string;
+    startAtMs: number | ((seed: string) => number);
+    faults: FaultChoices;
+    open: (simulation: Simulation) => SimulatedRun | Promise<SimulatedRun>;
+    close?: () => void;
+  }>,
+): SimulationTarget {
+  const { command, startAtMs, faults, open, close = () => undefined } = options;
+  return {
+    command,
+    close,
+    play: (seed, keep) => {
+      const simulation = new Simulation({
+        seed,
+        keep,
+        startAtMs: typeof startAtMs === "number" ? startAtMs : startAtMs(seed),
+        faultRates: chooseFaults(new SeededRandom(`${seed}/faults`), faults),
+      });
+      let report: SimulatedRun["report"] = (warning) =>
+        simulation.fail(new Error(warning));
+      return withSimulatedGlobals(
+        simulation,
+        (warning, sinceMs) => report(warning, sinceMs),
+        async () => {
+          const run = await open(simulation);
+          report = run.report;
+          try {
+            const failure = await playRun(simulation, run);
+            return {
+              seed,
+              failure,
+              steps: simulation.tick,
+              actors: simulation.actors,
+              injected: simulation.injected,
+              outcomes: run.outcomes(),
+              log: simulation.log,
+            };
+          } finally {
+            run.close();
+          }
+        },
+      );
+    },
+  };
+}
+
+function chooseFaults(
   random: SeededRandom,
-  rates: FaultRates,
+  choices: FaultChoices,
 ): Partial<Record<FaultKind, number>> {
   if (random.chance(0.1)) return {};
   return Object.fromEntries(
-    Object.entries(rates).map(([kind, choices]) => [
-      kind,
-      random.pick(choices),
-    ]),
+    Object.entries(FAULTS).flatMap(([group, kinds]) => {
+      const rates = choices[group as keyof typeof FAULTS];
+      return rates === undefined
+        ? []
+        : kinds.map((kind) => [kind, random.pick(rates)]);
+    }),
   );
 }
 
-export async function playSeed(
-  options: Readonly<{
-    simulation: Simulation;
-    report: (error: string, sinceMs: number) => void;
-    play: () => Promise<void>;
-    outcomes: () => ReadonlyMap<string, number>;
-  }>,
-): Promise<SeedRun> {
-  const { simulation } = options;
-  const failure = await withSimulatedGlobals(
-    simulation,
-    options.report,
-    async () => {
-      try {
-        await options.play();
-        return null;
-      } catch (error) {
-        return error instanceof InvariantError
-          ? { kind: error.invariant, message: error.message }
-          : { kind: "error", message: String((error as Error).stack) };
-      }
-    },
-  );
-  return {
-    seed: simulation.seed,
-    failure,
-    steps: simulation.tick,
-    actors: simulation.actors,
-    injected: simulation.injected,
-    outcomes: options.outcomes(),
-    log: simulation.log,
-  };
-}
-
-export async function withSimulatedGlobals<Value>(
+async function playRun(
   simulation: Simulation,
-  report: (error: string, sinceMs: number) => void,
-  use: () => Promise<Value>,
-): Promise<Value> {
-  const { log, info, warn, error } = console;
-  const { now } = Date;
-  const record = (...parts: unknown[]) => {
-    const text = parts.map(String).join(" ");
-    simulation.record(text);
-    return text;
-  };
-  const fail = (...parts: unknown[]) =>
-    report(record(...parts), simulation.nowMs());
-  Object.assign(console, {
-    log: record,
-    info: record,
-    warn: fail,
-    error: fail,
-  });
-  Object.assign(Date, { now: simulation.nowMs });
+  run: SimulatedRun,
+): Promise<SeedRun["failure"]> {
+  const until = (atMs: number) =>
+    simulation.run({
+      untilMs: atMs,
+      maxSteps: MAX_STEPS,
+      afterStep: run.afterStep,
+    });
   try {
-    return await use();
-  } finally {
-    Object.assign(console, { log, info, warn, error });
-    Object.assign(Date, { now });
+    run.start();
+    await until(run.healsAtMs);
+    simulation.heal();
+    await until(run.endsAtMs);
+    await run.converged(until);
+    return null;
+  } catch (error) {
+    return error instanceof InvariantError
+      ? { kind: error.invariant, message: error.message }
+      : { kind: "error", message: String((error as Error).stack) };
   }
 }
 

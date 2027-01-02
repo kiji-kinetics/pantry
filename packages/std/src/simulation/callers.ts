@@ -1,35 +1,35 @@
-import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
-import type {
-  SeededRandom,
-  SimulatedActor,
-  SimulatedWorker,
-  Simulation,
-  WorkerCall,
-} from "@kiji-kinetics/std/simulation";
-
-import { MINUTE, databaseOf, isInjectedFault } from "./support";
+import type { SeededRandom } from "./random.ts";
+import type { SimulatedActor } from "./simulation.ts";
+import {
+  isInjectedFault,
+  type SimulatedWorker,
+  type WorkerCall,
+} from "./worker.ts";
 
 const ATTEMPTS = 4;
-const RUSH_MS = 30 * MINUTE;
+const LONGEST_RETRY_MS = 20_000;
+const LONGEST_LATENESS_MS = 2_000;
 
-export type Caller = SimulatedActor &
-  Readonly<{
-    world: Readonly<{ simulation: Simulation; worker: SimulatedWorker }>;
-    rushMs?: number;
-  }>;
+type RushingActor = SimulatedActor & Readonly<{ rushMs?: number }>;
 
-export async function send<Answer>(
-  caller: Caller,
+export type WorkerCaller<Database> = RushingActor &
+  Readonly<{ world: Readonly<{ worker: SimulatedWorker<Database> }> }>;
+
+type WorkerTask<Database, Answer> = (
+  database: Database,
+  call: WorkerCall<Database>,
+) => Promise<Answer>;
+
+export async function send<Database, Answer>(
+  { simulation, name, world }: WorkerCaller<Database>,
   what: string,
-  work: (db: SingleDatabase, call: WorkerCall) => Promise<Answer>,
+  work: WorkerTask<Database, Answer>,
 ): Promise<Answer | undefined> {
-  const { world, name } = caller;
-  const { simulation } = world;
   try {
     return await simulation.request(name, () =>
       world.worker.run(`worker ${name}`, async (call) => {
         try {
-          return await work(databaseOf(call), call);
+          return await work(call.database, call);
         } catch (error) {
           if (!isInjectedFault(error)) simulation.fail(error);
           throw error;
@@ -42,31 +42,30 @@ export async function send<Answer>(
   }
 }
 
-export async function ask<Answer>(
-  caller: Caller,
+export async function ask<Database, Answer>(
+  caller: WorkerCaller<Database>,
   what: string,
-  work: (db: SingleDatabase, call: WorkerCall) => Promise<Answer>,
+  work: WorkerTask<Database, Answer>,
 ): Promise<Answer | undefined> {
   for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
     const answer = await send(caller, what, work);
     if (answer !== undefined) return answer;
-    await pause(caller, 20_000);
+    await pause(caller, LONGEST_RETRY_MS);
   }
   return undefined;
 }
 
 export async function oneOrTwo(
-  { random }: Caller,
+  { random }: SimulatedActor,
   act: () => Promise<unknown>,
 ): Promise<void> {
   await Promise.all(random.chance(0.3) ? [act(), act()] : [act()]);
 }
 
 export function pause(
-  { world, name, random, rushMs = RUSH_MS }: Caller,
+  { simulation, name, random, rushMs = Infinity }: RushingActor,
   longestMs: number,
-) {
-  const { simulation } = world;
+): Promise<void> {
   const waitMs = random.between(100, longestMs);
   return simulation.sleep(
     longestMs > rushMs
@@ -80,8 +79,8 @@ export function untilRush(
   nowMs: number,
   waitMs: number,
   random: SeededRandom,
-  rushMs = RUSH_MS,
+  rushMs: number,
 ): number {
   const rush = Math.ceil((nowMs + waitMs) / rushMs) * rushMs;
-  return rush - nowMs + random.between(0, 2_000);
+  return rush - nowMs + random.between(0, LONGEST_LATENESS_MS);
 }

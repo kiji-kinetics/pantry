@@ -10,10 +10,7 @@ import {
 import {
   ObjectStoppedError,
   SimulatedDurableObject,
-  SeededRandom,
   Simulation,
-  chooseFaults,
-  type FaultRates,
   type SimulatedObjectMemory,
 } from "@kiji-kinetics/std/simulation";
 
@@ -271,15 +268,12 @@ function readRefundPost(
   };
 }
 
-const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
-
 export async function createCafeTemplate(): Promise<CafeTemplate> {
   const directory = mkdtempSync(join(tmpdir(), "commerce-simulation-"));
   const databasePath = join(directory, "template.sqlite3");
   const simulation = new Simulation({
     seed: "template",
     startAtMs: Date.parse(NOW),
-    settle,
   });
   const database = new DatabaseSync(":memory:");
   const cafe = openCafe(simulation, database);
@@ -335,35 +329,20 @@ export function removeCafeTemplate(template: CafeTemplate): void {
   rmSync(template.directory, { recursive: true, force: true });
 }
 
-export async function withSimulatedCafe<Value>(
+export function openSimulatedCafe(
   template: CafeTemplate,
-  options: Readonly<{ seed: string; keep: ReadonlySet<string> | undefined }>,
-  rates: FaultRates,
-  use: (cafe: SimulatedCafe) => Promise<Value>,
-): Promise<Value> {
+  simulation: Simulation,
+): Readonly<{ cafe: SimulatedCafe; close: () => void }> {
   const directory = mkdtempSync(join(template.directory, "run-"));
   const databasePath = join(directory, "cafe.sqlite3");
   copyFileSync(template.databasePath, databasePath);
   const database = new DatabaseSync(databasePath);
   database.exec("PRAGMA journal_mode = MEMORY; PRAGMA synchronous = OFF");
-  try {
-    return await use(
-      openCafe(
-        new Simulation({
-          ...options,
-          startAtMs: template.startAtMs,
-          settle,
-          faultRates: chooseFaults(
-            new SeededRandom(`${options.seed}/faults`),
-            rates,
-          ),
-        }),
-        database,
-        template.memory,
-      ),
-    );
-  } finally {
-    database.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
+  return {
+    cafe: openCafe(simulation, database, template.memory),
+    close: () => {
+      database.close();
+      rmSync(directory, { recursive: true, force: true });
+    },
+  };
 }

@@ -10,11 +10,7 @@ import type {
   SupplierPayoutExecutionPlan,
 } from "@kiji-kinetics/commerce-contracts";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
-import type {
-  SeededRandom,
-  SimulatedWorker,
-  Simulation,
-} from "@kiji-kinetics/std/simulation";
+import type { SeededRandom, Simulation } from "@kiji-kinetics/std/simulation";
 
 import { parseCommerceMerchantId } from "@kiji-kinetics/commerce-client";
 import { d1Database } from "../../sqlite-d1";
@@ -24,7 +20,14 @@ import {
   insertRow,
   simulatedWorker,
   type Row,
+  type PlatformWorker,
 } from "../support";
+import {
+  insertAccount,
+  insertConnection,
+  insertOrganisation,
+  insertUser,
+} from "../organisation";
 import { SimulatedBank, type BankAccount } from "./bank";
 
 const MERCHANT = parseCommerceMerchantId("merchant_1", "merchantId");
@@ -53,7 +56,7 @@ export type Shop = Readonly<{
 export type PayoutsWorld = Readonly<{
   simulation: Simulation;
   database: DatabaseSync;
-  worker: SimulatedWorker;
+  worker: PlatformWorker;
   shops: readonly Shop[];
 }>;
 
@@ -107,72 +110,36 @@ function seedOrganisation(
   isComplete: boolean,
 ): void {
   const { environment, accounts, spareAccountId } = account;
-  const insert = (table: string, values: Row) =>
-    insertRow(database, table, values);
-  insert("organisation", {
-    organisation_id: organisationId,
-    name: organisationId,
-    plan: "beta",
-    created_at: 1,
-    status: "active",
-  });
-  insert("organisation_onboarding", {
-    organisation_id: organisationId,
+  const userId = `user_${organisationId}`;
+  const connection = {
+    provider_connection_id: `connection_${organisationId}`,
+    provider: "stripe",
+    environment,
+  };
+  insertOrganisation(database, organisationId, {
     environment,
     lifecycle: "configuring",
-    capability_profile: "read_and_propose",
-    configuration_version: 1,
-    projection_revision: 1,
-    updated_at: 1,
   });
-  insert("app_user", {
-    user_id: `user_${organisationId}`,
-    issuer: "https://accounts.google.com",
-    subject: organisationId,
-    email: `${organisationId}@shop.test`,
-    display_name: organisationId,
-    email_verified: 1,
-    created_at: 1,
-    last_authenticated_at: 1,
-  });
-  insert("provider_connection", {
-    provider_connection_id: `connection_${organisationId}`,
-    organisation_id: organisationId,
-    provider: "stripe",
+  insertUser(database, userId, organisationId);
+  insertConnection(database, organisationId, {
+    ...connection,
     auth_mode: "api_key",
-    authority_kind: "connection_credential",
-    credential_generation: 1,
     credential_ref: "credential_1",
-    lifecycle: "active",
-    granted_scopes: "[]",
-    created_by_user_id: `user_${organisationId}`,
-    created_at: 1,
-    updated_at: 1,
-    environment,
+    created_by_user_id: userId,
   });
-  for (const integrationAccountId of [
+  for (const accountId of [
     spareAccountId,
     ...Object.values(accounts).map((used) => used.integrationAccountId),
   ])
-    insert("integration_account", {
-      integration_account_id: integrationAccountId,
-      organisation_id: organisationId,
-      provider_connection_id: `connection_${organisationId}`,
-      provider: "stripe",
-      provider_account_id: `provider_${integrationAccountId}`,
+    insertAccount(database, organisationId, accountId, {
+      ...connection,
       account_kind: "merchant_account",
-      display_name: integrationAccountId,
-      lifecycle: "active",
-      capability_set: "[]",
       audience_policy: '{"kind":"operator"}',
       retention_policy: '{"kind":"organisation_default"}',
-      created_at: 1,
-      updated_at: 1,
-      environment,
     });
   for (const supplierId of SUPPLIERS)
     for (const rail of isComplete ? RAILS : RAILS.slice(0, 1))
-      insert("supplier_destination_revision", {
+      insertRow(database, "supplier_destination_revision", {
         organisation_id: organisationId,
         revision_id: `${destinationOf(supplierId, rail)}_first`,
         destination_id: destinationOf(supplierId, rail),

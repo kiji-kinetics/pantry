@@ -35,8 +35,18 @@ import {
 import type { SupplierPayoutExecutionPlan } from "@kiji-kinetics/commerce-contracts";
 import { sha256HexSync } from "@kiji-kinetics/std";
 
-import { ask, oneOrTwo, pause, send, untilRush, type Caller } from "../callers";
-import { DAY, HOUR, MINUTE, isInjectedFault, type Row } from "../support";
+import {
+  DAY,
+  HOUR,
+  MINUTE,
+  ask,
+  isInjectedFault,
+  oneOrTwo,
+  pause,
+  send,
+  untilRush,
+} from "@kiji-kinetics/std/simulation";
+import type { PlatformCaller, Row } from "../support";
 import type { BankAccount } from "./bank";
 import {
   attemptOf,
@@ -66,8 +76,9 @@ import {
 } from "./world";
 
 const NOTICE_ATTEMPTS = 12;
+const RUSH_MS = 30 * MINUTE;
 
-type Worker = Caller &
+type Worker = PlatformCaller &
   Readonly<{
     label: string;
     world: PayoutsWorld;
@@ -686,6 +697,7 @@ function postNotices(worker: Worker): void {
           ? random.between(1, 5) * DAY
           : random.between(0, longestMinutes * MINUTE),
         random,
+        RUSH_MS,
       ),
     );
   shop.bank.onEvent = (event, transfer) => {
@@ -1022,6 +1034,7 @@ export function startWorkload(world: PayoutsWorld, ledger: PayoutLedger): void {
             world,
             shop,
             ledger,
+            rushMs: RUSH_MS,
           }),
       );
     start("certifier", 1, HOUR, certifyRails);
@@ -1034,6 +1047,8 @@ export function startWorkload(world: PayoutsWorld, ledger: PayoutLedger): void {
     start("console", 1, DAY, editByHand);
     const service = (name: string): Worker => ({
       label: name,
+      rushMs: RUSH_MS,
+      simulation,
       name: `${shop.name}_${name}`,
       random: simulation.random(`${shop.name} ${name}`),
       world,

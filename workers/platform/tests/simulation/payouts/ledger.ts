@@ -1,12 +1,13 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import {
+  SnapshotHistory,
   invariantsOf,
   type HoldInvariant,
 } from "@kiji-kinetics/std/simulation";
 import { isRecord } from "@kiji-kinetics/std";
 
-import { SnapshotHistory, type Row } from "../support";
+import type { Row } from "../support";
 import type { PayoutsWorld, Shop } from "./world";
 
 const INVARIANTS = {

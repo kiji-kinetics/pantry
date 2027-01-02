@@ -3,12 +3,13 @@ import { READ_AND_PROPOSE_ORGANISATION_GRANTS } from "@kiji-kinetics/authority/d
 import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
+  SnapshotHistory,
   invariantsOf,
+  isLostCall,
   type HoldInvariant,
 } from "@kiji-kinetics/std/simulation";
 
-import type { Caller } from "../callers";
-import { SnapshotHistory, isLostCall } from "../support";
+import type { PlatformCaller } from "../support";
 import {
   snapshotReader,
   type Policy,
@@ -59,7 +60,7 @@ const INVARIANTS = {
 export const hold: HoldInvariant<keyof typeof INVARIANTS> =
   invariantsOf(INVARIANTS);
 
-export type Worker = Caller &
+export type Worker = PlatformCaller &
   Readonly<{ world: AccessWorld; shop: Shop; ledger: AccessLedger }>;
 
 export type Watch = Readonly<{

@@ -19,11 +19,7 @@ import type {
 } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import type {
-  SimulatedWorker,
-  Simulation,
-  WorkerCall,
-} from "@kiji-kinetics/std/simulation";
+import { MINUTE, type Simulation } from "@kiji-kinetics/std/simulation";
 
 import { createOrganisationSchema } from "../../../src/actors/organisation/schema";
 import "../../../src/worker-ports";
@@ -38,13 +34,19 @@ import {
   requireUserId,
 } from "../../test-ids";
 import {
-  MINUTE,
   PLATFORM_SCHEMA,
-  databaseOf,
   insertRow,
   simulatedWorker,
   type Row,
+  type PlatformCall,
+  type PlatformWorker,
 } from "../support";
+import {
+  insertAccount,
+  insertConnection,
+  insertOrganisation,
+  insertUser,
+} from "../organisation";
 
 export const ROLES = ["owner", "admin", "operator", "viewer"] as const;
 export type Person = Readonly<{
@@ -86,7 +88,7 @@ export type Shop = Readonly<{
 export type AccessWorld = Readonly<{
   simulation: Simulation;
   database: DatabaseSync;
-  worker: SimulatedWorker;
+  worker: PlatformWorker;
   shops: readonly [Shop, Shop];
 }>;
 
@@ -101,17 +103,7 @@ export async function openAccessWorld(
   database.exec(`CREATE TABLE simulated_key_value (
     key TEXT PRIMARY KEY, value TEXT NOT NULL, earlier TEXT, written_at INTEGER NOT NULL
   )`);
-  for (const { userId, name } of PEOPLE)
-    insertRow(database, "app_user", {
-      user_id: userId,
-      issuer: "https://accounts.google.com",
-      subject: name,
-      email: `${name}@shop.test`,
-      display_name: name,
-      email_verified: 1,
-      created_at: 1,
-      last_authenticated_at: 1,
-    });
+  for (const { userId, name } of PEOPLE) insertUser(database, userId, name);
   const world: AccessWorld = {
     simulation,
     database,
@@ -164,21 +156,11 @@ async function seedShop(world: AccessWorld, shop: Shop): Promise<void> {
   const random = simulation.random(`seed of ${shop.name}`);
   const insert = (table: string, values: Row) =>
     insertRow(database, table, { organisation_id: organisationId, ...values });
-  insert("organisation", {
-    name: organisationId,
-    plan: "beta",
-    created_at: 1,
-    status: "active",
-  });
-  insert("organisation_onboarding", {
+  insertOrganisation(database, organisationId, {
     environment: "development",
     lifecycle: "active",
-    capability_profile: "read_and_propose",
-    configuration_version: 1,
-    projection_revision: 1,
     activation_receipt_id: "receipt_activation",
     activated_at: 1,
-    updated_at: 1,
   });
   insert("organisation_placement", placementRow(1));
   for (const [index, { personId, userId, name }] of PEOPLE.entries()) {
@@ -193,7 +175,7 @@ async function seedShop(world: AccessWorld, shop: Shop): Promise<void> {
     });
   }
   insert("person", { person_id: onlyPersonOf(shop), display_name: shop.name });
-  for (const provider of PROVIDERS) seedAccount(insert, shop, provider);
+  for (const provider of PROVIDERS) seedAccount(database, shop, provider);
   seedConversations(world, shop);
   for (const workflowId of WORKFLOWS)
     insert("cue_subscription", {
@@ -296,8 +278,8 @@ export function moveObject({ object, organisationId }: Shop, epoch: number) {
 }
 
 function seedAccount(
-  insert: (table: string, values: Row) => void,
-  { accounts }: Shop,
+  database: DatabaseSync,
+  { organisationId, accounts }: Shop,
   provider: (typeof PROVIDERS)[number],
 ): void {
   const account = accounts[provider];
@@ -305,25 +287,26 @@ function seedAccount(
     provider_connection_id: `connection_${account}`,
     provider,
     environment: "development",
+  };
+  const credential = {
+    ...connection,
     credential_generation: 1,
     credential_ref: `vault_${account}`,
-    created_at: 1,
   };
-  insert("provider_connection", {
-    ...connection,
+  insertConnection(database, organisationId, {
+    ...credential,
     auth_mode: "shared_pantry_app",
-    authority_kind: "connection_credential",
-    lifecycle: "active",
-    granted_scopes: "[]",
     created_by_user_id: PEOPLE[0]?.userId ?? "",
-    updated_at: 1,
   });
-  insert("provider_credential_generation", {
-    ...connection,
+  insertRow(database, "provider_credential_generation", {
+    ...credential,
+    organisation_id: organisationId,
     lifecycle: "active",
+    created_at: 1,
     activated_at: 1,
   });
-  insert("credential_ref", {
+  insertRow(database, "credential_ref", {
+    organisation_id: organisationId,
     provider,
     name: "default",
     vault_handle: `vault_${account}`,
@@ -331,20 +314,11 @@ function seedAccount(
     inject_as: '{"kind":"header","header":"authorization","scheme":"Bearer"}',
     created_at: 1,
   });
-  insert("integration_account", {
-    integration_account_id: account,
-    provider_connection_id: `connection_${account}`,
-    provider,
-    provider_account_id: `provider_${account}`,
+  insertAccount(database, organisationId, account, {
+    ...connection,
     account_kind: "workspace",
-    display_name: account,
-    lifecycle: "active",
-    capability_set: "[]",
     audience_policy: "{}",
     retention_policy: "{}",
-    created_at: 1,
-    updated_at: 1,
-    environment: "development",
   });
 }
 
@@ -441,15 +415,19 @@ function activatorOf(
     );
 }
 
-export function policyParts(world: AccessWorld, shop: Shop, call: WorkerCall) {
+export function policyParts(
+  world: AccessWorld,
+  shop: Shop,
+  call: PlatformCall,
+) {
   return {
-    bindings: { db: databaseOf(call), kv: keyValueOf(world, shop, call) },
+    bindings: { db: call.database, kv: keyValueOf(world, shop, call) },
     organisationId: shop.organisationId,
     organisation: {
       activatePolicy: ((input) =>
         call.outside(`object of ${shop.name}`, () =>
           world.worker.run(`object ${shop.name}`, (inner) =>
-            activatorOf(shop, databaseOf(inner))(input),
+            activatorOf(shop, inner.database)(input),
           ),
         )) satisfies Activator,
     },
@@ -460,7 +438,7 @@ export function policyParts(world: AccessWorld, shop: Shop, call: WorkerCall) {
 function keyValueOf(
   { database, simulation }: AccessWorld,
   { name }: Shop,
-  call?: WorkerCall,
+  call?: PlatformCall,
 ): KVNamespace {
   const deliver = <Answer>(act: () => Answer) =>
     call === undefined

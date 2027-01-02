@@ -1,3 +1,4 @@
+import { settle } from "./globals.ts";
 import { SeededRandom } from "./random.ts";
 
 const FAULT_KINDS = [
@@ -17,7 +18,6 @@ export type FaultKind = (typeof FAULT_KINDS)[number];
 export type SimulationOptions = Readonly<{
   seed: string;
   startAtMs: number;
-  settle: () => Promise<void>;
   faultRates?: Partial<Record<FaultKind, number>>;
   keep?: ReadonlySet<string> | undefined;
 }>;
@@ -29,7 +29,11 @@ type SimulatedEvent = Readonly<{
   run: () => void;
 }>;
 
-export type SimulatedActor = Readonly<{ name: string; random: SeededRandom }>;
+export type SimulatedActor = Readonly<{
+  simulation: Simulation;
+  name: string;
+  random: SeededRandom;
+}>;
 
 type TurnListener = Readonly<{ endTurn: () => void }>;
 
@@ -50,7 +54,6 @@ export class Simulation {
   readonly log: string[] = [];
   readonly injected: string[] = [];
   readonly actors: string[] = [];
-  readonly #settle: () => Promise<void>;
   readonly #startAtMs: number;
   readonly #faultRates: Partial<Record<FaultKind, number>>;
   readonly #keep: ReadonlySet<string> | undefined;
@@ -69,7 +72,6 @@ export class Simulation {
     this.seed = options.seed;
     this.#startAtMs = options.startAtMs;
     this.#nowMs = options.startAtMs;
-    this.#settle = options.settle;
     this.#faultRates = options.faultRates ?? {};
     this.#keep = options.keep;
   }
@@ -88,6 +90,10 @@ export class Simulation {
 
   random(name: string): SeededRandom {
     return new SeededRandom(`${this.seed}/${name}`);
+  }
+
+  actor(name: string): SimulatedActor {
+    return { simulation: this, name, random: this.random(name) };
   }
 
   omits(id: string): boolean {
@@ -137,13 +143,13 @@ export class Simulation {
   ): void {
     for (let index = 1; index <= amount; index += 1) {
       const name = `${kind}_${index}`;
-      const random = this.random(name);
+      const actor = this.actor(name);
       this.actors.push(name);
       if (!this.omits(name))
         this.spawn(
           name,
-          () => run({ name, random }),
-          random.between(0, longestDelayMs),
+          () => run(actor),
+          actor.random.between(0, longestDelayMs),
         );
     }
   }
@@ -258,9 +264,9 @@ export class Simulation {
     this.#cause = event.label;
     this.record(event.label);
     event.run();
-    await this.#settle();
+    await settle();
     for (const listener of this.#turnListeners) listener.endTurn();
-    await this.#settle();
+    await settle();
     if (this.#failure !== undefined) throw this.#failure.error;
   }
 

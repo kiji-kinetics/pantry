@@ -1,76 +1,76 @@
 import type { CommerceMutationReceiptV1 } from "@kiji-kinetics/commerce-client";
 import {
-  playSeed,
-  type FaultRates,
+  simulationTarget,
+  type FaultChoices,
   type SimulationTarget,
 } from "@kiji-kinetics/std/simulation";
 
 import { DAY } from "../komoju-desk.ts";
-import { startWorkload } from "./actors.ts";
+import { startWorkload, type Workload } from "./actors.ts";
 import { CafeInvariants, hold } from "./invariants.ts";
 import {
   createCafeTemplate,
+  openSimulatedCafe,
   removeCafeTemplate,
-  withSimulatedCafe,
   type SimulatedCafe,
 } from "./world.ts";
 
 const FAULTY_DAYS = 4;
 const HEALED_DAYS = 45;
 const IDLE_DAYS = 3;
-const MAX_STEPS = 60_000;
 
-const MESSAGE_RATES = [0, 0, 0.02, 0.1, 0.25];
-const CRASH_RATES = [0, 0, 0.01, 0.05];
-const RATES: FaultRates = {
-  drop_request: MESSAGE_RATES,
-  drop_reply: MESSAGE_RATES,
-  delay: MESSAGE_RATES,
-  duplicate: MESSAGE_RATES,
-  crash_before_commit: CRASH_RATES,
-  crash_after_commit: CRASH_RATES,
-  crash_after_send: CRASH_RATES,
+const FAULTS: FaultChoices = {
+  message: [0, 0, 0.02, 0.1, 0.25],
+  crash: [0, 0, 0.01, 0.05],
 };
 
 export async function openOrdersSimulation(): Promise<SimulationTarget> {
   const template = await createCafeTemplate();
-  return {
+  const { startAtMs } = template;
+  return simulationTarget({
     command: "pnpm commerce:simulate",
-    play: (seed, keep) =>
-      withSimulatedCafe(template, { seed, keep }, RATES, (cafe) =>
-        playSeed({
-          simulation: cafe.simulation,
-          report: cafe.report,
-          play: () => play(cafe, template.startAtMs),
-          outcomes: () => countOutcomes(cafe),
-        }),
-      ),
+    startAtMs,
+    faults: FAULTS,
+    open: (simulation) => {
+      const { cafe, close } = openSimulatedCafe(template, simulation);
+      const invariants = new CafeInvariants(cafe);
+      let applied: Workload["applied"] = [];
+      return {
+        healsAtMs: startAtMs + FAULTY_DAYS * DAY,
+        endsAtMs: startAtMs + HEALED_DAYS * DAY,
+        start: () => {
+          ({ applied } = startWorkload(cafe));
+        },
+        afterStep: () => invariants.afterStep(),
+        converged: async (until) => {
+          invariants.converged();
+          await staysIdle(cafe, invariants, applied, (days) =>
+            until(startAtMs + (HEALED_DAYS + days) * DAY),
+          );
+        },
+        report: cafe.report,
+        outcomes: () => countOutcomes(cafe),
+        close,
+      };
+    },
     close: () => removeCafeTemplate(template),
-  };
+  });
 }
 
-async function play(cafe: SimulatedCafe, startAtMs: number): Promise<void> {
-  const { simulation } = cafe;
-  const invariants = new CafeInvariants(cafe);
-  const until = (days: number) =>
-    simulation.run({
-      untilMs: startAtMs + days * DAY,
-      maxSteps: MAX_STEPS,
-      afterStep: () => invariants.afterStep(),
-    });
-  const { applied } = startWorkload(cafe);
-  await until(FAULTY_DAYS);
-  simulation.heal();
-  await until(HEALED_DAYS);
-  invariants.converged();
+async function staysIdle(
+  { simulation, object }: SimulatedCafe,
+  invariants: CafeInvariants,
+  applied: Workload["applied"],
+  waitUntil: (days: number) => Promise<void>,
+): Promise<void> {
   const writes = invariants.writes();
-  const { alarms } = cafe.object;
-  await until(HEALED_DAYS + IDLE_DAYS);
+  const { alarms } = object;
+  await waitUntil(IDLE_DAYS);
   hold(
-    invariants.writes() === writes && cafe.object.alarms === alarms,
+    invariants.writes() === writes && object.alarms === alarms,
     "idle_costs_nothing",
     () =>
-      `${invariants.writes() - writes} writes, ${cafe.object.alarms - alarms} alarms`,
+      `${invariants.writes() - writes} writes, ${object.alarms - alarms} alarms`,
   );
   simulation.spawn("the repeats", async () => {
     for (const { key, receipt, send } of applied) {
@@ -91,7 +91,7 @@ async function play(cafe: SimulatedCafe, startAtMs: number): Promise<void> {
       );
     }
   });
-  await until(HEALED_DAYS + IDLE_DAYS + 1);
+  await waitUntil(IDLE_DAYS + 1);
 }
 
 function isReceiptOf(

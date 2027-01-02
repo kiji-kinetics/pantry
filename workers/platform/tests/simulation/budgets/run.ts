@@ -1,13 +1,13 @@
 import {
+  DAY,
+  HOUR,
   SeededRandom,
-  Simulation,
-  chooseFaults,
-  playSeed,
-  type FaultRates,
+  simulationTarget,
+  type FaultChoices,
+  type Simulation,
   type SimulationTarget,
 } from "@kiji-kinetics/std/simulation";
 
-import { DAY, HOUR, settle } from "../support";
 import {
   ORGANISATION,
   PLATFORM,
@@ -33,60 +33,40 @@ import {
 } from "./world";
 
 const HEALED_MS = 2 * HOUR;
-const MAX_STEPS = 60_000;
-
-const RATES_OF_MESSAGES = [0, 0, 0.01, 0.05, 0.1];
-const RATES_OF_CRASHES = [0, 0, 0.005, 0.02, 0.05];
-const RATES: FaultRates = {
-  drop_request: RATES_OF_MESSAGES,
-  drop_reply: RATES_OF_MESSAGES,
-  delay: RATES_OF_MESSAGES,
-  duplicate: RATES_OF_MESSAGES,
-  crash_before_commit: RATES_OF_CRASHES,
-  crash_after_commit: RATES_OF_CRASHES,
-  crash_after_send: RATES_OF_CRASHES,
+const FAULTS: FaultChoices = {
+  message: [0, 0, 0.01, 0.05, 0.1],
+  crash: [0, 0, 0.005, 0.02, 0.05],
 };
 
-export async function openSimulation(): Promise<SimulationTarget> {
-  return {
+const planOf = (seed: string) => planWorld(new SeededRandom(`${seed}/plan`));
+
+export const openSimulation = async (): Promise<SimulationTarget> =>
+  simulationTarget({
     command: "pnpm platform:simulate budgets",
-    play: async (seed, keep) => {
-      const plan = planWorld(new SeededRandom(`${seed}/plan`));
-      const simulation = new Simulation({
-        seed,
-        startAtMs: plan.startAtMs,
-        settle,
-        keep,
-        faultRates: chooseFaults(new SeededRandom(`${seed}/faults`), RATES),
-      });
-      const world = openBudgetsWorld(simulation, plan);
-      const unexpected: unknown[] = [];
-      try {
-        return await playSeed({
-          simulation,
-          report: (error) => unexpected.push(error),
-          outcomes: () => outcomesOf(world),
-          play: async () => {
-            const until = (atMs: number) =>
-              simulation.run({
-                untilMs: atMs,
-                maxSteps: MAX_STEPS,
-                afterStep: () => afterStep(world),
-              });
-            startWorkload(world);
-            const healsAtMs = plan.startAtMs + plan.days * DAY;
-            await until(healsAtMs);
-            simulation.heal();
-            await until(healsAtMs + HEALED_MS);
-            converged(world);
-            hold(unexpected.length === 0, "no_surprise", () => unexpected);
-          },
-        });
-      } finally {
-        for (const { database } of world.ledgers) database.close();
-      }
+    startAtMs: (seed) => planOf(seed).startAtMs,
+    faults: FAULTS,
+    open: openRun,
+  });
+
+function openRun(simulation: Simulation) {
+  const plan = planOf(simulation.seed);
+  const world = openBudgetsWorld(simulation, plan);
+  const healsAtMs = plan.startAtMs + plan.days * DAY;
+  const unexpected: string[] = [];
+  return {
+    healsAtMs,
+    endsAtMs: healsAtMs + HEALED_MS,
+    start: () => startWorkload(world),
+    afterStep: () => afterStep(world),
+    converged: () => {
+      converged(world);
+      hold(unexpected.length === 0, "no_surprise", () => unexpected);
     },
-    close: () => undefined,
+    report: (warning: string) => unexpected.push(warning),
+    outcomes: () => outcomesOf(world),
+    close: () => {
+      for (const { database } of world.ledgers) database.close();
+    },
   };
 }
 

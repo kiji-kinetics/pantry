@@ -19,12 +19,13 @@ import {
 import { releaseCodeModeReservation } from "@kiji-kinetics/agent/actors/code-mode-execution-release";
 import type { CodeModePlatformAdmissionControlInput } from "@kiji-kinetics/agent/actors/code-mode-platform-governor";
 import { parseRequestId } from "@kiji-kinetics/kernel/ids";
-import type {
-  SeededRandom,
-  SimulatedActor,
+import {
+  HOUR,
+  MINUTE,
+  type SeededRandom,
+  type SimulatedActor,
 } from "@kiji-kinetics/std/simulation";
 
-import { HOUR, MINUTE } from "../support";
 import {
   MALFORMED,
   ORGANISATION,

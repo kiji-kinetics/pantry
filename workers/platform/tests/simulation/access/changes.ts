@@ -32,7 +32,14 @@ import {
   compilePublishAndActivateOrganisationPolicy,
   reconcileOrganisationPolicyPublication,
 } from "@kiji-kinetics/authority/policy-snapshot";
-import type { SeededRandom, WorkerCall } from "@kiji-kinetics/std/simulation";
+import {
+  HOUR,
+  MINUTE,
+  ask,
+  oneOrTwo,
+  pause,
+  type SeededRandom,
+} from "@kiji-kinetics/std/simulation";
 import {
   changeOrganisationServiceRole,
   revokeOrganisationMembership,
@@ -40,8 +47,7 @@ import {
 import type { ControlMutation } from "@kiji-kinetics/tenancy/data/control-mutation";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
-import { ask, oneOrTwo, pause } from "../callers";
-import { HOUR, MINUTE, insertRow } from "../support";
+import { insertRow, type PlatformCall } from "../support";
 import {
   answer,
   hold,
@@ -386,7 +392,7 @@ function settlementRefusals(
   };
 }
 
-function partsOf(worker: Worker, call: WorkerCall) {
+function partsOf(worker: Worker, call: PlatformCall) {
   const { world, shop, ledger, random } = worker;
   const parts = policyParts(world, shop, call);
   const { activatePolicy } = parts.organisation;
@@ -440,7 +446,7 @@ function partsOf(worker: Worker, call: WorkerCall) {
   };
 }
 
-async function publish(worker: Worker, call: WorkerCall): Promise<boolean> {
+async function publish(worker: Worker, call: PlatformCall): Promise<boolean> {
   const { world, shop, ledger } = worker;
   for (const waitMs of PUBLICATION_WAITS_MS) {
     if (waitMs > 0) await world.simulation.sleep(waitMs, "publish again");

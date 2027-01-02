@@ -16,12 +16,13 @@ import {
   validateCheckpointBudgetGap,
   type SessionBudgetError,
 } from "@kiji-kinetics/agent/actors/agent-session-budget";
-import type {
-  SeededRandom,
-  SimulatedActor,
+import {
+  HOUR,
+  type SeededRandom,
+  type SimulatedActor,
 } from "@kiji-kinetics/std/simulation";
 
-import { HOUR, type Row } from "../support";
+import type { Row } from "../support";
 import { entryKey, malformed, type Entries, type Ruling } from "./judge";
 import {
   altered,

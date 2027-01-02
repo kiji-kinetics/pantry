@@ -18,13 +18,14 @@ import {
   type SessionId,
 } from "@kiji-kinetics/kernel/ids";
 import {
+  DAY,
+  HOUR,
   SimulatedDurableObject,
   type SeededRandom,
   type Simulation,
 } from "@kiji-kinetics/std/simulation";
 
 import { createOrganisationSchema } from "../../../src/actors/organisation/schema";
-import { DAY, HOUR } from "../support";
 import {
   CodeModeRules,
   ORGANISATION,

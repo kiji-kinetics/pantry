@@ -5,7 +5,7 @@ import type {
   CommerceOrderV1,
 } from "@kiji-kinetics/commerce-client";
 import { UNANSWERED_REFUND_REASON } from "@kiji-kinetics/commerce-contracts/records/api-unplaced-captures";
-import type { SimulatedActor } from "@kiji-kinetics/std/simulation";
+import { pause, type SimulatedActor } from "@kiji-kinetics/std/simulation";
 
 import { clientInput } from "../command-input.ts";
 import {
@@ -68,13 +68,6 @@ async function ask<Value>(
 
 function note({ cafe, name }: Actor, text: string): void {
   cafe.simulation.record(`${name}: ${text}`);
-}
-
-function pause(actor: Actor, longestMs: number): Promise<void> {
-  return actor.cafe.simulation.sleep(
-    actor.random.between(100, longestMs),
-    `${actor.name} goes on`,
-  );
 }
 
 async function buy(actor: Actor): Promise<void> {

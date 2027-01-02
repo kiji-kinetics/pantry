@@ -5,6 +5,7 @@ const CORE =
   /^(services\/commerce\/src|packages\/commerce-(client|contracts|query-sqlite)\/src|packages\/std\/src\/simulation|areas\/commerce\/server\/payouts)\/.*(?<!\.type-fixtures)\.ts$|^foundation\/agent\/(actors\/(agent-session|code-mode)-budget|typesafe\/(evaluation-ledger|usage-store))\.ts$/u;
 
 const SOURCES = "services/commerce/src/system-sources.ts";
+const SOURCES_OF_A_SIMULATION = "packages/std/src/simulation/globals.ts";
 
 const COMMENTS_AND_IMPORTS =
   /\/\*[\s\S]*?\*\/|(?<![:"'`\w])\/\/.*$|^import\s[^;]*;/gmu;
@@ -26,7 +27,8 @@ runCountRatchet({
   script: "scripts/check-simulated-core.mjs",
   baseline: "scripts/simulated-core-ratchet.json",
   count: (file, read) => {
-    if (file === SOURCES || !CORE.test(file)) return 0;
+    if (file === SOURCES || file === SOURCES_OF_A_SIMULATION) return 0;
+    if (!CORE.test(file)) return 0;
     const code = read().replace(COMMENTS_AND_IMPORTS, "");
     return DIRECT_READS.reduce(
       (total, pattern) => total + [...code.matchAll(pattern)].length,

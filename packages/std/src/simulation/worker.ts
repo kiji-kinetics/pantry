@@ -1,4 +1,4 @@
-import type { Simulation } from "./simulation.ts";
+import { LostMessageError, type Simulation } from "./simulation.ts";
 
 interface SimulatedStatement {
   bind(...values: unknown[]): SimulatedStatement;
@@ -13,35 +13,44 @@ export interface SimulatedWorkerDatabase {
   batch(statements: SimulatedStatement[]): Promise<unknown[]>;
 }
 
-export class WorkerStoppedError extends Error {}
+class WorkerStoppedError extends Error {}
 
-export class StatementLostError extends Error {}
+class StatementLostError extends Error {}
 
-export type WorkerCall = Readonly<{
-  database: SimulatedWorkerDatabase;
+export const isInjectedFault = (error: unknown): boolean =>
+  error instanceof StatementLostError || error instanceof WorkerStoppedError;
+
+export const isLostCall = (error: unknown): boolean =>
+  error instanceof LostMessageError || isInjectedFault(error);
+
+export type WorkerCall<Database> = Readonly<{
+  database: Database;
   outside: <Answer>(
     channel: string,
     deliver: () => Promise<Answer>,
   ) => Promise<Answer>;
 }>;
 
-export class SimulatedWorker {
+export class SimulatedWorker<Database> {
   readonly #simulation: Simulation;
   readonly #database: SimulatedWorkerDatabase;
+  readonly #bind: (database: SimulatedWorkerDatabase) => Database;
 
   constructor(
     options: Readonly<{
       simulation: Simulation;
       database: SimulatedWorkerDatabase;
+      bind: (database: SimulatedWorkerDatabase) => Database;
     }>,
   ) {
     this.#simulation = options.simulation;
     this.#database = options.database;
+    this.#bind = options.bind;
   }
 
   run<Answer>(
     name: string,
-    work: (call: WorkerCall) => Promise<Answer>,
+    work: (call: WorkerCall<Database>) => Promise<Answer>,
   ): Promise<Answer> {
     return new Promise((resolve, reject) => {
       const invocation = new WorkerInvocation(
@@ -50,7 +59,7 @@ export class SimulatedWorker {
         reject,
       );
       work({
-        database: new StepDatabase(this.#database, invocation),
+        database: this.#bind(new StepDatabase(this.#database, invocation)),
         outside: (channel, deliver) => invocation.outside(channel, deliver),
       }).then(resolve, reject);
     });

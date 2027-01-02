@@ -206,22 +206,55 @@ simulated world. One seed decides everything in that world: the people, the orde
 messages, the time and the faults. The same seed always gives the same log. A run checks
 rules after each step, and after the faults stop it checks that the work ends.
 
-| Part            | Where                                                                                                                                                                                                                                                           |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shared harness  | `packages/std/src/simulation/` (`@kiji-kinetics/std/simulation`): seeded random data, the clock, the scheduler, the faults, a Durable Object (`SimulatedDurableObject`), a Worker that writes D1 (`SimulatedWorker`), the rules, the command line and the suite |
-| Orders          | `services/commerce/tests/simulation/`: checkouts, KOMOJU payments, webhooks, orders, refunds and stock of one café                                                                                                                                              |
-| Payouts         | `workers/platform/tests/simulation/payouts/`: supplier payouts, bank accounts, certifications and bank reports of two Organisations that use the same ids                                                                                                       |
-| Budgets         | `workers/platform/tests/simulation/budgets/`: the AI budgets of Code Mode at the Platform and at each Organisation, of each Session and of the evaluations                                                                                                      |
-| Access          | `workers/platform/tests/simulation/access/`: members, grants, capability modes, policy snapshots, sign-ins and turns of two Organisations with the same people                                                                                                  |
-| Rules           | `INVARIANTS` in `invariants.ts` of the orders, in `ledger.ts` of the payouts and of the access rights, and in `judge.ts` of the budgets                                                                                                                         |
-| Regression list | `regressions.json` of each target. Each run plays it first                                                                                                                                                                                                      |
-| Static check    | `pnpm lint:simulated-core`                                                                                                                                                                                                                                      |
+| Part            | Where                                                                                                                                                                                  |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared harness  | `packages/std/src/simulation/` (`@kiji-kinetics/std/simulation`). It imports no product code. "Write a new simulation" lists its parts                                                 |
+| Platform parts  | `workers/platform/tests/simulation/support.ts` (the schema, a Worker that writes D1, the fault rates) and `organisation.ts` (an Organisation with its users, connections and accounts) |
+| Orders          | `services/commerce/tests/simulation/`: checkouts, KOMOJU payments, webhooks, orders, refunds and stock of one café                                                                     |
+| Payouts         | `workers/platform/tests/simulation/payouts/`: supplier payouts, bank accounts, certifications and bank reports of two Organisations that use the same ids                              |
+| Budgets         | `workers/platform/tests/simulation/budgets/`: the AI budgets of Code Mode at the Platform and at each Organisation, of each Session and of the evaluations                             |
+| Access          | `workers/platform/tests/simulation/access/`: members, grants, capability modes, policy snapshots, sign-ins and turns of two Organisations with the same people                         |
+| Rules           | `INVARIANTS` in `invariants.ts` of the orders, in `ledger.ts` of the payouts and of the access rights, and in `judge.ts` of the budgets                                                |
+| Regression list | `regressions.json` of each target. Each run plays it first                                                                                                                             |
+| Static check    | `pnpm lint:simulated-core`                                                                                                                                                             |
 
 A target is a folder with its people, its outside services, its model of the correct
 result and a `run.ts`. The harness gives it the same three tests (`simulationSuite`): each
 stored seed, one log for one seed in each process, and a number of new seeds. The suite
 also names the states that the seeds must reach, so that a target cannot pass because
 nothing happens.
+
+#### Write a new simulation
+
+A test in each package that depends on `@kiji-kinetics/std` can import these parts, all or
+one of them. No target imports another target.
+
+| Part                                              | Use                                                                                                             |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `simulationTarget`                                | The run loop: it opens the world, starts the people, stops the faults, waits for the end and returns the result |
+| `Simulation`, `SeededRandom`                      | The clock, the order of the messages, the faults and the random data of one seed                                |
+| `SimulatedDurableObject`                          | A Durable Object with its SQL, its alarm and its loss of memory                                                 |
+| `SimulatedWorker`                                 | A Worker that writes D1, one statement at a time. `bind` gives the database its product type                    |
+| `send`, `ask`, `pause`, `oneOrTwo`                | What a person does: one request, a request with retries, a wait, the same request two times                     |
+| `invariantsOf`, `SnapshotHistory`                 | The rules with their names, and the tables after each write                                                     |
+| `isInjectedFault`, `isLostCall`                   | They tell a fault of the simulation from an error of the product                                                |
+| `@kiji-kinetics/std/simulation/suite`, `/command` | The three tests of a target, and its command line                                                               |
+
+In a run, `simulationTarget` replaces the console, `Date.now`, `crypto.randomUUID` and
+`crypto.subtle.digest`. It does not replace `new Date()`, so the product takes the time
+from a parameter or from `Date.now`.
+
+1. Write the world, the people and the rules in a folder of their own.
+2. Write a `run.ts` that returns `simulationTarget({ command, startAtMs, faults, open })`.
+   `open` returns the two times, and the functions `start`, `afterStep`, `converged`,
+   `report`, `outcomes` and `close`.
+3. Give it to `simulationSuite` in a test file. A Platform target needs no script: the
+   command `pnpm platform:simulate <folder>` finds its `run.ts`.
+4. Put a part that two targets need in the harness if it knows no product, and in
+   `support.ts` or `organisation.ts` if it knows the Platform.
+
+The D1 stand-in (`workers/platform/tests/sqlite-d1.ts`) knows the Platform schema. So a
+simulation that writes D1 belongs to the Platform tests.
 
 #### The orders target
 
