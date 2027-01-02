@@ -31,6 +31,12 @@ const PHRASE_HEAD: Readonly<
 const PHRASE_TTL_MS = 30 * 60_000;
 const REFUSALS_BEFORE_NEW_PHRASE = 5;
 const HEARD_FOR_MS = 60_000;
+const SHORTEST_PHRASE_DIGITS = 3;
+const DRAWS_BEFORE_LONGER_PHRASE = 20;
+const COUNTS_IN_CHAT = `organisation_id = ?1 AND user_id = ?2 AND conversation_id = ?3
+          AND ((state = 'open' AND expires_at > ?4)
+            OR (state = 'matched' AND target_kind = 'operation'
+              AND matched_at > ?5))`;
 
 type Member = Readonly<{
   organisationId: OrganisationId;
@@ -71,35 +77,52 @@ export async function issueVoiceConfirmation(
       phrase: existing.phrase,
       expiresAt: existing.expires_at,
     };
-  const confirmation = {
-    confirmationId: crypto.randomUUID(),
-    phrase: voicePhrase(
-      input.language,
-      PHRASE_HEAD[input.target.kind],
-      crypto.getRandomValues(new Uint8Array(3)),
-    ),
-    expiresAt: input.now + PHRASE_TTL_MS,
-  };
-  await db
-    .prepare(
-      `INSERT INTO voice_confirmation
-         (confirmation_id, organisation_id, user_id, conversation_id, target_kind,
-          target_id, phrase, state, created_at, expires_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`,
-    )
-    .bind(
-      confirmation.confirmationId,
-      input.organisationId,
-      input.userId,
-      input.conversationId,
-      input.target.kind,
-      input.target.id,
-      confirmation.phrase,
-      input.now,
-      confirmation.expiresAt,
-    )
-    .run();
-  return confirmation;
+  const confirmationId = crypto.randomUUID();
+  const expiresAt = input.now + PHRASE_TTL_MS;
+  const add = db.prepare(
+    `INSERT INTO voice_confirmation
+       (confirmation_id, organisation_id, user_id, conversation_id, target_kind,
+        target_id, phrase, state, created_at, expires_at)
+     SELECT ?6, ?1, ?2, ?3, ?7, ?8, ?9, 'open', ?4, ?10
+      WHERE NOT EXISTS (SELECT 1 FROM voice_confirmation
+        WHERE ${COUNTS_IN_CHAT} AND phrase = ?9)
+     RETURNING phrase`,
+  );
+  for (let draw = 0; ; draw += 1) {
+    const digits =
+      SHORTEST_PHRASE_DIGITS + Math.floor(draw / DRAWS_BEFORE_LONGER_PHRASE);
+    const added = await add
+      .bind(
+        ...inChat(input),
+        confirmationId,
+        input.target.kind,
+        input.target.id,
+        voicePhrase(
+          input.language,
+          PHRASE_HEAD[input.target.kind],
+          crypto.getRandomValues(new Uint8Array(digits)),
+        ),
+        expiresAt,
+      )
+      .first<{ phrase: string }>();
+    if (added !== null)
+      return { confirmationId, phrase: added.phrase, expiresAt };
+  }
+}
+
+function inChat({
+  organisationId,
+  userId,
+  conversationId,
+  now,
+}: Member & Readonly<{ now: number }>) {
+  return [
+    organisationId,
+    userId,
+    conversationId,
+    now,
+    now - HEARD_FOR_MS,
+  ] as const;
 }
 
 export async function checkVoiceConfirmation(
@@ -109,6 +132,7 @@ export async function checkVoiceConfirmation(
       transcript: string;
       transcriptionPath: ChatTranscriptionPath;
       transcriptionEngine: VoiceEngineId | null;
+      waitingFor: VoiceConfirmationTarget | null;
       now: number;
     }>,
 ): Promise<VoiceConfirmationCheck> {
@@ -116,18 +140,14 @@ export async function checkVoiceConfirmation(
     .prepare(
       `SELECT confirmation_id, target_kind, target_id, phrase, state
          FROM voice_confirmation
-        WHERE organisation_id = ?1 AND user_id = ?2 AND conversation_id = ?3
-          AND ((state = 'open' AND expires_at > ?4)
-            OR (state = 'matched' AND target_kind = 'operation'
-              AND matched_at > ?5))
+        WHERE ${COUNTS_IN_CHAT}
+          AND (?6 IS NULL OR (target_kind = ?6 AND target_id = ?7))
         ORDER BY state = 'matched'`,
     )
     .bind(
-      input.organisationId,
-      input.userId,
-      input.conversationId,
-      input.now,
-      input.now - HEARD_FOR_MS,
+      ...inChat(input),
+      input.waitingFor?.kind ?? null,
+      input.waitingFor?.id ?? null,
     )
     .all<{
       confirmation_id: string;

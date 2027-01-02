@@ -423,6 +423,9 @@ command language of the device.
 - A phrase works one time, for one member, in one chat, for 30 minutes. Five refused
   checks spend it, and the next question gives a new phrase. A refused check counts on each
   open phrase of the member in the chat. The transcript of a refusal is not stored.
+- Each phrase that still counts in a chat is different, so a phrase names one card. After 20
+  draws that are in use, a phrase gets one more digit. A voice turn compares only with the
+  phrase of the card that waits.
 - If the browser sends the sentence again because it lost the answer, the phrase of an
   operation matches for 60 s more. Nothing runs again: Pantry says the result of the first
   time (`answerAlreadyGiven`, `foundation/operations/answer.ts`).

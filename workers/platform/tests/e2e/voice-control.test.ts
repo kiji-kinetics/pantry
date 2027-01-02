@@ -95,6 +95,7 @@ const OPERATOR_DEVICE = "device_baker_tablet_0002";
 const SPOKEN = "Run the financier shift.";
 const SPOKEN_JAPANESE = "K486 できました。";
 const ANSWER = "The financier shift is running.";
+const CARDS_OF_A_BUSY_CHAT = 130;
 
 type AiCall = Readonly<{
   audio: string;
@@ -418,12 +419,13 @@ async function voiceConfirmationJourney(_test: TestContext): Promise<void> {
   const check = async (
     member: Member,
     transcript: string,
+    chat = conversationId,
   ): Promise<Record<string, unknown>> => {
     const checked = await post(
       member,
       voicePath(member, "confirmations/check"),
       {
-        conversationId,
+        conversationId: chat,
         transcript,
         transcriptionPath: "shop_mac",
         transcriptionEngine: "whisper-large-v3-turbo",
@@ -485,6 +487,26 @@ async function voiceConfirmationJourney(_test: TestContext): Promise<void> {
   for (let attempt = 0; attempt < 4; attempt += 1)
     await check(owner, "send message");
   expect(await check(owner, first)).toEqual({ outcome: "refused" });
+
+  const busyChat = `conv_${crypto.randomUUID()}`;
+  const cards = await Promise.all(
+    Array.from({ length: CARDS_OF_A_BUSY_CHAT }, async (_card, index) => {
+      const card = {
+        kind: "configuration_draft",
+        id: `draft_busy_${String(index)}`,
+      };
+      const issued = await post(owner, voicePath(owner, "confirmations"), {
+        conversationId: busyChat,
+        target: card,
+      });
+      return { card, ...((await issued.json()) as { phrase: string }) };
+    }),
+  );
+  for (const { card, phrase: own } of cards.toReversed())
+    expect(await check(owner, own, busyChat)).toEqual({
+      outcome: "matched",
+      target: card,
+    });
 
   await setVoicePolicy(owner, "disabled");
   await expectError(

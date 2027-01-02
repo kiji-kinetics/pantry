@@ -394,12 +394,10 @@ class VoiceTurn {
       transcript: text,
       transcriptionPath: this.turn.transcriptionPath,
       transcriptionEngine: this.turn.transcriptionEngine ?? null,
+      waitingFor: phraseTarget(waiting),
       now: this.context.now,
     });
-    if (
-      heard.outcome === "refused" ||
-      heard.target.id !== phraseTarget(waiting).id
-    ) {
+    if (heard.outcome === "refused") {
       const again = await this.askForPhrase(waiting);
       return {
         ...again,

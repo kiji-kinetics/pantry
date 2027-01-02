@@ -331,6 +331,7 @@ async function checkConfirmation(
       transcript: body.transcript,
       transcriptionPath: body.transcriptionPath,
       transcriptionEngine: body.transcriptionEngine ?? null,
+      waitingFor: null,
       now: Date.now(),
     })) satisfies VoiceConfirmationCheck,
   );
