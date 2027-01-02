@@ -293,8 +293,17 @@ The model uses 1,250 N·s/m of jaw damping. These values need measurement on the
 The renderer and MuJoCo share the positions and dimensions of the station tops, legs, lower decks and rack shelves.
 The floor and rear wall also participate in collision checks. The brackets, lamps and foot pads are visual details.
 
-In the Portal, window light and the oven lamp illuminate the moving equipment.
-On supported GPUs the renderer also darkens nearby surfaces where they block ambient light.
+In the Portal, window light casts soft shadows. The oven light spills onto the gripper as the door opens.
+The studio captures a high dynamic range (HDR) view of the lit workcell once before playback on supported GPUs.
+The capture excludes both arms, the oven door and the trays so they leave no stationary reflections.
+The renderer filters this view by surface roughness to approximate indirect light and reflections.
+It also darkens nearby surfaces that block ambient light. Software rendering uses the bakery HDR environment and smaller shadow maps.
+The shelf and prep table show a soft contact shadow that tracks the tray position and fades as it rises.
+The renderer applies ACES filmic tone mapping at a fixed exposure to preserve highlights during camera changes.
+
+The colour textures use sRGB. The linear surface textures store height in red and roughness in green.
+All three tray sections share one set of coordinates for scratches, marks from tins and heat discolouration.
+Wear is illustrative and stays fixed during playback. It does not change the MuJoCo contact parameters or the thermal model.
 The steam effect follows the door angle and replay time. It is independent of the tray heat model.
 
 The door and spring-loaded handle have no motors. The handle adapter stays level through a joint constraint.
@@ -395,7 +404,8 @@ The model excludes the upper floors and adjacent tenancies. The room views do no
 
 ## Render the shops in Blender
 
-The local preview can export the complete shop with 41 motion channels at 24 fps.
+The local preview exports the complete shop with 51 motion channels at 24 fps.
+The GLB file carries base colour, metalness and roughness textures. Blender computes its own contact shadows and reflections.
 The people retain their poses. The arms, grippers, oven, trays and six tins follow the overhead replay.
 Use Blender 5.2 with Cycles. The production render used Metal on macOS.
 The lettering and film captions use the macOS Georgia and Arial fonts.
