@@ -199,6 +199,36 @@ it(
       conversations: [],
     });
     const privateChat = newConversationId();
+    await model.turn(
+      fixture,
+      operator,
+      privateChat,
+      "What does the Register show?",
+      [
+        model.call("page_read", {
+          page: "register",
+          record: null,
+          tab: null,
+          filter: null,
+        }),
+        model.reply("I checked the Register."),
+      ],
+      pageOnScreen("register", null, "counter-tablet"),
+    );
+    expect(model.lastOutput()).toContain("counter_register_read");
+    expect(model.lastOutput()).toContain("shop_day_read");
+    const threadPath = `${controlBase(organisationId)}/chat?conversation=${privateChat}`;
+    const statePath = `${threadPath}&view=state`;
+    const register = await send(statePath, operator.session, "GET");
+    expect(register.body).toMatchObject({ operatorPage: "register" });
+    const registerThread = await send(threadPath, operator.session, "GET");
+    expect(registerThread.status, JSON.stringify(registerThread.body)).toBe(
+      200,
+    );
+    results.registerLink = {
+      state: register.body,
+      status: registerThread.status,
+    };
     model.add(
       model.find("order_queue_read"),
       model.call("order_queue_read", { code: tea.code }),
@@ -270,8 +300,6 @@ it(
       advanceSteps(model, tea, "hand_over", "Confirm the handover."),
       page,
     );
-    const threadPath = `${controlBase(organisationId)}/chat?conversation=${privateChat}`;
-    const statePath = `${threadPath}&view=state`;
     const ownLink = await send(statePath, operator.session, "GET");
     expect(ownLink.body).toMatchObject({ operatorPage: "order-queue" });
     const otherLink = await send(statePath, otherOperator.session, "GET");
