@@ -117,6 +117,9 @@ function sourceNeedsNoCaseGrant(
         source.organisationId === own.organisationId &&
         (source.recordId === "definitions" ||
           source.recordId.startsWith("definition:") ||
+          source.recordId === "counter_register" ||
+          source.recordId.startsWith("counter_register:") ||
+          source.recordId === "shop_day" ||
           source.recordId === "order_queue" ||
           source.recordId === "production_requests" ||
           source.recordId.startsWith("production_plan:"))

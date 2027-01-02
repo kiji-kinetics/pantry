@@ -257,8 +257,9 @@ The link reader (`messages/link-reader.ts`) works as follows:
   (`authorizeForkHistoryAccess`, `own_private_chat`) take the same rule. The history
   read checks each source (`readsWithoutCaseGrant`, `readSessionObservedSources`).
   The same observations say who may hear the answer by voice (`chatAnswerHeardBy`, VOX-01).
-  A private chat can include its own Case, the chat, its Project, the order queue,
-  production requests and production plans. It can also include the list and
+  A private chat can include its own Case, the chat, its Project, the Register,
+  the shop day, the order queue, production requests and production plans.
+  It can also include the list and
   details of actions available to the requester. These descriptions grant no
   permission to run an action. Each source must still pass the current audience
   check. Other records, Memory, connected resources, other chats and
