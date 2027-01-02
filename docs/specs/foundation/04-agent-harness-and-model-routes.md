@@ -304,6 +304,13 @@ OpenRouter route of Kiji AI goes direct.
   the turn keeps that answer and ends as `partial` with a notice.
 - `stopAtNextStep` ends a turn before its next model call. `cancel` marks the turn as
   cancelled and aborts the Pi run. A closed runtime answers `cancel` with success.
+- **The report step** (`actors/pi-report-step.ts`). When a run has no tool call left, or
+  when its tokens cover little more than one more request, the next model request permits
+  no tool (`toolChoice: "none"`). A note in that request asks the agent to report what it
+  changed, what waits, what it did not do and that the limit is the cause. The note is not
+  in the history. After two such requests with a tool call, the turn ends with the notice
+  of an unfinished answer. A Slack thread keeps one budget: when no call is left, its next
+  message gets the budget notice with no model request. A turn that resumes continues.
 - Pi compacts a long transcript in the turn. Background compaction is off.
 - For a new lineage, Pantry imports its own history into Pi. A history entry keeps the
   signature of a thought, a text or a tool call with the provider, the API and the
@@ -325,6 +332,7 @@ OpenRouter route of Kiji AI goes direct.
 | The provider refuses for an exhausted allowance     | `embedded_harness_model_usage_missing` with `refusal: "authority_exhausted"`. Any HTTP 402 counts, also a Gemini key with no prepaid credit |
 | Model usage is missing                              | `embedded_harness_model_usage_missing`; the Session marks the run budget as indeterminate (`model_receipt_missing`)                         |
 | The token allowance is used                         | `embedded_harness_token_budget_exhausted`                                                                                                   |
+| The tool calls are used                             | The call gets `budget_tool_calls_spent`; the agent writes its report with no tool                                                           |
 | A harness event is malformed, stale or out of order | The Actor sink refuses it (`harness_event_invalid`, `harness_event_stale`, `harness_event_gap`)                                             |
 
 ## Contracts

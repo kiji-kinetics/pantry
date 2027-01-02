@@ -13,6 +13,7 @@ import {
   type BakePlan,
   type BakePlanRow,
 } from "@kiji-kinetics/kitchen-control-api";
+import { CAFE_STOREFRONT_ID } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
 import type { CommerceStockSnapshot } from "@kiji-kinetics/commerce-client";
 
 import {
@@ -29,7 +30,7 @@ import {
   type JourneyLevel,
   type Script,
 } from "./bake-support";
-import { required } from "./cafe-order-support";
+import { placePickupOrder, required } from "./cafe-order-support";
 import { controlBase, send } from "./device-fleet-support";
 import { runArmedAlarm } from "./durable-object-alarm-support";
 import {
@@ -859,6 +860,59 @@ async function bakePlanJourney(): Promise<void> {
     },
   ]);
   expect(after.ovens[0]).toMatchObject({ percent: 42 });
+  expect(after.rows.map(({ orderedPieces }) => orderedPieces)).toEqual(
+    after.rows.map(() => 0),
+  );
+
+  const orderAhead = await operate(fixture, owner, "order_ahead.set", {
+    expectedRevision: 0,
+    state: "on",
+    daysAhead: 2,
+    slotMinutes: 30,
+    slotCapacity: 0,
+    cutoff: "none",
+  });
+  expect(orderAhead.status, JSON.stringify(orderAhead.body)).toBe(200);
+  const onCounter = async (): Promise<number | null | undefined> =>
+    (await readBoard(organisationId, owner.session)).levels.find(
+      ({ inventoryItemId }) =>
+        inventoryItemId === products.onTarget.inventoryItemId,
+    )?.counterPieces;
+  const freeBefore = await onCounter();
+  for (const time of ["10:00", "14:30"])
+    await placePickupOrder(
+      MERCHANT_ID,
+      CAFE_STOREFRONT_ID,
+      [
+        {
+          kind: "menu",
+          menuId: "menu_cafe_main",
+          menuEntryId: `menu_entry_patisserie_${products.onTarget.slug}`,
+          modifierOptionIds: [],
+          quantity: 4,
+        },
+      ],
+      {
+        key: `bake-plan-ahead-${time.replace(":", "")}`,
+        email: "ahead@example.test",
+        pickupAt: new Date(`${tomorrow}T${time}:00+09:00`).toISOString(),
+      },
+    );
+  const ordered = await readPlan(base, viewer);
+  expect(
+    Object.values(products).map(({ key }) => [
+      key,
+      row(ordered, key).orderedPieces,
+    ]),
+  ).toEqual([
+    ["raise", 0],
+    ["lower", 0],
+    ["price", 0],
+    ["deadline", 0],
+    ["paidOff", 0],
+    ["onTarget", 8],
+  ]);
+  expect(await onCounter()).toBe((freeBefore ?? 0) - 8);
 
   await writeArtifact(
     "plan-106/bake-plan.json",
@@ -866,6 +920,7 @@ async function bakePlanJourney(): Promise<void> {
       {
         planBefore: before,
         planAfter: after,
+        planWithOrders: ordered,
         card: { text: card?.text, buttons: cardButtons(card) },
         steps: {
           accepted: accepted.body,

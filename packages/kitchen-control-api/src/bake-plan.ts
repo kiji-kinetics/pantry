@@ -161,6 +161,7 @@ const rowSchema = Type.Object(
     productName: text,
     variantId: Type.Union([text, Type.Null()]),
     levelPieces: pieces,
+    orderedPieces: Type.Union([NonNegativeInteger, Type.Null()]),
     trayPieces: PositiveInteger,
     limitPieces: Type.Union([pieces, Type.Null()]),
     keepsDays: PositiveInteger,

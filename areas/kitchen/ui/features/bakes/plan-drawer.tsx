@@ -62,6 +62,12 @@ function PlanFacts({ plan, row, text }: Part): React.ReactNode {
     <dl className="bakes-facts">
       <dt>{words.level(weekday)}</dt>
       <dd>{row.levelPieces}</dd>
+      {row.orderedPieces === null || row.orderedPieces === 0 ? null : (
+        <>
+          <dt>{words.ordered}</dt>
+          <dd>{row.orderedPieces}</dd>
+        </>
+      )}
       <dt>{words.state(row.pastDays.length, weekday)}</dt>
       <dd>{stateWords(row.state, text)}</dd>
       {suggestion === null ? null : (

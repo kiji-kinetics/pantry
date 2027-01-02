@@ -81,6 +81,13 @@ import {
   type PiModelResponse,
   type PiInferenceRoute,
 } from "./pi-model-transport";
+import {
+  answersTool,
+  CHARACTERS_PER_TOKEN,
+  requestTokens,
+  spentLimit,
+  withReportNote,
+} from "./pi-report-step";
 import { toPiPrompt, toHistoryContent } from "./pi-user-input";
 import { materializePiHistory } from "./pi-history-adapter";
 import {
@@ -201,8 +208,10 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
   private allowanceSpent = false;
   private tokenAllowanceSpent = false;
   private goalStop: GoalModelStop | null = null;
-  private timeStop: string | null = null;
-  private timeStopApplied = false;
+  private stepStop: string | null = null;
+  private stepStopApplied = false;
+  private reportsAsked = 0;
+  private contextTokens: number | null = null;
   private providerFailed = false;
   private historyAccepted = false;
   private readonly userContents = new Map<
@@ -518,8 +527,8 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
   ): Promise<void> {
     this.preflight();
     if (this.goalStop !== null) throw new Error("Goal model admission stopped");
-    if (this.timeStop !== null) {
-      this.timeStopApplied = true;
+    if (this.stepStop !== null) {
+      this.stepStopApplied = true;
       throw new Error("Turn time limit reached");
     }
     if (this.input.modelTokenAllowance - this.modelUsage.totalTokens <= 0) {
@@ -527,10 +536,12 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       throw new Error("Model token allowance exhausted");
     }
     const compaction = compactionRequest(context);
-    const request =
+    const limit = compaction ? null : this.limitBefore(context);
+    const listed =
       this.foundTools === "described"
         ? withFixedToolList(context, this.startedTools)
         : context;
+    const request = limit === null ? listed : withReportNote(listed, limit);
     const startedAt = this.input.now();
     const apiKey = await this.route.resolveModelApiKey();
     this.modelUsage.modelCalls += 1;
@@ -545,7 +556,7 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       tokenAllowance:
         this.input.modelTokenAllowance - this.modelUsage.totalTokens,
       goalModelCalls: this.input.goalModelCalls,
-      options,
+      options: limit === null ? options : { ...options, toolChoice: "none" },
     });
     if (!dispatch.ok) {
       this.modelUsage.modelCalls -= 1;
@@ -617,6 +628,23 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
         turn_id: this.input.turnLease.turn.turnId,
         duration_ms: this.input.now() - startedAt,
       });
+  }
+  private limitBefore(
+    context: TranscriptContext,
+  ): ReturnType<typeof spentLimit> {
+    if (this.input.toolCallsLeft === undefined) return null;
+    const limit = spentLimit(
+      {
+        toolCalls: this.input.toolCallsLeft(),
+        tokens: this.input.modelTokenAllowance - this.modelUsage.totalTokens,
+      },
+      requestTokens(context, this.contextTokens),
+    );
+    if (limit !== null && answersTool(context)) this.reportsAsked += 1;
+    if (this.reportsAsked <= MOST_REPORT_REQUESTS) return limit;
+    this.stepStop = UNFINISHED_ANSWER_NOTICE;
+    this.stepStopApplied = true;
+    throw new Error("Turn wrote no report at its limit");
   }
   async acceptWrites(writes: readonly StorageWrite[]): Promise<void> {
     if (!this.cancellationRequested) this.preflight();
@@ -840,6 +868,8 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
     this.modelUsage.outputTokens += usage.output;
     this.modelUsage.reasoningTokens += usage.reasoning ?? 0;
     this.modelUsage.totalTokens += usage.totalTokens;
+    this.contextTokens =
+      context !== null && usage.totalTokens > 0 ? usage.totalTokens : null;
     if (context !== null && usage.totalTokens > 0)
       this.modelUsage.latestContext = contextUsage(usage.totalTokens, context);
     this.saveUsage();
@@ -885,8 +915,8 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       let notice =
         this.goalStop !== null
           ? goalStopMessage(this.goalStop)
-          : this.timeStopApplied
-            ? this.timeStop
+          : this.stepStopApplied
+            ? this.stepStop
             : null;
       let finalMessage = "";
       if (notice === null) {
@@ -1052,7 +1082,7 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
     };
   }
   private stopAtNextStep(notice: string): void {
-    this.timeStop = notice;
+    this.stepStop = notice;
   }
   private async cancel(): Promise<Result<null, EmbeddedHarnessCancelError>> {
     this.cancellationRequested = true;
@@ -1088,6 +1118,7 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
   }
 }
 const STEERING_ENTRY_KIND = "pantry.steer";
+const MOST_REPORT_REQUESTS = 2;
 const UNFINISHED_ANSWER_NOTICE =
   "Sous Chef could not finish this answer. Ask again to continue.";
 const UNANSWERED_STEERING_NOTICE =
@@ -1185,7 +1216,6 @@ function searchTool(tool: ToolRegistration): boolean {
 function initialTool(tool: ToolRegistration): boolean {
   return searchTool(tool) || isInitialHostToolName(tool.name);
 }
-const CHARACTERS_PER_TOKEN = 4;
 
 function contextUsage(
   tokens: number,

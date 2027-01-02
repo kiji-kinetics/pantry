@@ -336,6 +336,7 @@ export function resumePiDurableRecovery(
   const reserved = reserveRunBudget(storage.sql, {
     ...identity,
     turnId: lease.turn.turnId,
+    continuesTurn: true,
     operationId: `budget_reserve_${identity.runId}`,
     now,
   });

@@ -457,6 +457,7 @@ function PlanRowItem(
   const { row, text, writes } = props;
   const photo = photoOfRecord(usePagePhotos(), row.inventoryItemId);
   const note = changeNote(row, props.plan, text);
+  const ordered = row.orderedPieces ?? 0;
   return (
     <li className="bakes-plan-row">
       <button type="button" className="bakes-plan-open" onClick={props.open}>
@@ -468,6 +469,9 @@ function PlanRowItem(
           <span className="bakes-plan-state" data-tone={stateTone(row.state)}>
             {stateWords(row.state, text)}
           </span>
+          {ordered === 0 ? null : (
+            <span className="bakes-plan-state">{text.ordered(ordered)}</span>
+          )}
         </span>
         <span className="bakes-plan-change">
           <span

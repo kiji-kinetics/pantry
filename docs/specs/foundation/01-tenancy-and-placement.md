@@ -254,7 +254,8 @@ The production Worker has three cron triggers (`workers/platform/wrangler.jsonc`
   index permits one `active` row for each Organisation. `environment` is `development`
   or `production`.
 - `workspace_ai_budget`: a regional trigger makes the row when the `organisation` row is
-  made. The defaults are 500,000 tokens, 180,000 ms and 20 tool calls.
+  made. The trigger writes 500,000 tokens, 180,000 ms and 60 tool calls. An
+  Organisation that had 20 calls before keeps them until an admin changes the limit.
   `WORKSPACE_AI_BUDGET_MAXIMUM` is 1,000,000 tokens, 600,000 ms and 200 tool calls.
 - `OrganisationActor` SQLite: the key of `organisation_meta` is `organisation_id`, and
   the read takes one row (`LIMIT 1`). One Actor serves one Organisation. A command for

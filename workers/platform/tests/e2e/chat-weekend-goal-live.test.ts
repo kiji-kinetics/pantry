@@ -27,7 +27,7 @@ type Day = Readonly<{
   told: readonly string[];
   answers: readonly string[];
   called: readonly string[];
-  searches: readonly string[];
+  inputs: readonly string[];
   otherCards: readonly string[];
   steps: readonly string[];
   level: number | null;
@@ -69,7 +69,7 @@ for (let run = 0; run < RUNS; run += 1)
               told: [],
               answers: [],
               called: model.called(),
-              searches: searchesOf(calls),
+              inputs: inputsOf(calls),
               otherCards: [],
               steps: [],
               level: null,
@@ -84,7 +84,7 @@ for (let run = 0; run < RUNS; run += 1)
               told: done.told,
               answers: done.answers,
               called: done.called,
-              searches: searchesOf(calls),
+              inputs: inputsOf(calls),
               otherCards: judgeWeekend(scenario, done).otherCards,
               steps: done.after.steps.map(
                 ({ operation, tool, status }) =>
@@ -136,9 +136,8 @@ live(
   },
 );
 
-function searchesOf(calls: readonly LiveModelCall[]): readonly string[] {
+function inputsOf(calls: readonly LiveModelCall[]): readonly string[] {
   return calls
     .flatMap(({ inputs }) => inputs)
-    .filter(({ name }) => name === "tool_search")
-    .map(({ input }) => input);
+    .map(({ name, input }) => `${name} ${input}`);
 }

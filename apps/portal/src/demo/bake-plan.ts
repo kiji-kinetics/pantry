@@ -352,6 +352,20 @@ function paidOffOf(context: Context, item: DemoItem): BakePlanPaidOff[] {
   ];
 }
 
+function orderedOfTomorrow(
+  { shop, date }: Context,
+  { inventoryItemId }: DemoItem,
+): number {
+  return shop.open
+    .filter(
+      (order) =>
+        order.stage !== "finished" && localDay(order.expectedBy) === date,
+    )
+    .flatMap((order) => order.sale.lines)
+    .filter((line) => line.item.inventoryItemId === inventoryItemId)
+    .reduce((pieces, line) => pieces + line.quantity, 0);
+}
+
 function rowOf(context: Context, item: DemoItem): BakePlanRow {
   const decision = context.shop.planDecisions.get(item.inventoryItemId);
   const tray = trayOf(item);
@@ -368,6 +382,7 @@ function rowOf(context: Context, item: DemoItem): BakePlanRow {
     productName: item.title,
     variantId: item.variantId,
     levelPieces: levelOfTomorrow(context, item),
+    orderedPieces: orderedOfTomorrow(context, item),
     trayPieces: tray,
     limitPieces: LIMITS[item.slug] ?? null,
     keepsDays: keepsDays(item),

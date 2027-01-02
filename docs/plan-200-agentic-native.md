@@ -88,8 +88,9 @@ One goal, on the demo shop:
 
 The test asserts the state of the shop and the report of the agent, not the order of its steps:
 
-1. **It completes the goal.** The bake plan covers the expected sales, and each shortage is a
-   purchase request that waits for a person. No order goes out before the yes.
+1. **It completes the goal.** The agent deals with the pieces that guests ordered for the day: it
+   says that the counter holds them, or it proposes a higher level. Each shortage is a purchase
+   request that waits for a person. No order goes out before the yes.
 2. **It sees a change of another person.** The stock of an ingredient changes while the agent works.
    The final plan uses the new stock.
 3. **It continues after the approval.** The person decides an hour later. The agent then finishes
@@ -102,8 +103,8 @@ The journey `e2e/chat-weekend-goal-live` runs with a real model 20 times, with d
 sales. The target is 18 complete runs of 20, and zero wrong changes with a consequence (levels 2 to
 4). A run that asks a person when it is not sure is a complete run.
 
-This gate is open. The first paid run completed 0 of 2 days, and its causes are corrected. The run of
-20 days did not start. `e2e/chat-weekend-goal` runs the same goal with a scripted model in CI.
+This gate is open. Two paid runs completed 0 of 2 days each, and their causes are corrected. No paid
+run proved the second correction yet, and the run of 20 days did not start. `e2e/chat-weekend-goal` runs the same goal with a scripted model in CI.
 
 ### 9.2 A shop day with no screen (after wave 6)
 

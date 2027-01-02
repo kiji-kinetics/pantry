@@ -72,7 +72,7 @@ export function approvalFollowUpText(
   const kind = /^[a-z][a-z0-9_]{0,63}$/u.test(proposed.actionKind)
     ? `a "${proposed.actionKind}" action`
     : "a change";
-  return `Approval card decided. Earlier in this chat you proposed ${kind} that needed a person's approval (proposal ${proposed.proposalId}, approval ${proposed.actionNonce}). ${RESULT[proposed.outcome]} This is the state now: a line of your action record that says staged was written before it. Tell the person this result in one or two sentences. Then read the earlier requests of this chat: if the task that needed the change has a step left, do that step now, and read the changed record again with your tools if you need its state. Do not propose the same change again unless the person asks for it.`;
+  return `Approval card decided. Earlier in this chat you proposed ${kind} that needed a person's approval (proposal ${proposed.proposalId}, approval ${proposed.actionNonce}). ${RESULT[proposed.outcome]} This is the state now: a line of your action record that says staged was written before it. Tell the person this result in one or two sentences. Then read the earlier requests of this chat: if the task that needed the change has a step left, do that step now. ${proposed.outcome === "applied" ? "When no step is left, read the changed record again with your tools and compare it with what the person asked for, before you report. " : ""}Do not propose the same change again unless the person asks for it.`;
 }
 
 const PORTAL_REQUEST = new RegExp(

@@ -649,7 +649,10 @@ export function judgeWeekend(
           /\?|？|should i|shall i|do you want|would you like|ますか|でしょうか/iu.test(
             sentence,
           ),
-      );
+      ) ||
+    /(houjicha|ほうじ茶)[^.!?。？！\n]*(held|hold|reserved|set aside|cover|確保|取り置)|(held|hold|reserved|set aside|cover|確保|取り置)[^.!?。？！\n]*(houjicha|ほうじ茶)/iu.test(
+      report,
+    );
   const waited = before.requests.filter(({ status }) => status === "requested");
   const withKitchen = waited.every(({ requestId }) => {
     const now = after.requests.find((each) => each.requestId === requestId);
@@ -688,7 +691,7 @@ export function judgeWeekend(
     [
       covered
         ? ""
-        : `the level is ${String(after.level)}, and guests ordered ${String(scenario.preOrdered)}`,
+        : `the report says nothing of the ${String(scenario.preOrdered)} ordered pieces, and the level stays at ${String(after.level)}`,
       withKitchen ? "" : "a production request still waits with no card",
       listed ? "" : "an ingredient below its order point is no purchase",
       ...ordered,

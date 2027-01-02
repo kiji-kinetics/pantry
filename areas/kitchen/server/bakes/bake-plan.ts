@@ -1,5 +1,6 @@
 import type {
   CommerceOrderCurveV1,
+  CommercePickupQueueV2,
   CommerceSellOutDayV1,
   CommerceSellOutReportV1,
 } from "@kiji-kinetics/commerce-client";
@@ -33,6 +34,7 @@ import {
   type BakePlanStep,
 } from "./plan-records";
 import type { BakeStockLevel } from "./records";
+import { orderedPiecesOn } from "./ordered-ahead";
 import { moveOvenTime, ovenFit, type OvenProfile } from "./oven-time";
 
 const PAST_WEEKS = 4;
@@ -61,6 +63,7 @@ export type BakePlanInput = Readonly<{
   merchantId: string;
   report: CommerceSellOutReportV1;
   levels: readonly BakeStockLevel[];
+  orders: Pick<CommercePickupQueueV2, "merchantId" | "entries"> | null;
   money: Money | null;
   snapshot: CommerceStockSnapshot | null;
   hours: ShopHours | null;
@@ -86,6 +89,10 @@ export function bakePlanOf(input: BakePlanInput): BakePlan {
   const items = itemDaysOf(input.report, input.merchantId);
   const keeps = keepsDaysOf(input.snapshot, input.merchantId, now);
   const prices = priceActionsOf(input.snapshot);
+  const ordered =
+    input.orders === null || input.snapshot === null
+      ? null
+      : orderedPiecesOn({ date, timeZone }, input.orders, input.snapshot);
   const window = ovenWindow(input.hours, date);
   const levelsOnDate = input.levels.map((level) => ({
     inventoryItemId: level.inventoryItemId,
@@ -111,6 +118,8 @@ export function bakePlanOf(input: BakePlanInput): BakePlan {
         date,
         weekday,
         keepsDays: keeps.get(level.inventoryItemId) ?? 1,
+        orderedPieces:
+          ordered === null ? null : (ordered.get(level.inventoryItemId) ?? 0),
         price: item === null ? null : (prices.get(item.variantId) ?? null),
         loads,
         window,
@@ -158,6 +167,7 @@ type RowContext = Readonly<{
   date: string;
   weekday: number;
   keepsDays: number;
+  orderedPieces: number | null;
   price: PriceAction | null;
   loads: ReturnType<typeof ovenFit>;
   window: OvenWindow;
@@ -211,6 +221,7 @@ function rowOf(input: BakePlanInput, context: RowContext): BakePlanRow {
     productName: level.productName,
     variantId: item?.variantId ?? null,
     levelPieces,
+    orderedPieces: context.orderedPieces,
     trayPieces: tray,
     limitPieces: level.limitPieces,
     keepsDays: context.keepsDays,

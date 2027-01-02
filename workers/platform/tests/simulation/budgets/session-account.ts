@@ -202,8 +202,16 @@ export class SessionAccountRules {
             `reservation_${input.sessionId}_${input.runId}_${input.runtimeGeneration}_${input.turnLeaseGeneration}_${input.budgetRevision}`,
           budget_exhausted:
             account.reservation.kind === "none" &&
-            allowance.tokens === 0 &&
-            this.#exhausted(before, input, account, account.usage, "tokens"),
+            (allowance.tokens === 0 ||
+              (allowance.capabilityCalls === 0 &&
+                input.continuesTurn !== true)) &&
+            this.#exhausted(
+              before,
+              input,
+              account,
+              account.usage,
+              allowance.tokens === 0 ? "tokens" : "capability_calls",
+            ),
         },
         answer: reservation,
         changes: this.#written(
@@ -269,17 +277,9 @@ export class SessionAccountRules {
         refusals: {
           ...runRefusals(held, input),
           budget_reservation_indeterminate: held?.kind === "indeterminate",
-          budget_exhausted:
+          budget_tool_calls_spent:
             held?.kind === "active" &&
-            usage.capabilityCalls >
-              held.reservation.allowance.capabilityCalls &&
-            this.#exhausted(
-              before,
-              input,
-              account,
-              account.usage,
-              "capability_calls",
-            ),
+            usage.capabilityCalls > held.reservation.allowance.capabilityCalls,
         },
         answer: claim,
         repeated: { ...claim, kind: "duplicate" },

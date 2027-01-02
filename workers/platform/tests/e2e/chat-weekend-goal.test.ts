@@ -59,7 +59,7 @@ it.each([1, 6])(
     ];
     const level = {
       inventoryItemId: shop.houjichaId,
-      levelPieces: Math.ceil(scenario.preOrdered / 6) * 6,
+      levelPieces: 0,
       productName: null,
       piecesPerGroup: null,
       baker: null,
@@ -86,6 +86,22 @@ it.each([1, 6])(
       })),
     };
     const afterPlanCard: string[] = [];
+    const coverOrders: Step = (body) => {
+      const plan = toolValue<{ rows: readonly PlanRow[] }>(lastToolText(body));
+      const row = plan.rows.find(
+        ({ inventoryItemId }) => inventoryItemId === shop.houjichaId,
+      );
+      expect(row).toMatchObject({
+        levelPieces: 12,
+        orderedPieces: scenario.preOrdered,
+      });
+      const { orderedPieces, trayPieces } = row ?? {
+        orderedPieces: 0,
+        trayPieces: 1,
+      };
+      level.levelPieces = Math.ceil(orderedPieces / trayPieces) * trayPieces;
+      return steps.find("production_plan_edit")(body);
+    };
     const report: Step = (body) => {
       const { stock } = toolValue<{
         stock: readonly Readonly<{ name: string; category: string }>[];
@@ -94,7 +110,7 @@ it.each([1, 6])(
         .filter(({ category }) => category === "ingredient")
         .map(({ name }) => name);
       return steps.reply(
-        `The bake plan covers the ${String(scenario.preOrdered)} Houjicha financiers of tomorrow, and the kitchen has the three requests. Below the order point now: ${low.join(", ")}. I placed no order: tell me before I record one.`,
+        `The counter holds the ${String(scenario.preOrdered)} Houjicha financiers that guests ordered for tomorrow, and the kitchen has the three requests. Below the order point now: ${low.join(", ")}. I placed no order: tell me before I record one.`,
       )(body);
     };
     const model: WeekendModel = {
@@ -111,7 +127,8 @@ it.each([1, 6])(
               end: new Date(Date.now() + 2 * 86_400_000).toISOString(),
             }),
             ...use("bake_plan_read", { timeZone: null }),
-            ...use("production_plan_edit", plan),
+            coverOrders,
+            ...use("production_plan_edit", plan).slice(1),
           );
         else if (part.kind === "again")
           steps.add(
@@ -179,7 +196,10 @@ it.each([1, 6])(
       "After this step: The plan is a draft, and its requests still wait for the kitchen.",
     );
     expect(afterPlanCard[0]).toContain("production_plan_accept");
-    expect(run.after.level).toBe(level.levelPieces);
+    expect(afterPlanCard[0]).toContain(
+      "first read the result with production_plan_read and compare it with what the person asked for",
+    );
+    expect(run.after.level).toBe(Math.ceil(scenario.preOrdered / 6) * 6);
     expect(
       run.after.requests.map(({ requestId, status, quantity }) => ({
         status,
@@ -234,6 +254,13 @@ it.each([1, 6])(
     );
   },
 );
+
+type PlanRow = Readonly<{
+  inventoryItemId: string;
+  levelPieces: number;
+  orderedPieces: number;
+  trayPieces: number;
+}>;
 
 function viewOf(body: unknown): unknown {
   return typeof body === "object" && body !== null && "view" in body

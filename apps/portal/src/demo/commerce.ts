@@ -68,7 +68,10 @@ function orderTimes(request: DemoRequest): OrderTimesWindow {
         channel: sale.online ? "online" : "counter",
         amount: yen(sale.amountMinor),
         placedAt: iso(sale.at),
-        expectedBy: iso(sale.at + (sale.online ? 20 : 10) * MINUTE),
+        expectedBy: iso(
+          request.shop.order(sale.orderId)?.expectedBy ??
+            sale.at + (sale.online ? 20 : 10) * MINUTE,
+        ),
         stage: stage.stage,
         stageAt: stage.at === null ? null : iso(stage.at),
         lines: sale.lines.map((line) => ({

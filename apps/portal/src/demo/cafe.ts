@@ -133,7 +133,7 @@ function queueEntry(
     since: iso(order.since),
     placedAt: iso(sale.at),
     expectedBy: iso(order.expectedBy),
-    pickupChosen: false,
+    pickupChosen: order.pickupChosen === true,
     preparation: !drinks
       ? "not_needed"
       : order.stage === "ready"

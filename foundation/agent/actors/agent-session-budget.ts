@@ -72,6 +72,8 @@ type RunBudgetIdentity = BudgetIdentity & {
   readonly budgetRevision: string;
 };
 
+type RunLeaseIdentity = Omit<RunBudgetIdentity, "operationId" | "now">;
+
 type BudgetRunEventIdentity = Pick<
   RunBudgetIdentity,
   "organisationId" | "sessionId" | "runId" | "reservationId"
@@ -158,6 +160,7 @@ type CreateSessionBudgetAccountInput = BudgetIdentity & {
 
 export type ReserveRunBudgetInput = RunBudgetIdentity & {
   readonly turnId: string;
+  readonly continuesTurn?: boolean;
 };
 
 type AcceptRunModelUsageInput = RunBudgetIdentity & {
@@ -213,6 +216,7 @@ export type SessionBudgetError =
       readonly code: "budget_exhausted";
       readonly exhaustion: SessionBudgetExhaustion;
     }
+  | { readonly code: "budget_tool_calls_spent" }
   | { readonly code: "budget_deadline_not_elapsed" }
   | { readonly code: "budget_idempotency_conflict" }
   | { readonly code: "budget_operation_conflict" };
@@ -390,14 +394,8 @@ export function reserveRunBudget(
     account.value.budget,
     account.value.usage,
   );
-  if (allowance.tokens === 0 || allowance.activeWallMs === 0) {
-    return markExhausted(
-      sql,
-      input,
-      account.value,
-      allowance.tokens === 0 ? "tokens" : "active_wall_ms",
-    );
-  }
+  const spent = spentBeforeRun(allowance, input);
+  if (spent !== null) return markExhausted(sql, input, account.value, spent);
   const reservation: RunBudgetReservation = {
     reservationId: input.reservationId,
     runId: input.runId,
@@ -440,6 +438,19 @@ export function acceptRunModelUsage(
   input: AcceptRunModelUsageInput,
 ): Result<SessionBudgetAccount, SessionBudgetError> {
   return acceptRunUsage(sql, input, "RunBudgetUsageAccepted");
+}
+
+export function runToolCallsLeft(
+  sql: SqlStorage,
+  identity: RunLeaseIdentity,
+): number {
+  const account = readRunAccount(sql, identity);
+  if (!account.ok) return 0;
+  const active = requireActiveReservation(account.value, identity);
+  return active.ok
+    ? active.value.reservation.allowance.capabilityCalls -
+        active.value.acceptedUsage.capabilityCalls
+    : 0;
 }
 
 export function claimRunCapability(
@@ -502,7 +513,7 @@ export function claimRunCapability(
     reservation.value.acceptedUsage.capabilityCalls >=
     reservation.value.reservation.allowance.capabilityCalls
   ) {
-    return markExhausted(sql, input, account.value, "capability_calls");
+    return { ok: false, error: { code: "budget_tool_calls_spent" } };
   }
   const usage: SessionBudgetUsage = {
     ...reservation.value.acceptedUsage,
@@ -1318,7 +1329,7 @@ function nextBudgetSequence(sql: SqlStorage, sessionId: string): number {
 
 function readRunAccount(
   sql: SqlStorage,
-  input: RunBudgetIdentity,
+  input: RunLeaseIdentity,
 ): Result<SessionBudgetAccount, SessionBudgetError> {
   const account = readSessionBudgetAccount(sql, input);
   if (!account.ok) {
@@ -1335,7 +1346,7 @@ function readRunAccount(
 
 function requireActiveReservation(
   account: SessionBudgetAccount,
-  input: RunBudgetIdentity,
+  input: RunLeaseIdentity,
 ): Result<Variant<RunBudgetReservationState, "active">, SessionBudgetError> {
   if (account.kind !== "open") {
     return exhaustedError(account.exhaustion);
@@ -2557,6 +2568,17 @@ function remainingAllowance(
     activeWallMs: budget.maxWallMs,
     capabilityCalls: Math.max(0, budget.maxToolCalls - usage.capabilityCalls),
   };
+}
+
+function spentBeforeRun(
+  allowance: SessionBudgetAllowance,
+  { continuesTurn }: Pick<ReserveRunBudgetInput, "continuesTurn">,
+): SessionBudgetDimension | null {
+  if (allowance.tokens === 0) return "tokens";
+  if (allowance.activeWallMs === 0) return "active_wall_ms";
+  return allowance.capabilityCalls === 0 && continuesTurn !== true
+    ? "capability_calls"
+    : null;
 }
 
 function firstExceededDimension(

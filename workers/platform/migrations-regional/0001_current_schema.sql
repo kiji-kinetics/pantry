@@ -23,7 +23,8 @@ CREATE TABLE workspace_ai_budget (
 );
 CREATE TRIGGER provision_workspace_ai_budget AFTER INSERT ON organisation
 BEGIN
-  INSERT INTO workspace_ai_budget (organisation_id, updated_at) VALUES (NEW.organisation_id, NEW.created_at);
+  INSERT INTO workspace_ai_budget (organisation_id, max_tool_calls, previous_limits_json, updated_at)
+  VALUES (NEW.organisation_id, 60, '{"maxTokens":500000,"maxWallMs":180000,"maxToolCalls":60}', NEW.created_at);
 END;
 CREATE TRIGGER revise_workspace_ai_budget AFTER UPDATE OF revision ON workspace_ai_budget
 WHEN (NEW.revision <> OLD.revision) AND NOT EXISTS (SELECT 1 FROM organisation_placement import_placement WHERE import_placement.organisation_id = NEW.organisation_id AND import_placement.status = 'reserved' AND NOT EXISTS (SELECT 1 FROM organisation_placement live_placement WHERE live_placement.organisation_id = NEW.organisation_id AND live_placement.status = 'active'))

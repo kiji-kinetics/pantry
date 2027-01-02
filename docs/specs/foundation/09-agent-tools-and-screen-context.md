@@ -193,7 +193,8 @@ also holds the changes of people and workflows.
   The change step is the handler of a tool with no `prepare`, or the settlement of a
   prepared effect. A second call is a new operation, so it can make the change two
   times. The `unconfirmedFailure` text of a tool replaces each of the two texts. A call
-  that the run budget refuses tells the agent not to try again.
+  that the run budget refuses tells the agent not to try again. At the limit of the tool
+  calls the run stays open, and the agent writes its report (FND-04).
 - A handler that refuses before its first write throws a `ToolRequestError`, because
   nothing changed there. The proposals of commerce and the setup drafts do this: "Nothing
   was proposed, and nothing changed", with the reason. The reasons are a record that the

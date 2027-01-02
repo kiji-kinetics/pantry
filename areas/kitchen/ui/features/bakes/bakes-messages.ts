@@ -79,6 +79,8 @@ export const BAKES_MESSAGES = defineMessages({
           `Needs ${needed} days of sales · ${days} so far`,
         needsCost: "Needs a price and a cost",
       },
+      ordered: (pieces: number) =>
+        `Guests ordered ${pieces} · held from the counter stock`,
       firstDate: (date: string) => `from ${date}`,
       gives: (name: string, from: number, to: number) =>
         `${name} ${from} → ${to} for oven time`,
@@ -160,6 +162,7 @@ export const BAKES_MESSAGES = defineMessages({
       },
       drawer: {
         level: (weekday: string) => `Level on ${weekday}`,
+        ordered: "Ordered by guests",
         suggestion: "Suggestion",
         state: (count: number, weekday: string) => `Last ${count} ${weekday}s`,
         keeps: "Keeps",
@@ -568,6 +571,7 @@ export const BAKES_MESSAGES = defineMessages({
           `${needed}日分の売上が必要 · 現在${days}日分`,
         needsCost: "価格と原価が必要",
       },
+      ordered: (pieces) => `事前注文${pieces}個 · 店頭の在庫から確保済み`,
       firstDate: (date) => `${date}から`,
       gives: (name, from, to) =>
         `${name} ${from} → ${to}（オーブンの時間を空けます）`,
@@ -626,6 +630,7 @@ export const BAKES_MESSAGES = defineMessages({
       },
       drawer: {
         level: (weekday) => `${weekday}の目安`,
+        ordered: "事前注文",
         suggestion: "提案",
         state: (count, weekday) => `直近${count}回の${weekday}`,
         keeps: "日持ち",

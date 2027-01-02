@@ -23,6 +23,7 @@ simulationSuite({
     "refused budget_persisted_state_invalid",
     "refused budget_reservation_indeterminate",
     "refused budget_reservation_lease_conflict",
+    "refused budget_tool_calls_spent",
     "refused code_mode_capability_concurrency_exceeded",
     "refused code_mode_organisation_concurrency_exceeded",
     "refused code_mode_organisation_daily_budget_exceeded",

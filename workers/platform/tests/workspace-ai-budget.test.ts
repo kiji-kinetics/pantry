@@ -28,7 +28,7 @@ it("provisions finite defaults and fences changes, recovery and organisation iso
   expect(initial).toMatchObject({
     ok: true,
     value: {
-      limits: { maxTokens: 500000, maxWallMs: 180000, maxToolCalls: 20 },
+      limits: { maxTokens: 500000, maxWallMs: 180000, maxToolCalls: 60 },
       revision: 1,
       activation: "active",
     },

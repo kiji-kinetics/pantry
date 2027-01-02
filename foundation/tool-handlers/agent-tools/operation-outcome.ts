@@ -111,8 +111,12 @@ async function operationFollowUp(
     end === "done" && operation.next !== null
       ? ` After this step: ${operation.next}`
       : "";
+  const check =
+    end === "done"
+      ? ` first read the result with ${operation.readBack} and compare it with what the person asked for. Then`
+      : "";
   const write = (after: string): string =>
-    `Approval card decided. Earlier in this chat you asked for the step "${operation.id}", and it waited for a person (decision ${decision.decisionId}, activity ${decision.activityId}). ${happened} This is the state now: a line that says staged was written before it. Tell the person this result in one or two sentences. If you need the state of the step, call activity_read with id (this activity id or this decision id). For the values of the record, call ${operation.readBack}. commerce_action_read reads no step of an operation.${after} Then read the earlier requests of this chat: if the task has a step left, do that step now. When you have no step left, tell the person what of the task still waits for them, such as another card or an order that they must place. ${again}`;
+    `Approval card decided. Earlier in this chat you asked for the step "${operation.id}", and it waited for a person (decision ${decision.decisionId}, activity ${decision.activityId}). ${happened} This is the state now: a line that says staged was written before it. Tell the person this result in one or two sentences. If you need the state of the step, call activity_read with id (this activity id or this decision id). For the values of the record, call ${operation.readBack}. commerce_action_read reads no step of an operation.${after} Then read the earlier requests of this chat: if the task has a step left, do that step now. When you have no step left,${check} tell the person what of the task still waits for them, such as another card or an order that they must place. ${again}`;
   const full = write(next);
   return {
     followUpId:

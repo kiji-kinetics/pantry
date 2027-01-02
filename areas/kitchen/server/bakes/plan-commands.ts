@@ -68,22 +68,23 @@ export async function readBakePlanFacts(
   if (!facts.ok) return facts;
   const { client, merchantId, report, money } = facts.value;
   const db = scope.database;
-  const [levels, snapshot, hours, steps, dismissals, ovens] = await Promise.all(
-    [
+  const [levels, orders, snapshot, hours, steps, dismissals, ovens] =
+    await Promise.all([
       listBakeStockLevels(db, scope.organisationId, now),
+      client.readPickupQueue(merchantId),
       client.readStockSnapshot(merchantId),
       shopHours.use().readAt(db, scope.organisationId, now),
       listPlanSteps(db, scope.organisationId, now - STEP_WINDOW_MS),
       listPlanDismissals(db, scope.organisationId),
       readOvenProfiles(input.env, db, scope.organisationId),
-    ],
-  );
+    ]);
   const plan = bakePlanOf({
     now,
     timeZone: input.timeZone,
     merchantId,
     report,
     levels,
+    orders: orders.ok ? orders.value : null,
     money,
     snapshot: snapshot.ok ? snapshot.value : null,
     hours,

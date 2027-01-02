@@ -18,6 +18,7 @@ export type OpenOrder = {
   started: boolean;
   since: number;
   readonly expectedBy: number;
+  readonly pickupChosen?: true;
 };
 
 export type UnpaidCheckout = Readonly<{
@@ -229,7 +230,23 @@ export class DemoShop {
   #seedOpenOrders(): void {
     const recent = this.salesToday().slice(-6);
     const now = Date.now();
+    const ahead = [...recent]
+      .reverse()
+      .find(
+        (sale) => sale.online && sale.lines.some((line) => line.item.stocked),
+      );
     recent.forEach((sale, index) => {
+      if (sale === ahead) {
+        this.open.push({
+          sale,
+          stage: "preparing",
+          started: false,
+          since: sale.at,
+          expectedBy: this.dayStart + DAY + 10 * HOUR,
+          pickupChosen: true,
+        });
+        return;
+      }
       const fromEnd = recent.length - 1 - index;
       const ready = fromEnd >= 4;
       this.open.push({

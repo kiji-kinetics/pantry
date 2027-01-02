@@ -145,6 +145,13 @@ table and Close the day; Tomorrow holds the bake plan.
   weeks. The decide-by line and the paid-off line sit above and below the list. A tap on
   a row opens the reason in a side drawer, with a chart of the pieces sold, the pieces
   lost after a sell-out, the level of each day and the suggested level.
+- **Ordered pieces.** A row says how many pieces guests already ordered for pickup on
+  that day (`orderedPieces`, `bakes/ordered-ahead.ts`). The count takes each open order of
+  the pickup queue with that pickup date, and the stock that its products use. Commerce
+  holds these pieces out of the counter stock when the order comes in, and the level
+  counts the free pieces only. So a level below the ordered pieces is no shortage, and
+  the count changes no suggestion. When Commerce gives no queue, the value is `null` and
+  the row says nothing.
 - **Accept all** shows when two or more rows have a level suggestion. It accepts each
   level suggestion, with one request and one receipt for each. It leaves out price steps.
 - **Keep** in the plan records a dismissal. For 28 days it hides the suggestion on the
@@ -366,8 +373,8 @@ sell-out.
 - `sell_out_report_read` (Kitchen family): the report of 7, 14, 28 or 56 days, in the
   shop's time zone. Capability `kitchen.bake.read`.
 - `bake_plan.read` (`areas/kitchen/server/reads/bake-plan.ts`, FND-12): the plan of
-  tomorrow, without the chart days. With `timeZone` null, it uses the zone of the shop
-  hours. Each member may read it.
+  tomorrow, without the chart days, and with the ordered pieces of each product. With
+  `timeZone` null, it uses the zone of the shop hours. Each member may read it.
 - `bake_level_set` is the tool of the operation `bake_level.set`. It takes `decideBy`,
   `limit` and `day` (a weekday level from a first date). The admin or the owner who
   asked confirms it on a card. Capability `kitchen.bake.propose`.

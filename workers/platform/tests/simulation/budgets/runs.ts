@@ -115,6 +115,8 @@ const EXPIRE = operation<InputOf<typeof reconcileExpiredRunBudget>>(
   reconcileExpiredRunBudget,
 );
 
+const FLAGS = ["afterRunEnded", "continuesTurn"];
+
 export async function runSession(
   world: BudgetsWorld,
   session: AgentSession,
@@ -218,8 +220,8 @@ class AccountClient {
     for (let probes = random.pick([0, 0, 1, 3]); probes > 0; probes -= 1) {
       const isBroken = isChecked && random.chance(0.3);
       const probe = isBroken
-        ? broken(random, input, ["afterRunEnded", "budget", "usage", "outcome"])
-        : altered(random, input, ["afterRunEnded"]);
+        ? broken(random, input, [...FLAGS, "budget", "usage", "outcome"])
+        : altered(random, input, FLAGS);
       await this.ask(
         asked,
         probe.input,
@@ -357,7 +359,11 @@ class RunClient {
   }
 
   async reserve(turnId: string): Promise<boolean> {
-    const input = { ...this.#input("budget_reserve"), turnId };
+    const input = {
+      ...this.#input("budget_reserve"),
+      turnId,
+      continuesTurn: this.#random.chance(0.2),
+    };
     const answer = await this.#account.tell(RESERVE, input);
     return answer?.ok === true;
   }

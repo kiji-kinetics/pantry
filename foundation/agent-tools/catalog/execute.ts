@@ -50,6 +50,11 @@ type CallProgress = { changeStep: boolean };
 
 class CapabilityBudgetError extends ToolRequestError {}
 
+const SPENT_BUDGET_CODES: ReadonlySet<string> = new Set([
+  "budget_exhausted",
+  "budget_tool_calls_spent",
+]);
+
 const CAPABILITY_BUDGET_TEXT =
   "This conversation used its budget of tool calls, so this call did not run. Do not retry it or guess its result. Tell the person that the conversation reached its tool-call budget, and that an owner or admin can raise the budget under Access in the Portal.";
 
@@ -312,7 +317,7 @@ async function claimToolCapability(
 ): Promise<null> {
   const claimed = await claimCapability({ callId, capability, boundary });
   if (!claimed.ok) {
-    throw claimed.error.detail === "budget_exhausted"
+    throw SPENT_BUDGET_CODES.has(claimed.error.detail)
       ? new CapabilityBudgetError(CAPABILITY_BUDGET_TEXT)
       : new Error(claimed.error.detail);
   }

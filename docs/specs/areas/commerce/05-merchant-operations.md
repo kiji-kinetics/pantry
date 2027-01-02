@@ -207,8 +207,9 @@ expired with no decision. A person's own proposal in the Portal gets no turn.
   chat. The prompt of a Portal chat also holds the agent's action record (FND-09), whose
   line of the card still says `staged`; the input says that its result is the state
   now. The agent tells the person the result and continues the task if a step is
-  left. The person still decides each change: the agent only learns the outcome
-  (FND-09).
+  left. If the change is applied and no step is left, the agent reads the record again
+  and compares it with the request before it reports. The person still decides each
+  change: the agent only learns the outcome (FND-09).
 - **A second card.** A chat holds one approval card at a time. A second proposal
   while a card waits is refused in words that the agent can act on, and the agent
   does not try again.

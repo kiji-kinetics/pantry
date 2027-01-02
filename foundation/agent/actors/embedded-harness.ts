@@ -255,6 +255,7 @@ export type EmbeddedHarnessConstructionInput = {
   readonly acceptedInput: AcceptedInputRef;
   readonly model: string;
   readonly modelTokenAllowance: number;
+  readonly toolCallsLeft?: () => number;
   readonly goalModelCalls: GoalModelCallControl;
   readonly harnessInstructions: string;
   readonly thinkingLevel?: EmbeddedHarnessThinkingLevel;

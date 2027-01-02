@@ -98,6 +98,7 @@ import {
   readSessionBudgetAccount,
   reserveRunBudget,
   RUN_TIME_STOP_GRACE_MS,
+  runToolCallsLeft,
   canonicalRunBudgetIdentity,
   sessionBudgetAccountDigest,
   settleControlledRunCancellation,
@@ -1021,6 +1022,11 @@ export class SessionHarnessTurns {
           (input.runtime.kind === "resume_turn"
             ? input.runtime.priorUsage.totalTokens
             : 0),
+        toolCallsLeft: runToolCallsLeft.bind(
+          null,
+          this.shared.ctx.storage.sql,
+          budgetIdentity,
+        ),
         harnessInstructions,
         thinkingLevel: input.thinkingLevel,
         modelRouteLease,
@@ -1285,6 +1291,7 @@ export class SessionHarnessTurns {
         ...budgetIdentity,
         operationId: `budget_reserve_${budgetIdentity.runId}`,
         turnId: input.lease.turn.turnId,
+        continuesTurn: input.runtime.kind === "resume_turn",
         now: Date.now(),
       }),
     );

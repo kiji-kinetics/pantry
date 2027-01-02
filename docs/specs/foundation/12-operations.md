@@ -108,8 +108,9 @@ page on the screen, or about another one, and no browser has to be open.
   as `tests`, reads its new page and tab. `page_read` refuses a tab that the page does not
   have, and it names the tabs.
 - The server runs the reads of the place, each one through the gate, with the role of the
-  person. The answer has the view of each read. A read that the person may not use says so
-  in `notRead` with the reason, and the other reads still answer.
+  person. The answer has the view of each read, which is the full answer of that read: the
+  agent does not call it again for the same content. A read that the person may not use
+  says so in `notRead` with the reason, and the other reads still answer.
 - `tools` lists what the agent calls itself: a read that needs an input that the place does
   not give, or a tool of an area with its permission. If the turn does not hold that
   permission, the agent asks for it (`request_permission`) or names it.
@@ -928,6 +929,9 @@ the values of the record. A step of a schedule starts no turn.
   two sentences, to do a step of the task that is left, and, when no step is left, to
   tell the person what of the task still waits for them: another card, or an order that
   they must place.
+- **The check before the report.** After a change that happened, and when no step is left,
+  the agent first reads the result with the `readBack` read of the operation. It compares
+  it with what the person asked for.
 
 **Undo.** The person who allowed a step can take it back for 10 minutes
 (`POST …/operation-decisions/:decision/undo`, `undoAllowedOperation`). The call names the
